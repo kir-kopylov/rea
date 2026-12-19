@@ -1,3 +1,4 @@
+import { isJavaScriptApplicationFormat } from "../javascript/javascriptApplicationFormats.js";
 import { bridgeCandidateCoverageSchema } from "../bridgeCandidateProjection.js";
 import { z } from "zod";
 import type { AnalysisInputError } from "../analysisErrorCore.js";
@@ -24,7 +25,6 @@ import { compareUnicodeCodePoints } from "../unicodeCodePointOrder.js";
 import { ok, type Result } from "../result.js";
 import { isV1SignatureMetadataName } from "../apkSignature/apkV1MetadataName.js";
 
-/** Deterministic, execution-free Android application inventory projection. */
 export const androidApplicationProjectionResultSchema = z.strictObject({
   projection_id: prefixedDigestSchema("adp"),
   root_sha256: digestSchema,
@@ -70,7 +70,6 @@ export type AndroidApplicationProjectionResult = z.infer<
 >;
 type Component = z.infer<typeof projectedComponentSchema>;
 
-/** Project exact APK paths and hashes without decoding or executing target code. */
 export const projectAndroidInventory = (
   source: ParsedInventorySet,
 ): Result<AndroidApplicationProjectionResult, AnalysisInputError> => {
@@ -163,15 +162,16 @@ const classify = (all: readonly Component[]) => {
     const { path, format } = component;
     if (ANDROID_MANIFEST_RE.test(path)) manifests.push(component);
     if (ANDROID_RESOURCES_RE.test(path)) resources.push(component);
-    if (ANDROID_DEX_RE.test(path)) dex.push(component);
-    if (ANDROID_JVM_CLASS_RE.test(path)) jvm_classes.push(component);
+    if (format === "jvm-class" || ANDROID_JVM_CLASS_RE.test(path))
+      jvm_classes.push(component);
+    else if (ANDROID_DEX_RE.test(path)) dex.push(component);
     if (format === "elf" || ANDROID_NATIVE_LIB_RE.test(path)) {
       native_libraries.push(component);
       if (format === "elf") families.add("native");
       const convention = nativeRuntimeConvention(path);
       if (convention !== null) families.add(convention);
     }
-    if (format === "javascript-bundle") javascript.push(component);
+    if (isJavaScriptApplicationFormat(format)) javascript.push(component);
     if (isV1SignatureMetadataName(path)) signing.push(component);
   }
   if (dex.length > 0) families.add("dalvik-art");
