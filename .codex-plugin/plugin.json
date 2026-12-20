@@ -1,7 +1,7 @@
 {
   "name": "rea",
   "version": "7.2.0",
-  "description": "Reverse engineer anything with agents, from app behavior down to native binaries.",
+  "description": "Разбирайтесь вместе с Codex, как работают приложения, сравнивайте версии и проверяйте выводы по файлам программы.",
   "author": {
     "name": "morluto",
     "url": "https://github.com/morluto"
@@ -19,8 +19,8 @@
   "mcpServers": "./.codex-plugin/mcp.json",
   "interface": {
     "displayName": "REA",
-    "shortDescription": "Reverse engineer anything",
-    "longDescription": "Reverse engineer anything with agents, from app behavior down to native binaries.",
+    "shortDescription": "Как устроены программы",
+    "longDescription": "Спросите, как работает функция или чем отличаются две сборки. Codex проверит файлы с помощью REA, покажет основания для выводов и объяснит результат или ошибку по-русски.",
     "developerName": "morluto",
     "category": "Developer Tools",
     "capabilities": [
@@ -30,9 +30,9 @@
     ],
     "websiteURL": "https://rea.tools/",
     "defaultPrompt": [
-      "Use REA to explain how this binary implements a feature.",
-      "Use REA to compare two versions of this application.",
-      "Use REA to recover the sources from this JavaScript bundle."
+      "С помощью REA проверь, что входит в этот архив и есть ли в нём инструкция по установке.",
+      "Сравни эти две сборки с помощью REA. Какие файлы добавили, удалили или изменили?",
+      "Выясни с помощью REA, как работает экспорт в моём приложении. Покажи, на чём основан вывод."
     ],
     "composerIcon": "./assets/rea-plugin.png",
     "logo": "./assets/rea-plugin.png"

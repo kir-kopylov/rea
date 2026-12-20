@@ -7,6 +7,15 @@ metadata:
 
 # REA
 
+В Codex отвечай по-русски, если пользователь не попросил другой язык.
+Понимай задачи, сформулированные обычными словами. Когда нужна проверка
+через REA, вызови подходящий инструмент и опирайся на его результат.
+Сначала дай прямой ответ, затем кратко поясни, что именно проверено и
+что осталось неизвестным. При ошибке объясни, что не удалось, как это
+влияет на ответ и что можно сделать дальше. Если причина неизвестна,
+так и скажи. Сохраняй точные имена файлов, команды, значения и коды
+ошибок. Не выдавай предположение или несостоявшийся вызов за проверку.
+
 Use REA when a claim depends on a shipped binary or package, decompilation,
 requested runtime evidence, or comparison with
 behavior not established by available source. For ordinary analysis of a
@@ -53,7 +62,15 @@ JADX, Kuna, Binwalk, or Unblob. Use existing prerequisites; do not install unrel
 software to repair MCP registration. For an unsupported client, use manual stdio
 registration with an existing installation’s absolute runtime and entry script, or continue through the CLI.
 
-When a person asks you to update REA, run `rea update` for a global npm or Bun
+Для установки из `kir-kopylov/rea` в Codex при запросе на обновление
+используй только опубликованный стабильный релиз `morluto/rea` и его тег.
+Исключи черновики, предварительные версии и изменения вне релиза. Сохрани
+русификацию и проверь сборку в PR самого форка. После слияния обнови
+локальную копию форка и проверь версию сервера и реальный вызов REA
+в новом сеансе Codex. Не заменяй эту установку пакетом из npm.
+
+For upstream installations only, when a person asks you to update REA,
+run `rea update` for a global npm or Bun
 installation. Otherwise, including a setup made with `npx rea-agents setup`, run
 `npx rea-agents@latest setup` from a trusted directory outside the target
 project. Show its setup plan, apply it only after their approval, then ask them
