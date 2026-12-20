@@ -47,6 +47,7 @@ type SignatureOwner = Extract<
   readonly lease: AnalysisCleanupLease;
 };
 
+/** Binding of commands to the selected executable's registered content/version. */
 export interface SignatureTargetBinding {
   readonly identity: string;
   readonly snapshotPath: string;
@@ -99,6 +100,7 @@ const signatureReadFailure = (
   );
 };
 
+/** Inspect a digest-verified private copy, releasing it on every exit path. */
 export const withSignatureTarget = async (
   target: BinaryTarget,
   resources: ArtifactResourceScope,
@@ -162,6 +164,9 @@ export const withSignatureTarget = async (
           try {
             return await inspect(binding.value);
           } catch (cause: unknown) {
+            // A defect is REA's, not the command output's. runOwned releases
+            // the private copy first, reports the defect as this provider's
+            // adapter failure, and joins a failed release to it.
             if (cause instanceof InternalInvariantError) throw cause;
             return err(
               new AnalysisOutputError(
@@ -361,6 +366,7 @@ const copySignatureBytes = async (
   return hash.digest("hex");
 };
 
+/** Hash and copy the same descriptor bytes, without reopening the mutable path. */
 const bindSignatureTarget = async (
   target: BinaryTarget,
   snapshotPath: string,
@@ -483,6 +489,7 @@ const bindSignatureTarget = async (
           ),
           "close",
         );
+        // Only the leases that failed hold resources; they alone resolve it.
         new AnalysisCleanupLeaseGroup(
           cleanup,
           failed.map((owner) => owner.lease),
@@ -499,6 +506,7 @@ const bindSignatureTarget = async (
   );
 };
 
+/** Reject target drift across signature command captures. */
 export const verifySignatureTarget = async (
   target: BinaryTarget,
   binding: SignatureTargetBinding,

@@ -115,6 +115,8 @@ const compareViaCli = async (
   );
 };
 
+// Each omission is checked once, alternating which side lacks the worker: a
+// one-sided omission on either side, both sides, and neither.
 it.each([
   { missingWorker: "left", omittedRendered: "left" },
   { missingWorker: "right", omittedRendered: "right" },
@@ -197,6 +199,7 @@ it.each([
   },
 );
 
+// Each provider field is checked once; alternating sides covers both labels.
 it.each([
   { side: "left", change: { id: "unrelated-provider" } },
   { side: "right", change: { version: "1" } },
@@ -418,6 +421,7 @@ it("rejects a deep trace cycle as an input error through CLI and MCP", async () 
       unordered_groups: [{ events: events.map(({ id }) => id) }],
     },
   };
+  // The CLI names the issue by its argument; MCP reports the same message.
   const issue = {
     path: ["traceSpec", "language"],
     message: "happens-before graph must be acyclic",
@@ -435,6 +439,8 @@ it("rejects a deep trace cycle as an input error through CLI and MCP", async () 
     details: { issues: [issue] },
   });
 
+  // This 6,000-event graph intentionally exercises cycle validation beyond
+  // ordinary transport admission. Keep a finite explicit fixture allowance.
   const client = await connect(undefined, 131_072);
   const response = await client.callTool({
     name: "compare_process_captures",

@@ -16,6 +16,7 @@ export type JavaScriptSemanticIterationCardinality =
   | "nonempty"
   | "unknown";
 
+/** Whether a method child executes in the enclosing environment. */
 export const semanticMethodDefinitionExpression = (
   parent: t.Node | undefined,
   child: t.Node,
@@ -25,6 +26,7 @@ export const semanticMethodDefinitionExpression = (
     t.isClassPrivateMethod(parent)) &&
   javaScriptDefinitionExpression(parent, child);
 
+/** Exact source-only cardinality for literal loop heads. */
 export const semanticIterationCardinality = (
   loop: t.ForInStatement | t.ForOfStatement,
   prototypeMayAffectEnumeration: boolean | undefined,
@@ -81,6 +83,7 @@ export const semanticIterationCardinality = (
   return "unknown";
 };
 
+/** Instance values run on construction; their computed keys run at definition. */
 export const delayedInstanceFieldValue = (
   parent: t.Node | undefined,
   child: t.Node | undefined,
@@ -91,6 +94,7 @@ export const delayedInstanceFieldValue = (
   !parent.static &&
   parent.value === child;
 
+/** Shared branch facts for binding writes and their possible execution positions. */
 export const semanticBranchMayBeSkipped = (
   parent: t.Node,
   child: t.Node,
@@ -133,6 +137,8 @@ export const semanticBranchMayBeSkipped = (
 const optionalChainMayShortCircuit = (expression: t.Node): boolean => {
   let current = expression;
   while (true) {
+    // Parentheses terminate optional-chain short-circuiting. In particular,
+    // `(foo?.bar)(arg)` evaluates arg before attempting the call.
     if (current.extra?.parenthesized === true) return false;
     const unwrapped = unwrapJavaScriptExpression(
       current,
@@ -169,6 +175,7 @@ const abruptPrefixes = new WeakMap<
   ReadonlySet<t.Node>
 >();
 
+/** Loop and label exits crossing a statement boundary, excluding nested callables. */
 const abruptSummary = (root: t.Node): AbruptCompletionSummary => {
   const pending: { node: t.Node; visited: boolean }[] = [
     { node: root, visited: false },
@@ -223,6 +230,7 @@ const abruptSummary = (root: t.Node): AbruptCompletionSummary => {
   return abruptSummaries.get(root)!;
 };
 
+/** An earlier sibling may leave this body before reaching the selected statement. */
 export const semanticPriorStatementMayExit = (
   parent: t.Node,
   child: t.Node,

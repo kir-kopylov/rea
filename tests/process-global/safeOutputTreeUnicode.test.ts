@@ -63,6 +63,7 @@ it("accepts a decomposed directory listing while verifying the original owned fi
       await rename(original, staged);
       await rename(staged, decomposed);
     }
+    // Some filesystems cannot return a decomposed listing for this same file.
     if ((await readdir(tree.outputRoot))[0] === "café.txt")
       boundary.decomposedDirectory = tree.outputRoot;
     expect(await readdir(tree.outputRoot)).toEqual(["cafe\u0301.txt"]);

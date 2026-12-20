@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { thinMach } from "../../src/domain/binaryTarget.fixture.js";
 
+/** Write a synthetic app shell; each caller supplies its own plist and archives. */
 export const writeInterfaceBuilderBundle = async (
   app: string,
   executable: string,

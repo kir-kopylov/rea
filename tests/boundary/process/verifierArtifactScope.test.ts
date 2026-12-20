@@ -78,6 +78,7 @@ it("finishes every close hook when cancellation arrives during final cleanup", a
     );
     controller.abort();
   } finally {
+    // Release and join the parked cleanup even when the boundary is missed.
     verifierArtifactCloseHook.release();
     await operation.catch(() => undefined);
   }

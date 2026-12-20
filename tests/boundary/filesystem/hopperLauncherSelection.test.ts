@@ -11,6 +11,7 @@ import {
 import { defaultHopperLauncherPath } from "../../../src/hopperPaths/HopperLauncherDiscovery.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 
+// A real system installation legitimately precedes this isolated user fixture.
 const installedSystemHopper = (home: string): boolean => {
   try {
     const launcher = defaultHopperLauncherPath("darwin", home);
@@ -64,6 +65,8 @@ it.skipIf(process.platform === "win32")(
       platform: "darwin",
       environment: { HOME: home, PATH: "/usr/bin:/bin" },
     });
+    // Scope executable probes to this real fixture tree, so an installed system
+    // Hopper cannot mask user application discovery on a developer machine.
     const isLocalExecutable = (path: string): boolean => {
       if (!path.startsWith(`${home}/`)) return false;
       try {

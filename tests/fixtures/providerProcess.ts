@@ -11,6 +11,7 @@ const fixturePath = fileURLToPath(
   new URL("./providerProcess.mjs", import.meta.url),
 );
 
+/** Spawn one deterministic process-lifecycle fixture with piped diagnostics. */
 export const spawnProviderProcessFixture = (
   mode:
     | "burst"
@@ -70,6 +71,7 @@ const waitForProviderFixtureOutput = <Value>(
     child.once("exit", onExit);
   });
 
+/** Wait until a long-lived fixture has installed its signal behavior. */
 export const waitForProviderProcessReady = (
   child: ProviderProcessHandle,
   timeoutMs = testWaitDeadline(),
@@ -78,6 +80,7 @@ export const waitForProviderProcessReady = (
     output.includes("ready\n") ? { value: undefined } : undefined,
   );
 
+/** Read the distinct process-group leader created by the detached-child mode. */
 export const waitForDetachedProviderChild = (
   child: ProviderProcessHandle,
   timeoutMs = testWaitDeadline(),
@@ -87,6 +90,7 @@ export const waitForDetachedProviderChild = (
     return match?.[1] === undefined ? undefined : { value: Number(match[1]) };
   });
 
+/** Kill a fixture if necessary and wait for its process handle to settle. */
 export const stopProviderProcessFixture = async (
   child: ProviderProcessHandle,
 ): Promise<void> => {
@@ -98,6 +102,7 @@ export const stopProviderProcessFixture = async (
   await exited;
 };
 
+/** Build an owned-process snapshot with a complete V8 heap diagnostic. */
 export const v8HeapExhaustionFailure = (
   message: string,
   stderr: string,

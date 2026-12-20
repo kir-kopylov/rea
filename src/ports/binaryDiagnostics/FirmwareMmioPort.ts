@@ -9,6 +9,7 @@ import type {
 } from "../../domain/firmware/firmwareMmio.js";
 import type { Result } from "../../domain/result.js";
 
+/** Port for read-only static firmware MMIO access disassembly. */
 export interface FirmwareMmioPort {
   readonly identity: ProviderIdentity;
   close?(): Promise<void>;

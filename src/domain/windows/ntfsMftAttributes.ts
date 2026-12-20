@@ -100,6 +100,7 @@ export const ntfsAttributeSchema = z.strictObject({
 });
 export type MftAttribute = z.infer<typeof ntfsAttributeSchema>;
 
+/** Per selected record; each additional decoded record is bounded to 64 KiB. */
 export const MFT_INLINE_ATTRIBUTE_REFERENCE_LIMIT = 32;
 export const ntfsAttributeListResolutionSchema = z.strictObject({
   // domain-vocabulary: whether every $ATTRIBUTE_LIST entry resolved within the inline reference budget.
@@ -137,6 +138,7 @@ export const ntfsAttributeListResolutionSchema = z.strictObject({
       }),
     )
     .max(MFT_INLINE_ATTRIBUTE_REFERENCE_LIMIT),
+  /** Additional facts only; local physical-record attributes remain unchanged. */
   linkedAttributes: z
     .array(ntfsAttributeSchema)
     .max(MFT_INLINE_ATTRIBUTE_REFERENCE_LIMIT),
@@ -152,7 +154,9 @@ export interface MftAttributeScan {
   readonly attributeIssue: AttributeIssue | null;
   readonly fileNames: readonly MftFileName[];
   readonly attributes: readonly MftAttribute[];
+  /** Physical-record walk; linked names have independent attribute-list coverage. */
   readonly fileNameCoverage: "complete" | "incomplete";
+  /** Local attribute walk only; extension references are retained, never followed. */
   readonly attributeCoverage: "complete" | "incomplete";
 }
 
@@ -266,6 +270,7 @@ const walkList = (
   return null;
 };
 
+/** Packed runs advance only within this attribute. Sparse runs do not change LCN. */
 const readRuns = (bytes: Buffer, expectedClusters: bigint) => {
   let cursor = 0,
     runCount = 0,
@@ -535,6 +540,7 @@ export interface MftAttributeSummary {
   readonly attributeCoverage: "complete" | "incomplete";
 }
 
+/** The caller restores and verifies sector trailers before this owning boundary. */
 export const readMftAttributes = (
   record: Buffer,
   first: number,
@@ -547,6 +553,7 @@ export const readMftAttributes = (
   return { ...details, attributeIssue, fileNameCoverage, attributeCoverage };
 };
 
+/** Validate the same physical records without materializing detail objects. */
 export const summarizeMftAttributes = (
   record: Buffer,
   first: number,

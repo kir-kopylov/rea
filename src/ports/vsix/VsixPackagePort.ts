@@ -9,6 +9,7 @@ import type {
 } from "../../domain/vsix/vsixPackage.js";
 import type { Result } from "../../domain/result.js";
 
+/** Stable read and .vsix ZIP/manifest decoding, independent of install or a marketplace. */
 export interface VsixPackagePort {
   readonly identity: ProviderIdentity;
   close(): Promise<void>;

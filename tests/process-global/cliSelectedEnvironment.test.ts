@@ -96,6 +96,8 @@ describe("CLI selected environment", () => {
   });
 });
 
+// Real owned probes exercise CLI environment admission; these scripts do not
+// establish native Wireshark behavior.
 it.skipIf(process.platform === "win32").each([
   { name: "missing", selected: {}, expected: "absent" },
   {

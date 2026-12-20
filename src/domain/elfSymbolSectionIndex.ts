@@ -22,6 +22,7 @@ interface SectionIndexFailure {
   readonly message: string;
 }
 
+/** Index the SHT_SYMTAB_SHNDX links once, preserving ambiguous declarations. */
 export class ElfSymbolSectionIndexTables<Section extends SectionIndexLayout> {
   readonly #tables = new Map<number, Section | null>();
 
@@ -35,6 +36,7 @@ export class ElfSymbolSectionIndexTables<Section extends SectionIndexLayout> {
     }
   }
 
+  /** A companion has one 32-bit entry for every symbol, including symbol zero. */
   tableFor(
     symbolTable: number,
     symbolCount: bigint,
@@ -109,6 +111,7 @@ const INVALID_SECTION_ERR: Result<ElfSymbolSection, SectionIndexFailure> =
     }),
   );
 
+/** Preserve special indices separately from actual (possibly equally numbered) sections. */
 export const readElfSymbolSectionReference = (
   rawIndex: number,
   symbolIndex: number,
@@ -131,6 +134,7 @@ export const readElfSymbolSectionReference = (
       return EXTENDED_TRUNCATED_ERR;
     const index = readUint32At(extended, offset, little);
     if (index === 0 || index >= sectionCount) return EXTENDED_INVALID_ERR;
+    // A 32-bit index in the reserved 16-bit range can name an actual section.
     return ok({ kind: "section", index });
   }
   if (rawIndex >= 0xff00) return ok({ kind: "reserved", index: rawIndex });

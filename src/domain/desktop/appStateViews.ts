@@ -18,6 +18,7 @@ const statePartSchema = z.looseObject({
   data: z.looseObject({ state: jsonRecordSchema(fileViewSchema) }),
 });
 
+/** The first valid set of typed file views returned by an exported app's data/get. */
 export const appStateViews = (
   parts: readonly unknown[],
 ): Result<ReadonlyMap<string, TaskFileView>, string> => {
@@ -31,6 +32,7 @@ export const appStateViews = (
   );
 };
 
+/** Keep the detached verifier's field admission tied to the host reader's input schema. */
 export const renderPythonAppStateViews = (): string => {
   const { properties, required } = z.toJSONSchema(fileViewSchema, {
     io: "input",

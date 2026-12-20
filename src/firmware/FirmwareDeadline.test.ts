@@ -132,6 +132,7 @@ it("defaults and preserves the caller's publication budget at the shared contrac
     );
 });
 
+/** A selected-file read that the phase signal cancelled with `reason`. */
 const cancelledRead = (reason: unknown) =>
   new ArtifactReaderFailure("cancelled", "Artifact read cancelled", {
     cause: reason,
@@ -184,6 +185,7 @@ it("keeps a distinct caller cancellation when the phase deadline has also expire
     engine: "unblob",
     operation: "extract_firmware",
     phase: {
+      // The caller aborted the phase signal before its deadline did.
       signal: AbortSignal.abort(reason),
       deadline: {
         phase: "publication",

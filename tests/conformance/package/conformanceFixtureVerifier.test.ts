@@ -32,6 +32,7 @@ const verifier = fileURLToPath(
 const ownedFixture = async (prefix: string) => {
   const root = await createTestTempDirectory(prefix);
   const commands = await createVerifierCommands();
+  // Registered after the directory helper so stack order closes commands first.
   onTestFinished(() => commands.close());
   return { commands, root };
 };
@@ -93,6 +94,7 @@ it.skipIf(process.platform !== "darwin" && process.platform !== "linux")(
     );
     const keep = join(output, "notes.txt");
     await writeFile(keep, "retained");
+    // The source tree is absent. A retry should reach the same missing input.
     for (let attempt = 0; attempt < 2; attempt++) {
       await expect(
         commands.exec(process.execPath, [builder], {
@@ -325,6 +327,7 @@ it.skipIf(process.platform !== "darwin" && process.platform !== "linux").each([
           mode === "half-count"
             ? {
                 symbolPrefix: `${prefix}rea_inventory_`,
+                // A half-declared pair must be refused before verification.
                 ...(mode === "half-count" ? {} : { symbolCount: 1 }),
               }
             : {}),

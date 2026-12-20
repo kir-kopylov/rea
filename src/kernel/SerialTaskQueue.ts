@@ -1,3 +1,4 @@
+/** Run tasks in order, including after a rejected task. */
 export class SerialTaskQueue {
   #tail: Promise<void> = Promise.resolve();
 
@@ -10,10 +11,12 @@ export class SerialTaskQueue {
     return call;
   }
 
+  /** Wait for the tasks already queued. */
   drain(): Promise<void> {
     return this.#tail;
   }
 
+  /** Reserve a turn for a caller that owns its wait and release. */
   reserveTurn() {
     const predecessor = this.#tail;
     let releaseTurn!: () => void;

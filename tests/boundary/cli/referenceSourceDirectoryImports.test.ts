@@ -188,6 +188,7 @@ const assertGraphResolution = (
   );
 };
 
+// Reference-source reads require no-follow opens; Windows reports unsupported.
 describe.skipIf(process.platform === "win32")(
   "compiled reference-source directory imports",
   () => {

@@ -296,6 +296,7 @@ it("joins late acquisition before releasing the protocol process", async () => {
       new Promise((resolve) => {
         acquired = true;
         deliver = resolve;
+        // The owned process is returned only when the test releases acquisition.
         void runId;
       }),
   );

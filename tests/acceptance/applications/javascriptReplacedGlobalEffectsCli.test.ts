@@ -51,6 +51,7 @@ cliTest.for(["CLI", "stdio MCP"] as const)(
       };
     };
 
+    // The replaced JSON.parse remains only the generic `.parse` candidate.
     await expect(effects("replaced")).resolves.toEqual({
       relations: ["parses:candidate"],
       boundaryUnknowns: ["Static parse boundary kind is a candidate."],

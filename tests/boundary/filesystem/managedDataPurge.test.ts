@@ -15,6 +15,7 @@ import { execFileOutput } from "../../../src/process/ExecFileOutput.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { uninstallFileSystem } from "../../support/uninstallFileSystem.js";
 
+// Kuna cache selection is part of the Linux and macOS uninstall paths.
 const itOnPosix = it.skipIf(process.platform === "win32");
 
 itOnPosix.each([
@@ -332,9 +333,11 @@ itOnPosix(
   },
 );
 
+/** One caller selection that purge must not delete, with the namespace that holds it. */
 interface NestedSelection {
   readonly label: string;
   readonly namespace: "kuna" | "cache";
+  /** Create the selection's files and return the spellings purge receives. */
   readonly prepare: (home: string) => Promise<{
     readonly cacheHome: string;
     readonly custom: string;

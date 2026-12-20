@@ -1,23 +1,6 @@
 import type { CiRun, CiJob, StaticEvidence } from "./artifacts.mjs";
 import type { StaticTaskContext } from "./static-task-context.mjs";
 
-interface FailureInputRun {
-  readonly id: number | string;
-  readonly runAttempt: number;
-  readonly workflow: string;
-  readonly event?: string | null;
-  readonly headBranch?: string | null;
-  readonly conclusion: string | null;
-  readonly status: string;
-  readonly createdAt?: string | null;
-}
-
-interface FailureIndex {
-  readonly runs: readonly FailureInputRun[];
-  readonly truncated: boolean;
-  readonly errors: readonly { conclusion: string; reason: string }[];
-}
-
 export interface CiFailureReport {
   readonly version: 1;
   readonly observedAt: string;
@@ -32,11 +15,6 @@ export interface CiFailureReport {
     readonly mainCandidateRuns: number;
     readonly mainRunLookupLimit: number;
     readonly manifestTruncated: boolean;
-    readonly failureIndex: {
-      readonly indexedRuns: number;
-      readonly truncated: boolean;
-      readonly errors: FailureIndex["errors"];
-    } | null;
   };
   readonly counts: Readonly<
     Record<"matching-main-diagnostics" | "unknown", number>
@@ -59,11 +37,7 @@ export interface CiFailureReport {
 }
 
 export interface FailureReportApi {
-  getRun(
-    repository: string,
-    id: string | number,
-    attempt: number,
-  ): Promise<CiRun>;
+  getRun(repository: string, id: string | number): Promise<CiRun>;
   getJobs(
     repository: string,
     id: string | number,
@@ -97,12 +71,19 @@ export function reportCiFailures(options: {
   defaultBranch: string;
   batchManifest: {
     readonly repository: string;
-    readonly runs: readonly FailureInputRun[];
+    readonly runs: readonly {
+      readonly id: number | string;
+      readonly runAttempt: number;
+      readonly workflow: string;
+      readonly event?: string | null;
+      readonly headBranch?: string | null;
+      readonly conclusion: string | null;
+      readonly status: string;
+    }[];
     readonly truncation?: readonly unknown[];
     readonly coverage?: { readonly exhaustive?: boolean };
     readonly selection?: { readonly exhaustive?: boolean };
   };
-  failureIndex?: FailureIndex;
   api: FailureReportApi;
   outputDirectory?: string;
   summaryPath?: string;
@@ -118,10 +99,4 @@ export function createGitHubApi(options?: {
     endpoint: string,
     budget: { requests: number; startedAt: number; limitMs: number },
   ) => Promise<unknown>;
-}): FailureReportApi & {
-  listRecentFailures(
-    repository: string,
-    createdAfter: string,
-    defaultBranch?: string,
-  ): Promise<FailureIndex>;
-};
+}): FailureReportApi;

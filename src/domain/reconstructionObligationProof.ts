@@ -6,6 +6,7 @@ import { obligationCaseKindSchema } from "./reconstructionObligationLedgerSchema
 
 const stableIdSchema = z.string().regex(STABLE_IDENTIFIER_PATTERN);
 
+/** Caller-produced proof binds each claim to one implementation and revision. */
 export const reconstructionObligationProofSchema = z.strictObject({
   bindings: z
     .array(

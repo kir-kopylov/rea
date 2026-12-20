@@ -1,7 +1,9 @@
 import { z } from "zod";
 
+/** Primitive values admitted into the constant lattice. */
 export type JavaScriptSemanticPrimitive = string | number | boolean | null;
 
+/** Resource bound that prevented an exact semantic value. */
 export const javaScriptSemanticResourceLimitSchema = z.enum([
   "primitive-candidates",
   "primitive-bytes",
@@ -10,6 +12,7 @@ export const javaScriptSemanticResourceLimitSchema = z.enum([
   "alias-selections",
 ]);
 
+/** Resource-limit classifications shared by static facts and semantic values. */
 export type JavaScriptSemanticResourceLimit = z.infer<
   typeof javaScriptSemanticResourceLimitSchema
 >;
@@ -42,6 +45,7 @@ type JavaScriptSemanticArrayValue = {
     }
 );
 
+/** Execution-free value lattice for JavaScript expressions. */
 export type JavaScriptSemanticValue =
   | {
       readonly status: "literal";
@@ -59,12 +63,14 @@ export type JavaScriptSemanticValue =
       readonly resourceLimit?: JavaScriptSemanticResourceLimit;
     };
 
+/** One statically named own slot in an object or array. */
 export interface JavaScriptSemanticProperty {
   readonly name: string;
   readonly value: JavaScriptSemanticValue;
   readonly presence: JavaScriptSemanticSlotPresence;
 }
 
+/** Own-slot presence, independent of its value and sibling coverage. */
 export type JavaScriptSemanticSlotPresence =
   | "present"
   | "absent"

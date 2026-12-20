@@ -18,6 +18,7 @@ afterEach(async () => {
   await closeCliResources();
 });
 
+/** Create the process-owned scope without starting a worker. */
 const openCliScope = (): Promise<unknown> =>
   runCliJavaScriptApplicationAnalysis({}, {});
 

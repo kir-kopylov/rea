@@ -8,6 +8,7 @@ export interface SetupTerminalOptions {
   readonly unchangedPaths: readonly string[];
 }
 
+/** Require positive canonical-input and echo observations. */
 export function terminalModesRestored(termios: unknown): boolean;
 
 export function verifyInteractiveSetup(

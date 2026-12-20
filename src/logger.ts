@@ -1,6 +1,7 @@
 import pino, { type Logger } from "pino";
 import type { LogLevel } from "./config/processStart.js";
 
+/** Create a JSON logger on stderr so protocol and CLI result stdout stay valid. */
 export const createLogger = (mode: "mcp" | "cli", level: LogLevel): Logger =>
   pino(
     {
@@ -10,4 +11,5 @@ export const createLogger = (mode: "mcp" | "cli", level: LogLevel): Logger =>
     pino.destination({ dest: 2, sync: false }),
   );
 
+/** Logger used by embedders that have not opted into process output. */
 export const silentLogger = pino({ level: "silent" });

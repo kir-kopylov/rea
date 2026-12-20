@@ -149,6 +149,7 @@ it.each([
     expect((analysis.electron.app_path_changes ?? []).length > 0).toBe(
       expected,
     );
+    // A possible return must not promote other APIs to proven Electron identity.
     expect(analysis.electron.browser_windows).toEqual([]);
   },
 );

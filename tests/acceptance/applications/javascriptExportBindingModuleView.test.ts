@@ -102,6 +102,8 @@ cliTest(
       exhausted: true,
     });
 
+    // The remaining path ambiguity names only module units, never export
+    // bindings, so an ambiguous selector stays actionable.
     await writeFile(
       queryPath,
       JSON.stringify({

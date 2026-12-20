@@ -24,6 +24,7 @@ const GHIDRA_ALTERNATIVES = [
   "read_function_instructions",
   "procedure_assembly",
 ];
+/** The owning formatter's remediation for exactly these offered tools. */
 const remediationFor = (operation: string, offered: readonly string[]) =>
   offeredOperationAlternatives(operation, (alternative) =>
     offered.includes(alternative),
@@ -59,6 +60,7 @@ const navigationAvailability = async (
 
 describe("address navigation refusals", () => {
   it.each([
+    // Explicitly unset so a developer's scoped catalog cannot leak in.
     {
       scope: "every family",
       environment: { REA_MCP_TOOL_FAMILIES: undefined },
@@ -94,6 +96,7 @@ describe("address navigation refusals", () => {
             },
           });
 
+        // Follow the suggested next step on the same connection.
         const listing = parseEvidence(
           (
             await harness.mcp.callTool({
@@ -105,6 +108,7 @@ describe("address navigation refusals", () => {
         expect(listing.provider.id).toBe("ghidra");
         expect(harness.calls).toContain("read_function_instructions");
 
+        // Discovery names the same relation once for both navigation tools.
         for (const detail of ["summary", "complete"] as const) {
           const { groups, tools } = await navigationAvailability(
             harness.mcp,
@@ -160,6 +164,8 @@ describe("address navigation refusal alternatives", () => {
         arguments: { procedure: "0x401000" },
       });
       expect(parseMcpToolError(failed).error.code).toBe("execution_failure");
+      // The failure marks Ghidra's operations unavailable (assembly observed,
+      // the others inferred), so neither discovery nor the refusal offers one.
       const generic = await navigationRefusal(harness.mcp, "next_address");
       expect(generic.remediation.action).toEqual(
         expect.stringContaining("binary_session"),
@@ -167,6 +173,8 @@ describe("address navigation refusal alternatives", () => {
       expect(generic.details).not.toHaveProperty("alternatives");
       expect(await offeredInDiscovery()).toEqual([undefined]);
 
+      // A later Ghidra success clears the inferred entries, while the
+      // observed assembly failure stays until assembly itself succeeds.
       const listing = await harness.mcp.callTool({
         name: "read_function_instructions",
         arguments: { procedure: "0x401000" },

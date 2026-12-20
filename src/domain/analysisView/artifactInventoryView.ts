@@ -27,7 +27,7 @@ import { isImmutableJsonSnapshot } from "../immutableJson.js";
 import { z } from "zod";
 import { artifactReaderLimitsSchema } from "../artifactReaderLimits.js";
 import type { AnalysisError } from "../analysisErrorBase.js";
-import { sortedPrefix, uniqueSorted } from "../canonicalOrdering.js";
+import { uniqueSorted } from "../canonicalOrdering.js";
 import { err, ok, type Result } from "../result.js";
 import {
   validateArtifactInventorySubject,
@@ -380,7 +380,6 @@ export const projectArtifactInventoryView = (
     inventory.manifest.root_format === "psx-exe" ||
     inventory.manifest.root_format === "qualcomm-mbn" ||
     inventory.manifest.root_format === "apple-img4" ||
-    inventory.manifest.root_format === "apple-pef" ||
     inventory.manifest.root_format === "mql-program" ||
     inventory.manifest.root_format === "esp8266-image" ||
     inventory.manifest.root_format === "android-ota-payload" ||
@@ -388,7 +387,6 @@ export const projectArtifactInventoryView = (
     inventory.manifest.root_format === "android-dtbo" ||
     inventory.manifest.root_format === "android-sparse-image" ||
     inventory.manifest.root_format === "ubi-image" ||
-    inventory.manifest.root_format === "windows-prefetch" ||
     inventory.manifest.root_format === "romfs";
   const counts = inventoryCounts(source);
   const limitations = uniqueSorted([
@@ -486,10 +484,11 @@ export const projectArtifactInventoryView = (
     ...pageDetails,
     ...shared,
   };
-  const inventoryPage = <Items extends readonly unknown[]>(
-    page: { rows: Items; total: number; byte_limited?: boolean },
-    matchingTotal = page.total,
-  ) =>
+  const inventoryPage = <Items extends readonly unknown[]>(page: {
+    rows: Items;
+    total: number;
+    byte_limited?: boolean;
+  }) =>
     selectedReportView(
       shared,
       view,
@@ -497,7 +496,7 @@ export const projectArtifactInventoryView = (
         ...pageDetails,
         ...(page.byte_limited ? { byte_limited: true as const } : {}),
       },
-      { rows: page.rows, total: matchingTotal },
+      page,
     );
   if (view.collection === "format_record_headers") {
     const page = parent.formatRecordPage;
@@ -516,33 +515,27 @@ export const projectArtifactInventoryView = (
     rows: readonly Source[],
     project: (row: Source) => Row,
     candidateIndices?: readonly number[],
-    matches?: (row: Source) => boolean,
-    matchingTotal?: number,
   ) => {
-    const selection = { matches, project, candidateIndices };
+    const selection = { matches: undefined, project, candidateIndices };
     const page = selectByteBoundedViewRows(rows, view, selection, owner);
-    if (page.ok) return inventoryPage(page.value, matchingTotal);
+    if (page.ok) return inventoryPage(page.value);
     const single = { ...view, limit: 1 };
     return inventoryPage(
-      selectViewRows(rows, single, matches, project, candidateIndices),
-      matchingTotal,
+      selectViewRows(rows, single, undefined, project, candidateIndices),
     );
   };
   if (view.collection === "occurrences") {
     const rows = inventory.occurrences;
-    const { candidateIndices, matches } = occurrenceSelection(source, view);
-    const total = candidateIndices?.length ?? rows.length;
+    const selected = occurrenceIndices(source, view);
     const indices =
       view.order_by === undefined
-        ? candidateIndices
-        : sizeOrder(rows, candidateIndices, view.order_by, total, view);
+        ? selected
+        : sizeOrder(rows, selected, view.order_by);
     const { fields } = view;
     return deliverRows(
       rows,
       (row) => selectOccurrenceFields(row, fields),
       indices,
-      matches,
-      view.order_by === undefined ? undefined : total,
     );
   }
   if (view.collection === "nodes") {
@@ -564,24 +557,17 @@ export const projectArtifactInventoryView = (
 const sizeOrder = (
   rows: readonly ArtifactOccurrence[],
   selected: number[] | undefined,
-  { field, direction }: NonNullable<OccurrenceView["order_by"]>,
-  total: number,
-  { offset, limit }: OccurrenceView,
+  order: NonNullable<OccurrenceView["order_by"]>,
 ): number[] => {
-  if (offset >= total) return [];
-  const end = Math.min(total, offset + limit);
-  const sign = direction === "ascending" ? 1 : -1;
-  const compare = (left: number, right: number) => {
-    const a = rows[left]![field];
-    const b = rows[right]![field];
+  const sign = order.direction === "ascending" ? 1 : -1;
+  return (selected ?? rows.map((_, index) => index)).sort((left, right) => {
+    const a = rows[left]![order.field];
+    const b = rows[right]![order.field];
     if (a === b) return left - right;
     if (a === null) return 1;
     if (b === null) return -1;
     return (a - b) * sign;
-  };
-  return end === 1 || end <= total / 4
-    ? sortedPrefix(selected ?? rows.keys(), end, compare)
-    : (selected ?? rows.map((_, index) => index)).sort(compare);
+  });
 };
 
 const inventoryCounts = (source: InventorySource): InventoryCounts => {
@@ -610,13 +596,10 @@ type OccurrenceView = Extract<
   { kind: "inventory"; collection: "occurrences" }
 >;
 
-const occurrenceSelection = (
+const occurrenceIndices = (
   source: InventorySource,
   view: OccurrenceView,
-): {
-  readonly candidateIndices?: number[];
-  readonly matches?: (row: ArtifactOccurrence) => boolean;
-} => {
+): number[] | undefined => {
   const selectors = [
     view.occurrence_ids,
     view.logical_paths,
@@ -624,9 +607,8 @@ const occurrenceSelection = (
     view.artifact_kinds,
     view.path_globs,
   ];
-  if (selectors.every((selector) => selector === undefined)) return {};
-  if (selectors.some((selector) => selector?.length === 0))
-    return { candidateIndices: [] };
+  if (selectors.every((selector) => selector === undefined)) return undefined;
+  if (selectors.some((selector) => selector?.length === 0)) return [];
   const rows = source.inventory.occurrences;
   const matchesFields = matchingViewFields<ArtifactOccurrence>([
     ["logical_path", view.logical_paths],
@@ -634,24 +616,17 @@ const occurrenceSelection = (
     ["artifact_kind", view.artifact_kinds],
   ]);
   const globs = view.path_globs?.map(compileInventoryPathGlob);
-  const matches = (row: ArtifactOccurrence) =>
-    matchesFields?.(row) !== false &&
-    (globs === undefined ||
-      (row.logical_path !== "." &&
-        globs.some((glob) => glob(row.logical_path))));
-  const exact = exactCandidates(source, view);
-  if (exact !== undefined) {
-    const candidateIndices = exact.filter((index) => matches(rows[index]!));
-    if (view.order_by === undefined)
-      candidateIndices.sort((left, right) => left - right);
-    return { candidateIndices };
-  }
-  if (view.order_by === undefined) return { matches };
-  const candidateIndices: number[] = [];
-  for (let index = 0; index < rows.length; index++) {
-    if (matches(rows[index]!)) candidateIndices.push(index);
-  }
-  return { candidateIndices };
+  return exactCandidates(source, view)
+    .filter((index) => {
+      const row = rows[index]!;
+      return (
+        matchesFields?.(row) !== false &&
+        (globs === undefined ||
+          (row.logical_path !== "." &&
+            globs.some((glob) => glob(row.logical_path))))
+      );
+    })
+    .sort((left, right) => left - right);
 };
 
 const indicesForValues = <Value>(
@@ -682,7 +657,7 @@ const occurrenceGroups = <Key extends "logical_path" | "entry_kind">(
 const exactCandidates = (
   source: InventorySource,
   view: OccurrenceView,
-): number[] | undefined => {
+): number[] => {
   const rows = source.inventory.occurrences;
   if (view.occurrence_ids !== undefined) {
     source.byId ??= identityIndex(rows, (row) => row.occurrence_id);
@@ -696,7 +671,7 @@ const exactCandidates = (
     source.byKind ??= occurrenceGroups(rows, "entry_kind");
     return indicesForValues(view.entry_kinds, source.byKind);
   }
-  return undefined;
+  return rows.map((_, index) => index);
 };
 
 const nodeIndices = (

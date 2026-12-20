@@ -1,3 +1,4 @@
+/** Compare actual Vitest discovery with repository-owned test paths. */
 export function compareTestDiscovery(
   expectedPaths: readonly string[],
   discovery: unknown,

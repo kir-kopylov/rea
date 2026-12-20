@@ -14,30 +14,9 @@ export function validateRepository(repository: unknown): string;
 
 export function sameGitHubRepository(left: unknown, right: unknown): boolean;
 
-export function isGhRateLimitError(cause: unknown): boolean;
-
-interface GitHubReadOptions {
+export function createGhApiRequest(options?: {
   env?: NodeJS.ProcessEnv;
   now?: () => number;
-}
-
-export function createGhReportingClient(options?: GitHubReadOptions): {
-  apiRequest: GitHubApiRequest;
-  apiHeadLookup: GitHubPullRequestHeadLookup;
-};
-
-export function createGhApiRequest(
-  options?: GitHubReadOptions,
-): GitHubApiRequest;
-
-export type GitHubPullRequestHeadLookup = (
-  repository: string,
-  refs: readonly string[],
-  budget: GitHubApiBudget,
-) => Promise<unknown>;
-
-export function createGhPullRequestHeadLookup(
-  options?: GitHubReadOptions,
-): GitHubPullRequestHeadLookup;
+}): GitHubApiRequest;
 
 export function parseGitHubTimestamp(value: unknown): number;

@@ -23,6 +23,7 @@ import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { writeFixtureFiles } from "../../support/javascriptApplicationFixture.js";
 import { createMcpSchemaValidation } from "../../fixtures/mcpSchemaValidation.js";
 
+// Compile SDK output validators for the tools a test calls, not the whole catalog.
 const schemaValidation = createMcpSchemaValidation();
 afterAll(() => schemaValidation.clear());
 
@@ -41,6 +42,7 @@ const createSelectionClient = () => {
     env: {
       PATH: process.env.PATH ?? "",
       NODE_OPTIONS: "--max-old-space-size=512 --max-semi-space-size=8",
+      // Exact advertised constraints require the complete schema profile.
     },
     stderr: "pipe",
   });

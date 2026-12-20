@@ -195,6 +195,8 @@ it("omits effects of IDA calls hidden behind unavailable workflow prerequisites"
     },
     enabledPolicy,
   );
+  // Without a name inventory, find_xrefs_to_name resolves names through the
+  // procedure lookup, so it is reachable and declares IDA's effects.
   expect(
     entries.find((entry) => entry.name === "find_xrefs_to_name"),
   ).toMatchObject({

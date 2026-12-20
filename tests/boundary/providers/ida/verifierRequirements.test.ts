@@ -18,6 +18,7 @@ it.each(["native", "modern"] as const)(
         ...(protocol === "modern" ? {} : { protocol }),
       }),
     );
+    // The absent target stops admitted options before the provider is called.
     const result = await runOwnedCommand(
       {
         command: process.execPath,

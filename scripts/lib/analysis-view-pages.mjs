@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 
+/** Read a verifier's original view window even when delivery shortens pages. */
 export async function collectAnalysisViewPages(view, readPage) {
   const rows = [];
   const pages = [];

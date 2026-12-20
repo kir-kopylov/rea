@@ -9,6 +9,7 @@ import type {
 } from "../../domain/native/elfDependencies.js";
 import type { Result } from "../../domain/result.js";
 
+/** Stable read and ELF dynamic-dependency decoding, independent of a disassembler session. */
 export interface ElfDependenciesPort {
   readonly identity: ProviderIdentity;
   close?(): Promise<void>;

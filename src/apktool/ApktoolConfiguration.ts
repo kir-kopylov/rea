@@ -17,7 +17,6 @@ import {
   AnalysisTimeoutError,
   cancelledBy,
   carriedReason,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import { isQualifiedCallerPath } from "../filesystem/callerPath.js";
 import { snapshotEnvironment } from "../process/snapshotEnvironment.js";
@@ -71,7 +70,8 @@ export const resolveApktoolCommand = async (
   platform: NodeJS.Platform,
   signal?: AbortSignal,
 ): Promise<ApktoolCommandSelection> => {
-  if (isAborted(signal)) throw cancelledBy("inspect_apktool_client", signal);
+  if (signal?.aborted === true)
+    throw cancelledBy("inspect_apktool_client", signal);
   const selectedEnvironment = snapshotEnvironment(environment, platform);
   const configured = selectedEnvironment[APKTOOL_COMMAND_ENV];
   if (configured !== undefined && configured.trim() !== "") {

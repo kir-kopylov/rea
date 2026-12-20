@@ -49,6 +49,7 @@ const buildInfoSectionRange = (
 };
 
 export interface GoBuildInfoSearchRange extends FileMapping {
+  /** Native file mapping containing inline strings after a named Mach-O header. */
   readonly inline_mapping?: FileMapping;
 }
 
@@ -93,10 +94,13 @@ const fallbackSearchRanges = (
     : [];
 };
 
+/** Go owns build-info section selection and validity; native readers only own container facts. */
 export const goBuildInfoSearch = (
   fileSize: number,
   container: BinaryContainer,
 ): readonly GoBuildInfoSearchRange[] => {
+  // The build-info section is declared once; a repeat leaves Go's reader
+  // with no defined choice, whatever the repeated sections contain.
   const selected = uniqueKeyed(
     keyedBy(container.sections, (section) =>
       section.format === "elf"

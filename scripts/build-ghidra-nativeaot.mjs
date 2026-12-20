@@ -141,6 +141,7 @@ try {
   await rm(classes, { recursive: true, force: true });
 }
 
+/** Read one application.properties value. Empty and missing values stay unknown. */
 function propertyValue(content, name) {
   for (const line of content.split(/\r?\n/u)) {
     const separator = line.indexOf("=");

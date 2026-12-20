@@ -10,6 +10,8 @@ import {
   removeTestWorkspace,
 } from "../../support/workspace/workspaceFixture.js";
 
+// Exercise the decoder's launch/cleanup contract independently of the host's
+// process table. The interpreter has exec'd over its caller-selected wrapper.
 it
   .runIf(process.platform === "linux" && process.arch === "x64")
   .each(["owned", "wrong-token", "wrong-parent"] as const)(

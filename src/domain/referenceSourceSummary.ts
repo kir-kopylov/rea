@@ -21,6 +21,7 @@ const outlineEntry = (entry: Entry) => {
   };
 };
 
+/** Project one committed inventory without rereading or reinterpreting source. */
 export const createHistoricalSourceSummary = (
   graph: HistoricalSourceGraph,
   outlineDepth: number,
@@ -64,6 +65,7 @@ export const createHistoricalSourceSummary = (
       treeStates[entry.tree_state] += 1;
     } else if (entry.kind === "symlink") counts.symlinks += 1;
     else counts.unknown += 1;
+    // Canonical entries already use Unicode code-point order; filtering preserves it.
     if (entry.path.split("/").length <= outlineDepth)
       outline.push(outlineEntry(entry));
   }
@@ -81,6 +83,7 @@ export const createHistoricalSourceSummary = (
     file_content_states: contentStates,
     directory_tree_states: treeStates,
     file_sizes: {
+      // Decimal text keeps large totals exact; this covers only known inventoried sizes.
       known_bytes: knownBytes.toString(),
       unknown_file_count: unknownSizeFiles,
     },

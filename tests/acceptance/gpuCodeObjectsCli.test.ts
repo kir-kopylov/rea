@@ -83,6 +83,7 @@ cliTest(
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-amdgpu-metadata-depth-");
     const path = join(root, "amdgpu");
+    // A one-entry map whose value is 32 nested single-element MessagePack arrays.
     const metadata = Buffer.from([
       0x81,
       0xa1,
@@ -677,6 +678,7 @@ cliTest(
         properties: { expected_sha256: { pattern: "^[a-f0-9]{64}$" } },
       },
     });
+    // PowerShell's Get-FileHash prints the digest in upper case.
     const response = await cli.run({
       arguments: [
         "inspect-gpu-code-objects",

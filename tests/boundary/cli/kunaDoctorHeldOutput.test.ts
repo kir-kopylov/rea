@@ -55,6 +55,8 @@ process.exit(0);
         REA_KUNA_CACHE_DIR: join(root, "kuna-cache"),
         REA_LOG_LEVEL: "silent",
       },
+      // Leave room for the production probe deadline, while still bounding a
+      // regression that waits for the descendant's finite fallback expiry.
       timeoutMs: 20_000,
     });
     let commandSettled = false;
@@ -81,6 +83,8 @@ process.exit(0);
           ))
             throw cause;
         }
+        // CLI startup and the probe are separate phases. The owned command's
+        // existing deadline bounds this wait; its marker establishes readiness.
         if (commandSettled) break;
         await delay(50);
       }
@@ -110,6 +114,8 @@ process.exit(0);
         runId: observed.runId,
       };
 
+      // Time the producer's ready phase, including any marker-observation
+      // delay. The existing command deadline separately bounds CLI startup.
       const result = await pending;
       expect(Date.now() - observed.probeReadyAt).toBeLessThan(16_000);
       expect(result.exitCode, result.stderr).toBe(1);
@@ -117,6 +123,7 @@ process.exit(0);
         providerInspections: expect.arrayContaining([
           expect.objectContaining({
             id: "kuna",
+            // Admission decides availability; the version probe is its own check.
             available: true,
             checks: expect.arrayContaining([
               expect.objectContaining({

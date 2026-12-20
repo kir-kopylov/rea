@@ -8,6 +8,7 @@ import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 
 const SHT_RISCV_ATTRIBUTES = 0x70000003;
 const SECTION_TABLE = 128;
+// Deliberately outside BinaryTargetResolver's 4 KiB probe.
 const PAYLOADS = 8192;
 
 const attributes = (
@@ -39,6 +40,7 @@ const attributes = (
   return Buffer.concat([header, name, scoped]);
 };
 
+/** An ELF32 RISC-V soft-float image with one section header per payload. */
 const elf = (
   sections: readonly { type: number; payload: Buffer }[],
 ): Buffer => {
@@ -52,7 +54,7 @@ const elf = (
   bytes.writeUInt16LE(243, 18); // EM_RISCV
   bytes.writeUInt32LE(1, 20);
   bytes.writeUInt32LE(SECTION_TABLE, 32);
-  bytes.writeUInt32LE(0x1, 36);
+  bytes.writeUInt32LE(0x1, 36); // RVC, soft-float ABI
   bytes.writeUInt16LE(52, 40);
   bytes.writeUInt16LE(32, 42);
   bytes.writeUInt16LE(40, 46);

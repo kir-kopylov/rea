@@ -1,7 +1,6 @@
 import { isRecord } from "../kernel/isRecord.js";
-import { err, ok, type Result } from "./result.js";
-import type { TruncatedExtent } from "./targetFailure.js";
 
+/** Artifact source declarations do not require generated-position decoding. */
 type SourceMapRecord = Readonly<Record<string, unknown>>;
 
 export interface ExternalSourceMapSection {
@@ -33,22 +32,14 @@ export type SourceMapSectionList =
  * Keep the original text for artifact identity and Evidence provenance.
  * https://tc39.es/ecma426/#sec-fetchsourcemap
  */
-export const readSourceMapEnvelope = (
-  text: string,
-): Result<string, TruncatedExtent> => {
-  const withoutBom = text.replace(/^\uFEFF/u, "");
-  if (!withoutBom.startsWith(")]}'")) return ok(withoutBom);
-  const newline = withoutBom.search(/[\r\n]/u);
-  if (newline !== -1) return ok(withoutBom.slice(newline));
-  const availableBytes = Buffer.byteLength(text, "utf8");
-  return err({ availableBytes, requiredBytes: availableBytes + 1 });
-};
-
 export const sourceMapJsonText = (text: string): string => {
-  const envelope = readSourceMapEnvelope(text);
-  return envelope.ok ? envelope.value : "";
+  const withoutBom = text.replace(/^\uFEFF/u, "");
+  if (!withoutBom.startsWith(")]}'")) return withoutBom;
+  const newline = withoutBom.search(/[\r\n]/u);
+  return newline === -1 ? "" : withoutBom.slice(newline);
 };
 
+/** Classify section ownership once; an external URL takes precedence over map. */
 export const classifySourceMapSection = (
   section: unknown,
 ): SourceMapSection => {
@@ -69,6 +60,7 @@ export const classifySourceMapSection = (
   return { kind: "embedded", map: section.map };
 };
 
+/** A present `sections` member must be an array in every source-map consumer. */
 export const classifySourceMapSections = (
   map: unknown,
 ): SourceMapSectionList => {
@@ -79,5 +71,6 @@ export const classifySourceMapSections = (
     : invalidShape("Indexed source-map sections must be an array.");
 };
 
+/** Whether a parsed value has the version-3 map shape. */
 export const isVersion3Map = (value: unknown): value is SourceMapRecord =>
   isRecord(value) && value.version === 3;

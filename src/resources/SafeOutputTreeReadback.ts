@@ -11,6 +11,7 @@ import {
   type FileIdentity,
 } from "./SafeOutputTreeIdentity.js";
 
+/** Hash one retained readback descriptor and confirm it still names the output file. */
 export const hashOutputFile = async (
   owner: OwnedFileHandle,
   path: string,

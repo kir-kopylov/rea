@@ -51,6 +51,7 @@ it.each(["loadFile", "loadURL"])(
   },
 );
 
+// The renderer URL is also reported as the call's network endpoint.
 it.each([
   ["http", "80"],
   ["https", "443"],
@@ -497,6 +498,8 @@ it("retains Worker URL references through their separate URL-aware producer", ()
   expect(analysis.role_paths).toEqual([]);
 });
 
+// Node reads `options.eval` as a truthiness test: any falsy value loads the
+// URL filename, and any truthy value rejects it with ERR_INVALID_ARG_VALUE.
 it.each([
   ["no options", "", true],
   ["an explicit false", ", { eval: false }", true],

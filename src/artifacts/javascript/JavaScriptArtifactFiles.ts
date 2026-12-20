@@ -17,10 +17,7 @@ import {
 import { hashReadableToCompletion } from "../ArtifactHash.js";
 import type { ArtifactOccurrence } from "../../domain/artifactGraph.js";
 import type { ArtifactInventorySnapshot } from "../../domain/artifactInventorySnapshot.js";
-import {
-  AnalysisInputError,
-  isAborted,
-} from "../../domain/analysisErrorCore.js";
+import { AnalysisInputError } from "../../domain/analysisErrorCore.js";
 import { isJavaScriptSourcePath } from "../../domain/javascript/javascriptArtifactFiles.js";
 
 import type {
@@ -747,7 +744,7 @@ const isFilesystemAsar = (entry: ArtifactEntry, path: string): boolean =>
   isAbsolute(entry.adapterKey);
 
 export const assertReconstructionActive = (signal?: AbortSignal): void => {
-  if (isAborted(signal))
+  if (signal?.aborted === true)
     throw new ArtifactReaderFailure(
       "cancelled",
       "JavaScript artifact reconstruction cancelled",

@@ -10,6 +10,7 @@ import type {
 } from "./reconstructionVerificationSchemas.js";
 import type { ResidualUnknown } from "./residualUnknown.js";
 
+/** Select the latest revision of each residual unknown. */
 export const reconstructionUnknownHeads = (
   revisions: readonly ResidualUnknown[],
 ): ReadonlyMap<string, ResidualUnknown> => {
@@ -22,6 +23,7 @@ export const reconstructionUnknownHeads = (
   return heads;
 };
 
+/** Overall claims include every scoped dimension; individual claims keep their scope. */
 export const reconstructionClaimUnknowns = (
   heads: ReadonlyMap<string, ResidualUnknown>,
   comparisonId: string,
@@ -81,6 +83,7 @@ export const reconstructionClaimUnknowns = (
     );
 };
 
+/** Aggregate deterministic probes for unresolved claims. */
 export const reconstructionProbes = (
   results: readonly ReconstructionClaimResult[],
   heads: ReadonlyMap<string, ResidualUnknown>,

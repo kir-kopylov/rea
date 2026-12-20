@@ -72,6 +72,7 @@ it("reports an ELF section-name frame refusal through each native diagnostic", a
         },
       },
     });
+    // Frames are counted while decoding, so no total is known.
     expect(error, operation).not.toHaveProperty(
       "details.reported_limits.required",
     );

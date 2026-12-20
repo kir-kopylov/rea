@@ -2,7 +2,7 @@ import type { ServerContext } from "@modelcontextprotocol/server";
 import { setImmediate } from "node:timers/promises";
 
 import { AnalysisError } from "../domain/analysisErrorBase.js";
-import { cancelledBy, isAborted } from "../domain/analysisErrorCore.js";
+import { cancelledBy } from "../domain/analysisErrorCore.js";
 import { err, ok } from "../domain/result.js";
 import { mcpProgressReporter, type McpProgressContext } from "./mcpProgress.js";
 import type { EvidenceWorkflowExecution } from "../application/investigation/EvidenceWorkflowExecution.js";
@@ -16,6 +16,7 @@ export interface DerivedOperationContext extends McpProgressContext {
     Pick<ServerContext["mcpReq"], "signal">;
 }
 
+/** Run synchronous derived work with transport yields and a publication guard. */
 export const runDerivedOperation = async <Value>(
   context: DerivedOperationContext,
   operation: string,
@@ -30,12 +31,13 @@ export const runDerivedOperation = async <Value>(
     message: `Preparing ${operation}`,
   });
   await setImmediate();
-  if (isAborted(context.mcpReq.signal))
+  if (context.mcpReq.signal.aborted)
     return err(cancelledBy(operation, context.mcpReq.signal));
   let value: Value;
   try {
     value = compute();
   } catch (cause: unknown) {
+    // Typed causes already name the failed constraint; keep their issues.
     if (cause instanceof AnalysisError) return err(cause);
     throw cause;
   }
@@ -61,7 +63,7 @@ export const runDerivedOperation = async <Value>(
     message: `Computed ${operation}`,
   });
   await setImmediate();
-  if (isAborted(context.mcpReq.signal)) return cancelledCompletion();
+  if (context.mcpReq.signal.aborted) return cancelledCompletion();
   await progress.report({
     phase: "complete",
     completed: 2,
@@ -69,6 +71,6 @@ export const runDerivedOperation = async <Value>(
     message: `Completed ${operation}`,
     terminal: true,
   });
-  if (isAborted(context.mcpReq.signal)) return cancelledCompletion();
+  if (context.mcpReq.signal.aborted) return cancelledCompletion();
   return ok(value);
 };

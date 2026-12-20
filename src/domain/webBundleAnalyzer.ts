@@ -16,6 +16,11 @@ import {
   type WebBundleScriptAnalysis,
 } from "./webBundleScriptAnalysis.js";
 
+/**
+ * Analyze one selected captured script without executing its source. A script
+ * whose member-mutation phase is refused keeps its parse status and text
+ * inferences; the caller states the refusal and its recovery.
+ */
 export const analyzeCapturedWebScript = (
   script: IncludedScript,
   precision?: JavaScriptSemanticPrecisionInput,

@@ -8,6 +8,7 @@ import {
 } from "../../../dist/process/ProviderProcess.js";
 import { cleanupOwnedProcessGroup } from "../../../dist/process/ProcessOwnership.js";
 
+/** Execute fixture tooling under an owned deadline; fixture generation deliberately runs its own test program. */
 export async function fixtureCommand(
   command,
   arguments_,
@@ -27,6 +28,7 @@ export async function fixtureCommand(
   return result.stdout.text;
 }
 
+/** Build and record a source-owned two-thread crash without changing kernel core settings. */
 export async function createRecordedCore(options) {
   const executable = join(options.root, "fixture-program");
   const core = join(options.root, "recording.core");
@@ -46,6 +48,7 @@ export async function createRecordedCore(options) {
     ],
     options,
   );
+  // Fixed relative arguments avoid putting selected filesystem paths in GDB command syntax.
   await fixtureCommand(
     options.environment.REA_PWNDBG_GDB,
     [
@@ -73,6 +76,7 @@ export async function createRecordedCore(options) {
   return core;
 }
 
+/** Retain authority over an unrelated live process used only as a historical-PID collision oracle. */
 export async function startCoreSentinel(options) {
   const launch = await spawnOwnedProviderProcess({
     command: process.execPath,

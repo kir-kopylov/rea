@@ -55,6 +55,7 @@ const analyze = (bundle: string, signal: AbortSignal) =>
     analyzeInterfaceBuilder: (async () => ({
       graph: { nodes: [], truncated: false },
     })) as never,
+    // Select the macOS catalog gate on any host; assetutil itself is mocked.
     platform: "darwin",
   });
 

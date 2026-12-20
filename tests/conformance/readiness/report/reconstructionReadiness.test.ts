@@ -300,6 +300,7 @@ describe("readiness closure history", () => {
           ],
         },
       ];
+      // History order is determined by sequence, rather than caller array order.
       value.closure_history.reverse();
 
       const report = createReconstructionReadinessReport(value);

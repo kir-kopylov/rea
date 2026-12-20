@@ -12,7 +12,6 @@ import {
   ArtifactReaderFailure,
   readArtifactFileChunks,
   malformedArtifact,
-  truncatedArtifact,
   type ArtifactEntry,
 } from "../resources/index.js";
 import {
@@ -82,12 +81,6 @@ export class NtfsMftArtifactReader extends PositionalArtifactReader<ArtifactForm
   }
 
   #failure(failure: RegionDecodeFailure): ArtifactReaderFailure {
-    if (failure.kind === "truncated")
-      return truncatedArtifact(
-        "ntfs-mft",
-        `$MFT stream is truncated: ${failure.message}`,
-        failure.extent,
-      );
     return failure.kind === "malformed"
       ? malformedArtifact(
           "ntfs-mft",

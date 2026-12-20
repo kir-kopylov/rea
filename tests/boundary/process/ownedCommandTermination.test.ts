@@ -10,6 +10,10 @@ import {
 import type { ProcessTerminationPolicy } from "../../../src/process/ProviderProcess.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 
+/**
+ * A command that rolls back on SIGTERM (or ignores it) and reports that it is
+ * ready once its handler is installed.
+ */
 const rollbackScript = (marker: string, onTerm: "roll-back" | "ignore") => `
 const { writeFileSync } = require("node:fs");
 process.on("SIGTERM", () => {
@@ -19,6 +23,7 @@ process.stdout.write("ready\\n");
 setInterval(() => {}, 1000);
 `;
 
+/** Cancel the command once it reports that its SIGTERM handler is installed. */
 const cancelWhenReady = (controller: AbortController): Writable =>
   new Writable({
     write(_chunk, _encoding, callback) {

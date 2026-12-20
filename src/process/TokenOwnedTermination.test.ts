@@ -12,6 +12,7 @@ interface FakeProcess extends ProcessTableEntry {
   readonly runId?: string;
 }
 
+/** A process table whose members exit when SIGTERM reaches them, unless they ignore it. */
 const fakeHost = (
   processes: readonly FakeProcess[],
   ignoresTerm: ReadonlySet<number> = new Set(),

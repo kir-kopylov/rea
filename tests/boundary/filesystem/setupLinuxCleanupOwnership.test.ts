@@ -51,6 +51,7 @@ it.each(["settled", "late"] as const)(
         await rm(path, { recursive: true });
       },
     });
+    // Only the installer outcome is simulated; no package/download action runs.
     let completeInstall: (() => void) | undefined;
     const installGate = new Promise<void>((resolve) => {
       completeInstall = resolve;

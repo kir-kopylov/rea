@@ -34,6 +34,10 @@ const FIXTURE_ROOT = resolve(
     join(REPO_ROOT, "_reference/firmware-integration/generated"),
 );
 
+// ---------------------------------------------------------------------------
+// Prerequisite checks
+// ---------------------------------------------------------------------------
+
 async function checkPrerequisites() {
   if (process.platform !== "linux") {
     throw new Error(
@@ -72,6 +76,10 @@ async function checkPrerequisites() {
 
 await checkPrerequisites();
 
+// ---------------------------------------------------------------------------
+// Shared state
+// ---------------------------------------------------------------------------
+
 const oracle = JSON.parse(
   await fs.readFile(join(FIXTURE_ROOT, "oracle.json"), "utf8"),
 );
@@ -91,6 +99,10 @@ const mcpClient = completeEvidenceClient(
     version: "1",
   }),
 );
+
+// ---------------------------------------------------------------------------
+// Invocation helpers
+// ---------------------------------------------------------------------------
 
 async function runCli(args, env = baseEnv) {
   const { stdout } = await execFileAsync(
@@ -116,6 +128,10 @@ async function callTool(name, args) {
   return result.structuredContent;
 }
 
+// ---------------------------------------------------------------------------
+// Result verifiers
+// ---------------------------------------------------------------------------
+
 function verifyRegions(evidence) {
   assert.equal(evidence.subject.identity.sha256, oracle.sha256);
 
@@ -133,6 +149,7 @@ function verifyRegions(evidence) {
   assert.equal(gzipRegion.reported_size, oracle.length);
   assert.equal(gzipRegion.size_basis, "provider_reported_validation_unknown");
 
+  // Strip provider-specific ids so CLI and MCP results compare equal.
   return parsed.regions.map((region) => {
     const { provider_id: _ignored, ...rest } = region;
     return rest;
@@ -170,6 +187,10 @@ const toContentIdentity = (parsed) =>
     sha256,
     size,
   }));
+
+// ---------------------------------------------------------------------------
+// Verification stages
+// ---------------------------------------------------------------------------
 
 async function stageCli() {
   const regionsEvidence = await runCli([
@@ -293,6 +314,7 @@ async function stageExt4() {
   }
   console.log("PASS real ext4 extraction with debugfs; no mounts");
 
+  // Keep the process-ownership utility available but hide every extractor.
   const emptyBin = join(workDir, "without-extractors");
   await fs.access("/bin/ps");
   await fs.mkdir(emptyBin);
@@ -360,6 +382,12 @@ async function stageGhidra(mcpFiles) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Entry point
+// ---------------------------------------------------------------------------
+
+// The MCP server and open file handles may still use files under the work
+// directory: each confirms cleanup before the root is removed.
 workFixture.releaseAfter(() => mcpClient.close());
 workFixture.releaseAfter(() => fileResources.close());
 await withVerifierFixture(workFixture, async () => {

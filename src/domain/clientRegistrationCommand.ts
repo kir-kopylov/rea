@@ -1,6 +1,7 @@
 import { err, ok, type Result } from "./result.js";
 import { processArgumentSchema } from "./process/processArgument.js";
 
+/** Exact stdio launcher facts, independent of command-text presentation. */
 export interface ClientRegistrationCommand {
   readonly command: string;
   readonly args: readonly string[];
@@ -16,6 +17,11 @@ export interface ClientRegistrationCommandIssue {
   readonly message: string;
 }
 
+/**
+ * Registration text separates words with ASCII spaces. Single/double quotes
+ * delimit adjacent fragments, including empty arguments. Backslashes and shell
+ * punctuation are literal data. Structured defaults bypass text tokenization.
+ */
 export const parseClientRegistrationCommand = (
   input: unknown,
 ): Result<ClientRegistrationCommand, ClientRegistrationCommandIssue> => {

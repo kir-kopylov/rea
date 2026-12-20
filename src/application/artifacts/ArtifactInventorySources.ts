@@ -50,24 +50,6 @@ export const resolveArtifactInventoryEvidence = async (
     : err(resolved.error.retainDiagnostics({ input_path: [...context.path] }));
 };
 
-interface ArtifactSourceFrame {
-  readonly record: Evidence;
-  readonly links: IterableIterator<string>;
-  embeddedById: ReadonlyMap<string, Evidence> | null | undefined;
-}
-
-const embeddedArtifactSource = (
-  frame: ArtifactSourceFrame,
-  id: string,
-): Evidence | undefined => {
-  if (frame.record.operation !== "inspect_artifact") return undefined;
-  if (frame.embeddedById === undefined) {
-    const embedded = readArtifactInspectionSources(frame.record);
-    frame.embeddedById = embedded.ok ? indexEvidenceById(embedded.value) : null;
-  }
-  return frame.embeddedById?.get(id);
-};
-
 export const collectArtifactInventorySourceEvidence = (
   roots: readonly Evidence[],
   lookup: EvidenceLookup | undefined,
@@ -75,12 +57,19 @@ export const collectArtifactInventorySourceEvidence = (
   const known = indexEvidenceById(roots);
   const visited = new Set<string>();
   const collected: Evidence[] = [];
-  const frameFor = (record: Evidence): ArtifactSourceFrame => {
+  const frameFor = (record: Evidence) => {
     visited.add(record.evidence_id);
+    const embedded =
+      record.operation === "inspect_artifact"
+        ? readArtifactInspectionSources(record.normalized_result)
+        : undefined;
     return {
       record,
       links: record.evidence_links.values(),
-      embeddedById: undefined,
+      embeddedById:
+        embedded !== undefined && embedded.ok
+          ? indexEvidenceById(embedded.value)
+          : undefined,
     };
   };
   for (const root of roots) {
@@ -98,7 +87,7 @@ export const collectArtifactInventorySourceEvidence = (
       const linked =
         lookup?.(linkId) ??
         known.get(linkId) ??
-        embeddedArtifactSource(frame, linkId);
+        frame.embeddedById?.get(linkId);
       if (linked !== undefined && linked.evidence_id === linkId)
         stack.push(frameFor(linked));
     }

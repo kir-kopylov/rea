@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+/** Device observations retained even if the discovery connection cannot close. */
 export const fridaDeviceListSchema = z.strictObject({
   devices: z.array(
     z.strictObject({
@@ -11,6 +12,7 @@ export const fridaDeviceListSchema = z.strictObject({
   cleanup_error: z.string().nullable(),
 });
 
+/** Selected device and process observations, independent of endpoint cleanup. */
 export const fridaProcessListSchema = z.strictObject({
   device_id: z.string(),
   processes: z.array(

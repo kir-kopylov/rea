@@ -1,5 +1,6 @@
 package fixture.jni;
 
+/** Static declarations only: the fixture is never installed or executed. */
 public final class Bindings {
   private Bindings() {}
 

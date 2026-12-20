@@ -29,6 +29,7 @@ it.each(
       "acknowledge",
       failure,
     );
+    // Production reply contracts: the inventory reply is validated by the client.
     const client = trackHopperClient(
       new HopperClient({ launcher, startupTimeoutMs: 10_000 }),
     );
@@ -99,6 +100,7 @@ it.each(
   "preserves successful $operation ($route) search and caller-selected document",
   async ({ operation, route }) => {
     const launcher = new HopperFixtureLauncher();
+    // Production reply contracts: the inventory reply is validated by the client.
     const client = trackHopperClient(
       new HopperClient({ launcher, startupTimeoutMs: 10_000 }),
     );

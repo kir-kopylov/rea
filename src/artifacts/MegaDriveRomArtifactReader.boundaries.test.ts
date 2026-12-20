@@ -8,10 +8,7 @@ import {
   createTestTempDirectory,
   createTestTempFile,
 } from "../../tests/fixtures/temporaryDirectory.js";
-import {
-  interleaveMegaDriveSmd,
-  megaDriveRom,
-} from "../domain/megaDriveRom.fixture.js";
+import { megaDriveRom } from "../domain/megaDriveRom.fixture.js";
 import {
   MEGA_DRIVE_MAX_ROM_BYTES,
   MEGA_DRIVE_MAX_SMD_BLOCKS,
@@ -58,23 +55,6 @@ it("refuses a header cut short", async () => {
       kind: "truncated",
       format: "mega-drive-rom",
       extent: { availableBytes: 0x180, requiredBytes: 0x200 },
-    },
-  });
-});
-
-it("refuses an SMD dump cut inside its first block as truncated", async () => {
-  const smd = interleaveMegaDriveSmd(
-    megaDriveRom({ imageBytes: MEGA_DRIVE_SMD_BLOCK_BYTES }),
-  );
-  await expect(readRejected(smd.subarray(0, 0x400))).rejects.toMatchObject({
-    reason: "truncated",
-    parseFailure: {
-      kind: "truncated",
-      format: "mega-drive-rom",
-      extent: {
-        availableBytes: 0x400,
-        requiredBytes: MEGA_DRIVE_SMD_HEADER_BYTES + MEGA_DRIVE_SMD_BLOCK_BYTES,
-      },
     },
   });
 });

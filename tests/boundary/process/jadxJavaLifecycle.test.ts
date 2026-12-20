@@ -19,6 +19,7 @@ import { createJadxProtocolFixture } from "../../fixtures/android/jadx.js";
 import { inspectJadxProvider } from "../../../src/android/JadxDoctor.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 
+// Real idle Node commands exercise ownership; they do not establish JVM behavior.
 beforeAll(() => prepareProcessOwnershipInspection());
 const it = test.skipIf(process.platform === "win32");
 type Launched = Awaited<ReturnType<typeof spawnOwnedProviderProcess>>;
@@ -379,6 +380,7 @@ setTimeout(() => process.exit(99), 10000);
       cause: "stop independent doctor",
     });
     for (const pid of await pids()) {
+      // Observation only; cleanup remains with each command's run identity.
       expect(await processHasStopped(pid)).toBe(true);
     }
   } finally {

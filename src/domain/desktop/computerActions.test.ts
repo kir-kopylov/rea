@@ -16,6 +16,7 @@ describe("computer actions", () => {
       "ArrowUp",
       "+",
       "ctrl++",
+      // An unknown name passes through for the driver to refuse with its hint.
       "Hyper",
     ];
     expect(driverCall("key", { keys })).toEqual({

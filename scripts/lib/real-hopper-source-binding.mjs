@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { chmod, mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { mcpTextValue } from "./mcp-verifier-results.mjs";
 
+/** Exercise source replacement, removal, and restoration against a loaded native document. */
 export async function verifyHopperSourceBinding({
   client,
   call,
@@ -103,6 +104,7 @@ export async function verifyHopperSourceBinding({
   };
 }
 
+/** Relocate the sole FAT slice while retaining its exact loaded bytes and CPU identity. */
 export function relocateSingleFatSlice(file) {
   const wide = file.readUInt32BE(0) === 0xcafebabf;
   assert.equal(file.readUInt32BE(4), 1);

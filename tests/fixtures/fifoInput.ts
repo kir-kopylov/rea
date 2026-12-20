@@ -5,6 +5,7 @@ type FifoReadOutcome<T> =
   | { state: "completed"; result: T }
   | { state: "timed-out" };
 
+/** Bound a writer-free FIFO regression and release a blocking reader on failure. */
 export const readWithoutFifoWriter = async <T>(
   fifoPath: string,
   read: () => Promise<T>,
@@ -23,6 +24,8 @@ export const readWithoutFifoWriter = async <T>(
     ]);
   } finally {
     if (timeout !== undefined) clearTimeout(timeout);
+    // Release a blocking readFile open and await its EOF and cleanup.
+    // O_RDWR also completes when the fixed reader has already rejected.
     const writer = await open(
       fifoPath,
       constants.O_RDWR | constants.O_NONBLOCK,

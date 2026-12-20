@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+/** Resource admission for one desktop dependency inventory, independent of capture content. */
 const DESKTOP_LIBRARY_DEFAULTS = {
   libraries: 512,
   search_path_entries: 16,
@@ -35,6 +36,7 @@ export const desktopLibraryPolicy = (
   };
 };
 
+/** A later capture needs a new explicit budget; changing content or heap controls cannot raise it. */
 export const desktopLibraryLimit = (
   policy: DesktopLibraryPolicy,
   key: keyof DesktopLibraryPolicy,

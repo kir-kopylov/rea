@@ -1,5 +1,6 @@
 import type { JavaScriptSemanticGraphNode } from "./javascriptSemanticGraphSchemas.js";
 
+/** Read retained direct call literals without interpreting other node properties. */
 export const semanticCallLiteralValues = (
   node: JavaScriptSemanticGraphNode,
 ): (string | number | boolean | null)[] => {

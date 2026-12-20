@@ -16,6 +16,7 @@ export const objectBody = (body: JsonValue | undefined) => {
   return body;
 };
 
+/** A served environment over the state derived from a capture of `rows`, answering tool calls as the server does. */
 export const servedFrom = (rows: readonly TimedCaptureRow[] = BOOK_ROWS) => {
   const { source, state } = environmentStateServeInputs(
     environmentStateServeFixture(timedCaptureEvidence(rows)),
@@ -44,6 +45,7 @@ export const servedFrom = (rows: readonly TimedCaptureRow[] = BOOK_ROWS) => {
       if (result.ok) throw new Error(`Expected ${name} to be refused`);
       return projectAnalysisError(result.error);
     },
+    /** What data/get reports, as text, so whole states compare byte for byte. */
     snapshot: () => JSON.stringify(store.snapshot()),
   };
 };

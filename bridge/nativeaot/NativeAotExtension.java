@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.security.MessageDigest;
 
+/** Optional headless facade over the unchanged upstream analysis primitives. */
 public final class NativeAotExtension {
     private MethodTableManager manager;
     private Map<String, MethodTable> tablesByTypePath = Map.of();
@@ -58,6 +59,7 @@ public final class NativeAotExtension {
             Address end = located.address().getNewAddress(section.getEnd());
             if (start.compareTo(end) >= 0) throw new IllegalArgumentException("Empty dehydrated section at " + start);
             var scan = new MetadataRehydratorNet80().rehydrate(program, new AddressSet(start, end).getFirstRange(), monitor, log);
+            // Upstream reports an inclusive end at base + written length.
             long writtenLength = scan.getScanningRange().getLength() - 1;
             derivedRange = new JsonObject();
             derivedRange.addProperty("address", address(scan.getScanningRange().getMinAddress()));
@@ -98,6 +100,8 @@ public final class NativeAotExtension {
                 tables.add(identity);
             }
             tablesByTypePath = typeIndex;
+            // Publish recovery facts only after every fallible recovery and audit step.
+            // A failed transaction is rolled back, so it cannot report committed metadata.
             report.addProperty("method_tables", manager.getMethodTableCount());
             report.add("coverage", coverage);
             report.addProperty("status", diagnostics.isEmpty() ? "complete" : "partial");
@@ -122,6 +126,7 @@ public final class NativeAotExtension {
         }
     }
 
+    /** Inline discovery for the existing loaded-image inspection. */
     public JsonObject inspectImage() {
         JsonObject summary = new JsonObject();
         summary.addProperty("format", "dotnet-nativeaot");
@@ -136,6 +141,7 @@ public final class NativeAotExtension {
         return summary;
     }
 
+    /** Read recovered relationships without restoring or mutating database state. */
     public JsonObject inspectDataType(Program program, DataType type, Address selected, TaskMonitor monitor) throws Exception {
         if (manager == null) return null;
         return NativeAotTypeMetadata.describe(program, manager, tablesByTypePath, located, type, report, derivedRange, monitor);

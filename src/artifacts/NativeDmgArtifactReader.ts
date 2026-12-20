@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import { HOST_PLATFORM } from "../platform/HostPlatform.js";
 import { regularFileCancellation } from "../filesystem/OwnedRegularFile.js";
 import { mkdtemp, realpath, rm, type FileHandle } from "node:fs/promises";
@@ -123,7 +122,7 @@ class NativeDmgCommandFailure extends ArtifactReaderFailure {
   }
 }
 
-export const createNativeDmgSystemHost = (
+const createSystemHost = (
   environment: Readonly<NodeJS.ProcessEnv>,
 ): NativeDmgHost => {
   const processes = new ArtifactResourceScope();
@@ -214,7 +213,7 @@ export class NativeDmgArtifactReader implements ArtifactReader {
         "unavailable",
         "Native DMG traversal is available only on macOS",
       );
-    this.host = host ?? createNativeDmgSystemHost(environment);
+    this.host = host ?? createSystemHost(environment);
   }
 
   async *entries(
@@ -682,7 +681,8 @@ export class NativeDmgArtifactReader implements ArtifactReader {
   }
 
   #throwIfVerificationCancelled(signal: AbortSignal | undefined): void {
-    if (isAborted(signal)) throw this.#cancelledVerification(signal.reason);
+    if (signal?.aborted === true)
+      throw this.#cancelledVerification(signal.reason);
   }
 
   async #isUnreadableTarget(
@@ -725,7 +725,7 @@ export class NativeDmgArtifactReader implements ArtifactReader {
       this.#verificationProbeHandle = undefined;
     } catch (cause: unknown) {
       throw ArtifactReaderFailure.withCleanup(
-        isAborted(signal)
+        signal?.aborted === true
           ? this.#cancelledVerification(signal.reason)
           : primaryFailure,
         ArtifactReaderFailure.cleanupObservation(
@@ -734,7 +734,8 @@ export class NativeDmgArtifactReader implements ArtifactReader {
         ),
       );
     }
-    if (isAborted(signal)) throw this.#cancelledVerification(signal.reason);
+    if (signal?.aborted === true)
+      throw this.#cancelledVerification(signal.reason);
     return false;
   }
 }

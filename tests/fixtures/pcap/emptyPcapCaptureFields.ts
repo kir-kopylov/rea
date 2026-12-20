@@ -1,3 +1,4 @@
+/** Empty Ethernet capture facts. Tests supply their own client, target, and diagnostics. */
 export const emptyPcapCaptureFields = () => ({
   file_type: "pcap",
   encapsulation: "Ethernet",

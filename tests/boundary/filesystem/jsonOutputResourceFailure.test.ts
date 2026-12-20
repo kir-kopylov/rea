@@ -70,6 +70,7 @@ it.each([
   },
 );
 
+/** Fail after the first staged part has been written, before publication. */
 function* limitedParts(): Generator<string> {
   yield "staged bytes";
   throw Object.assign(new Error("file size limit"), { code: "EFBIG" });

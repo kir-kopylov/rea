@@ -50,6 +50,7 @@ const oracle = z
     ),
   );
 
+/** Reframe the producer's exact table bytes; do not re-encode its 64-bit words. */
 const carrier = (version: 16 | 17, tableHex: string): Buffer => {
   const original = devicetreeFixture(undefined, version);
   const reservationStart = original.readUInt32BE(16);
@@ -61,6 +62,7 @@ const carrier = (version: 16 | 17, tableHex: string): Buffer => {
     table,
     original.subarray(structureStart),
   ]);
+  // The synthetic carrier stores reservations immediately before structure.
   for (const column of [4, 8, 12])
     bytes.writeUInt32BE(original.readUInt32BE(column) + delta, column);
   return bytes;

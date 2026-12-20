@@ -490,6 +490,7 @@ export interface ScanFirmwareCandidatesOptions {
   readonly onPartialReport?: (report: FirmwareArchitectureCandidates) => void;
 }
 
+/** Run the static CPU/endianness/base detectors over `prefixBytes`. */
 export const scanFirmwareArchitectureCandidates = async (
   options: ScanFirmwareCandidatesOptions,
 ): Promise<FirmwareArchitectureCandidates> => {

@@ -1,6 +1,5 @@
 import { readerCoverageFromLimitations } from "./ArtifactTraversalObservation.js";
 import { ArtifactPreparation } from "./ArtifactPreparation.js";
-import { Budget } from "../domain/budget.js";
 import { artifactExpansionBudgetBytes } from "../domain/artifactExpansionBudget.js";
 import type { FileHandle } from "node:fs/promises";
 import { setImmediate } from "node:timers/promises";
@@ -61,7 +60,8 @@ export class WxapkgArtifactReader implements ArtifactReader {
   );
   #header: WxapkgMetadata | undefined;
   #coverageLimitations: readonly string[] = [];
-  #readOperations = new Budget(0);
+  #remainingReadOperations = 0;
+  #admittedReadOperations = 0;
   #closing = false;
 
   constructor(
@@ -240,7 +240,8 @@ export class WxapkgArtifactReader implements ArtifactReader {
         : [
             `${String(unaccounted.bytes)} byte(s) in ${String(unaccounted.ranges)} range(s), the first at offset ${String(unaccounted.firstOffset)}, lie outside the member table and every member and were not exposed as entries.`,
           ];
-    this.#readOperations = new Budget(admittedReadOperations);
+    this.#admittedReadOperations = admittedReadOperations;
+    this.#remainingReadOperations = admittedReadOperations;
   }
 
   async *#memberChunks(
@@ -274,15 +275,16 @@ export class WxapkgArtifactReader implements ArtifactReader {
   }
 
   #reserveMemberRead(): void {
-    if (!this.#readOperations.tryCharge(1))
+    if (this.#remainingReadOperations <= 0)
       throw artifactFixedLimitFailure(
         {
           name: "The wxapkg directory-and-chunk I/O work allowance",
           kind: "parser",
-          limit: this.#readOperations.maximum,
+          limit: this.#admittedReadOperations,
           unit: "operations",
         },
-        `The wxapkg members need more than ${String(this.#readOperations.maximum)} directory-and-chunk read operations.`,
+        `The wxapkg members need more than ${String(this.#admittedReadOperations)} directory-and-chunk read operations.`,
       );
+    this.#remainingReadOperations--;
   }
 }

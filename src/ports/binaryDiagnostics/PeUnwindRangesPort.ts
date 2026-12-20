@@ -9,6 +9,7 @@ import type {
 } from "../../domain/native/peUnwindRanges.js";
 import type { Result } from "../../domain/result.js";
 
+/** Stable read and x64 exception-directory decoding, independent of a disassembler session. */
 export interface PeUnwindRangesPort {
   readonly identity: ProviderIdentity;
   close?(): Promise<void>;

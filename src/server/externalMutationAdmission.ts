@@ -14,6 +14,7 @@ export type ExternalMutationAdmission = Pick<
   "withAdmittedExternalMutation"
 >;
 
+/** Retain the completed command outcome while reporting a later cancellation. */
 export const retainExternalMutationCancellation = <Value>(
   value: Result<Value, AnalysisError>,
   cancellation: AnalysisCancelledError,
@@ -29,6 +30,7 @@ export const retainExternalMutationCancellation = <Value>(
   return cancellation;
 };
 
+/** Shared MCP admission and failure preservation for unrestricted commands. */
 export const runWithExternalMutationAdmission = async <Value>(
   session: ExternalMutationAdmission | undefined,
   operationName: string,
@@ -85,6 +87,7 @@ export const runWithExternalMutationAdmission = async <Value>(
   return admitted.ok ? admitted.value : err(admitted.error);
 };
 
+/** Admit an owned close once, including when it is recovering its own blocker. */
 export const runOwnedCleanupWithExternalMutationAdmission = async <Value>(
   session: ExternalMutationAdmission | undefined,
   operationName: string,

@@ -25,7 +25,6 @@ import {
   AnalysisCancelledError,
   cancelledBy,
   carriedReason,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import { ProviderCleanupError } from "../domain/providerCleanupError.js";
 import {
@@ -68,6 +67,7 @@ const hopperThinMachOImageSchema = z.strictObject({
   cpu_subtype: z.int().nonnegative(),
 });
 
+/** Stable source coordinates committed before preparing an owned thin image. */
 export const hopperMachOImageSchema = z.discriminatedUnion("method", [
   hopperFatMachOImageSchema,
   hopperThinMachOImageSchema,
@@ -78,6 +78,7 @@ type HopperMachOImageResolutionError =
   | BinaryTargetError
   | AnalysisCancelledError;
 
+/** Filesystem access used by the admitted Mach-O preflight. */
 export interface HopperMachOImageResolutionFileSystem {
   readonly open: typeof open;
 }
@@ -103,12 +104,13 @@ const rejectHopperMachOImage =
       ),
     );
 
+/** Validate the selected Mach-O image without depending on Apple's lipo tool. */
 export const resolveHopperMachOImage = async (
   target: BinaryTarget & { readonly kind: "executable" },
   options: HopperMachOImageResolutionOptions,
 ): Promise<Result<HopperMachOImage, AnalysisError>> => {
   const invalid = rejectHopperMachOImage(target);
-  if (isAborted(options.signal))
+  if (options.signal?.aborted)
     return err(cancelledBy("open_binary", options.signal));
   if (target.format !== "mach-o" && target.format !== "mach-o-universal")
     return invalid("Hopper image preparation requires a Mach-O target");
@@ -123,6 +125,7 @@ export const resolveHopperMachOImage = async (
         (constants.O_NOCTTY ?? 0),
     );
   } catch (cause: unknown) {
+    // Keep the OS error so a read-permission denial reports access_denied.
     return invalid(
       `Cannot read Mach-O source for Hopper image preparation: ${errorMessage(cause)}`,
       cause,
@@ -167,7 +170,7 @@ const inspectAndFinalizeHopperMachOImage = async (
           if (!inspected.ok) throw inspected.error;
           return inspected.value;
         } finally {
-          cancellationBeforeClose = isAborted(options.signal);
+          cancellationBeforeClose = options.signal?.aborted === true;
         }
       },
     );
@@ -229,6 +232,7 @@ const retainHopperPreflightCloseFailure = (options: {
             cleanup,
           });
   } else if (options.cancellationBeforeClose) {
+    // cancellationBeforeClose records that the caller's signal had aborted.
     failure = cancelledBy(
       "open_binary",
       carriedReason(options.signal?.reason),
@@ -257,7 +261,7 @@ const retainHopperPreflightCloseFailure = (options: {
     lease.bindCleanupError(cleanupError);
     failure.retainSecondaryFailure(cleanupError);
   }
-  if (isAborted(options.signal) && !cancellationIsPrimary)
+  if (options.signal?.aborted && !cancellationIsPrimary)
     failure.retainSecondaryFailure(cancelledBy("open_binary", options.signal));
   new AnalysisCleanupLeaseGroup(failure, [lease]);
   return err(failure);
@@ -277,7 +281,7 @@ const inspectHopperMachOImage = async (
     );
   const read = (offset: number, length: number): Promise<Buffer> =>
     readFileHandleRange(file, offset, length, () => {
-      if (isAborted(signal)) throw cancelledBy("open_binary", signal);
+      if (signal?.aborted) throw cancelledBy("open_binary", signal);
     });
   const header = await read(0, 8);
   const fatPrefix = readFatHeaderPrefix(header);
@@ -294,7 +298,7 @@ const inspectHopperMachOImage = async (
       cancellationFailure: (reason) =>
         cancelledBy("open_binary", carriedReason(reason)),
     })) {
-      if (isAborted(signal)) return err(cancelledBy("open_binary", signal));
+      if (signal?.aborted) return err(cancelledBy("open_binary", signal));
       const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       hash.update(bytes);
       size += bytes.length;
@@ -306,7 +310,7 @@ const inspectHopperMachOImage = async (
         prefixLength += copied;
       }
     }
-    if (isAborted(signal)) return err(cancelledBy("open_binary", signal));
+    if (signal?.aborted) return err(cancelledBy("open_binary", signal));
     if (prefixLength !== prefix.length)
       return invalid("Thin Mach-O header is truncated");
     const observedSha256 = hash.digest("hex");
@@ -353,10 +357,14 @@ const inspectHopperMachOImage = async (
   )
     return invalid("Hopper cannot select the admitted Mach-O architecture");
   const architecture = target.architecture;
+  // Target admission chose the slice; reading another one would analyze bytes
+  // the session's Evidence does not name. Check container-level bounds and
+  // overlaps across the table, then validate only the selected slice's
+  // alignment, reserved word, and thin Mach-O header identity.
   const admitted = target.universalSlice;
   const matches: FatSliceDeclaration[] = [];
   for (const slice of parsed.slices) {
-    if (isAborted(signal)) return err(cancelledBy("open_binary", signal));
+    if (signal?.aborted) return err(cancelledBy("open_binary", signal));
     const boundsIssue = inspectFatSliceBounds(slice, size, tableEnd);
     if (boundsIssue !== null) return invalid(boundsIssue.detail);
     if (slice.offset === admitted.offset && slice.size === admitted.size)
@@ -407,6 +415,7 @@ const inspectHopperMachOImage = async (
   });
 };
 
+/** Copy a selected slice and verify the entire original source in the same pass. */
 export const prepareHopperMachOImage = async (
   sourcePath: string,
   sourceSha256: string,
@@ -419,7 +428,7 @@ export const prepareHopperMachOImage = async (
     fileSystem: options.fileSystem,
   };
   const { signal } = options;
-  if (isAborted(signal)) return err(new HopperCancelledError(signal.reason));
+  if (signal?.aborted) return err(new HopperCancelledError(signal.reason));
   if (image.method === "thin_verified_copy") {
     const prepared = await prepareThinHopperMachOImage(
       sourcePath,
@@ -428,7 +437,7 @@ export const prepareHopperMachOImage = async (
       destination,
       { signal, ...copyDependencies },
     );
-    return isAborted(signal) && prepared.ok
+    return signal?.aborted && prepared.ok
       ? err(new HopperCancelledError(signal.reason))
       : prepared;
   }
@@ -488,7 +497,7 @@ export const prepareHopperMachOImage = async (
         userMessage: `FAT source ${sourcePath} changed before launch: expected SHA-256 ${sourceSha256}, observed ${observed}; copied ${copied} of ${image.byte_length} selected bytes. Open the stable source again.`,
       }),
     );
-  return isAborted(signal)
+  return signal?.aborted
     ? err(new HopperCancelledError(signal.reason))
     : ok(destination);
 };
@@ -552,7 +561,7 @@ const prepareThinHopperMachOImage = async (
         userMessage: `Thin Mach-O source ${sourcePath} no longer agrees with its admitted digest, size, or selected header. Open the stable source again.`,
       }),
     );
-  return isAborted(signal)
+  return signal?.aborted
     ? err(new HopperCancelledError(signal.reason))
     : ok(destination);
 };

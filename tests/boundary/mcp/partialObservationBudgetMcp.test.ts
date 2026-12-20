@@ -50,6 +50,7 @@ type Failure = {
   readonly [key: string]: unknown;
 };
 
+/** A capacity stop that keeps the completed work as its partial observation. */
 const stoppedWith = (partial: Evidence | undefined, operation: string) =>
   new AnalysisResourceConstraintError(
     operation,
@@ -59,6 +60,7 @@ const stoppedWith = (partial: Evidence | undefined, operation: string) =>
     partial === undefined ? {} : { partialObservation: partial },
   );
 
+/** The failure's facts besides its partial observation and its delivery. */
 const failureFacts = (failure: Failure) => {
   const {
     partial_observation: _partial,
@@ -68,6 +70,7 @@ const failureFacts = (failure: Failure) => {
   return { ...failure, details };
 };
 
+/** Join every evidence-json page the cursor names. */
 const pageAll = async (
   read: (offset: number) => Promise<{ text: string; next: number | null }>,
 ): Promise<string> => {
@@ -140,6 +143,7 @@ it("delivers an over-budget partial observation as its summary with a cursor on 
     evidence_id: partial.evidence_id,
     retained: "session",
   });
+  // The retained partial pages back byte-identical through the cursor.
   const next = delivery.next!;
   const joined = await pageAll(async (offset) => {
     const page = await client.callTool({
@@ -153,6 +157,7 @@ it("delivers an over-budget partial observation as its summary with a cursor on 
     return pageText(parseEvidence(page.structuredContent));
   });
   expect(joined).toBe(completeText);
+  // The error also links the complete partial, and one read returns it.
   const [, link] = budgetedResult.content as {
     readonly type: string;
     readonly uri: string;
@@ -166,6 +171,8 @@ it("delivers an over-budget partial observation as its summary with a cursor on 
   const read = await client.readResource({ uri: link!.uri });
   expect((read.contents[0] as { text: string }).text).toBe(completeText);
 
+  // Explicit complete detail, and a budget it fits, keep the failure as it
+  // was: the session's retained reference.
   const explicit = parseMcpToolError(
     await client.callTool({
       name: "inspect_binary_layout",
@@ -185,12 +192,15 @@ it("delivers an over-budget partial observation as its summary with a cursor on 
     });
   expect(fitting.details).not.toHaveProperty(PARTIAL_OBSERVATION_DELIVERY);
 
+  // The failure's own facts are delivered whole, whatever the budget did.
   const facts = {
     code: "resource_constraint",
     category: "resource_constraint",
     message: "The fixture stopped after completing its observation.",
     retryable: true,
+    // Occupied capacity admits the same request later.
     retry_class: "same_call",
+    // Guidance is delivered as its owning projection words it.
     remediation: projectAnalysisError(
       stoppedWith(undefined, "inspect_binary_layout"),
     ).remediation,
@@ -205,6 +215,7 @@ it("delivers an over-budget partial observation as its summary with a cursor on 
   expect(failureFacts(fitting)).toEqual(facts);
 });
 
+/** Complete entropy Evidence far over the default agent budget, and a small one. */
 const entropyEvidence = async (bytes: number): Promise<Evidence> => {
   const root = await createTestTempDirectory("rea-partial-budget-");
   const path = join(root, "bytes");
@@ -235,6 +246,8 @@ it("delivers an over-budget partial observation as its summary on the CLI, with 
       },
     ) as Promise<unknown> as Promise<Failure>;
 
+  // The complete partial is recorded for the CLI's control hints before its
+  // summary replaces it.
   const unretained = await withCliResultControls(async () => {
     const output = await publish(large);
     expect((cliDeliveredEvidence() as Evidence | undefined)?.evidence_id).toBe(
@@ -277,8 +290,10 @@ it("delivers an over-budget partial observation as its summary on the CLI, with 
     if (!page.ok) throw page.error;
     return pageText(page.value);
   });
+  // The bundle owns its record's serialization; the record is the same.
   expect(JSON.parse(joined)).toEqual(JSON.parse(JSON.stringify(large)));
 
+  // A partial observation that fits is delivered complete, as before.
   const small = await entropyEvidence(4096);
   const fitting = await publish(small);
   expect(fitting).toEqual(
@@ -290,6 +305,8 @@ it("keeps the paging call when a summarized partial's bundle commits but its cle
   const large = await entropyEvidence(1024 * 1024);
   const root = await createTestTempDirectory("rea-partial-budget-committed-");
   const bundle = join(root, "evidence.json");
+  // Every removal of this bundle's staging directory fails, after the
+  // bundle itself is committed.
   const fs = createRequire(import.meta.url)("node:fs/promises") as {
     rmdir: (...arguments_: unknown[]) => Promise<void>;
   };

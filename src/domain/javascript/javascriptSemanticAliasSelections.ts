@@ -4,6 +4,7 @@ import { Budget } from "../budget.js";
 
 type PropertyKey = JavaScriptSemanticPropertyPath[number];
 
+/** Finite alternatives retain selected keys without admitting unrelated slots. */
 export type SemanticAliasSelection =
   | PropertyKey
   | { readonly alternatives: readonly PropertyKey[] };
@@ -49,6 +50,7 @@ const pathCovers = (
       next[index] !== undefined && selectionCovers(key, next[index]!),
   );
 
+/** Only one differing selector can be joined without inventing crossed paths. */
 const joinSelections = (
   prior: SemanticAliasSelectionPath,
   next: SemanticAliasSelectionPath,
@@ -69,6 +71,7 @@ const joinSelections = (
   );
 };
 
+/** Preserve correlated selector alternatives while coalescing complete grids. */
 export class SemanticAliasSelections {
   #paths = new WeakMap<object, Map<number, SemanticAliasSelectionPath[]>>();
   readonly #calls: Budget;

@@ -162,6 +162,8 @@ describe("bounded Ghidra MIPS admission", () => {
       const support = ghidra.inspectTargetSupport(
         target({ flags: 0x50001007, abiFlags: null, ...change }),
       );
+      // The named refusal pins which rule rejects the case, so a widened
+      // earlier rule cannot be hidden by a later one.
       expect(support.status).toBe("unsupported");
       expect(JSON.stringify(support)).toContain(reason);
     },
@@ -401,6 +403,8 @@ describe("recordless legacy MIPS admission", () => {
         limitations: [
           {
             kind: "unexamined_declarations",
+            // Even if prose resembles a section-table truncation message, the
+            // typed discriminator governs admission — never string matching.
             message:
               "MIPS section header table at file offset 96 extends beyond the captured file: examined 2 of 5 complete headers. ABI declarations in unavailable headers remain unknown.",
           },
@@ -865,6 +869,7 @@ describe("MIPS16 shared-image profile", () => {
   });
 });
 
+// Hard-float PIC library as GCC and LLD emit it: noreorder|pic|cpic, o32, r2.
 const library = (change: Partial<MipsElfMetadata> = {}) =>
   target({
     type: 3,
@@ -979,6 +984,7 @@ describe("MIPS32 shared-image link base", () => {
       host,
     );
     try {
+      // A restore would not re-apply the loader's image-base option.
       expect(await checkpoints.resolveAnalysisProfile(library())).toMatchObject(
         {
           ok: false,
@@ -988,6 +994,7 @@ describe("MIPS32 shared-image link base", () => {
           },
         },
       );
+      // A header-selected executable with no committed image base stays eligible.
       const executable = await checkpoints.resolveAnalysisProfile(target());
       if (!executable.ok) throw executable.error;
       expect(executable.value.profile?.parameters).toHaveProperty(
@@ -1444,6 +1451,7 @@ describe("soft-float MIPS storage", () => {
 
   it("admits the ODDSPREG default that soft-float toolchains emit, but no other flags", () => {
     const ghidra = new GhidraProvider(config, silentLogger, {}, host);
+    // GCC 5.2 kernel modules and LLVM/Rust firmware both record flags1 = 1.
     expect(
       ghidra.inspectTargetSupport(
         target(abi({ cpr1Size: 0, fpAbi: 3, flags1: 1 })),

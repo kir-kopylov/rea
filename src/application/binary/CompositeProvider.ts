@@ -25,6 +25,7 @@ import {
 } from "../../domain/engineCloseReport.js";
 import { compareUnicodeCodePoints } from "../../domain/unicodeCodePointOrder.js";
 
+/** Synthetic identity for a deterministic provider set. */
 const compositeProviderIdentity = (
   identities: readonly ProviderIdentity[],
 ): ProviderIdentity => ({
@@ -36,6 +37,7 @@ const compositeProviderIdentity = (
   version: null,
 });
 
+/** A retained error needs only the release records, not the clients being closed. */
 const allClientsReleased = (releases: readonly AnalysisCleanupRelease[]) => ({
   get cleanupReleased(): boolean {
     return releases.every((release) => release.cleanupReleased);
@@ -71,6 +73,8 @@ const closeCompositeClients = (
     const failures = outcomes.flatMap(({ providerId, release, result }) =>
       result.ok ? [] : [{ providerId, release, error: result.error }],
     );
+    // A child that released its engine reports it now, even when a sibling
+    // fails: a retry skips that released child and could not report it.
     const report = engineCloseReportOf(...outcomes.map(({ result }) => result));
     if (failures.length === 0) return ok(report);
     if (failures.length === 1) {
@@ -148,6 +152,7 @@ const executeCompositeHealth = async (
   });
 };
 
+/** Deterministically route disjoint operations without eagerly starting children. */
 export class CompositeProvider implements AnalysisProvider {
   readonly #identity: ProviderIdentity;
   readonly #capabilities: readonly CapabilityDescriptor[];

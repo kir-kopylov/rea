@@ -199,7 +199,6 @@ const instantiates = (collection: string, template: string): boolean => {
 
 interface EntityCheck {
   readonly state: EnvironmentState;
-  readonly byTemplate: ReadonlyMap<string, StateType>;
   readonly initial: ReadonlyMap<string, StateEntity>;
   readonly seen: Set<string>;
 }
@@ -240,11 +239,13 @@ const viewFieldsProblem = (
 };
 
 const entityProblem = (
-  { state, byTemplate, initial, seen }: EntityCheck,
+  { state, initial, seen }: EntityCheck,
   entity: ParsedEntity,
   path: Path,
 ): AnalysisInputIssue | undefined => {
-  const type = byTemplate.get(entity.type);
+  const type = state.types.find(
+    (candidate) => candidate.collection_template === entity.type,
+  );
   if (type === undefined)
     return problem([...path, "type"], "is not a type of the served state");
   if (!instantiates(entity.collection, type.collection_template))
@@ -329,19 +330,7 @@ const contentProblem = (
     );
   if (document.types !== undefined && !sameTypes(document.types, state.types))
     return problem(["rea_state", "types"], "differs from the served types");
-  if (document.entities.length === 0)
-    return documentsProblem(state, document.documents);
-  const byTemplate = new Map<string, StateType>();
-  for (const type of state.types) {
-    const template = type.collection_template;
-    if (!byTemplate.has(template)) byTemplate.set(template, type);
-  }
-  const check: EntityCheck = {
-    state,
-    byTemplate,
-    initial,
-    seen: new Set<string>(),
-  };
+  const check: EntityCheck = { state, initial, seen: new Set<string>() };
   for (const [index, entity] of document.entities.entries()) {
     const found = entityProblem(check, entity, [
       "rea_state",

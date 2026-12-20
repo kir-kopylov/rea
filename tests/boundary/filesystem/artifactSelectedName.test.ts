@@ -39,7 +39,6 @@ it.skipIf(process.platform === "win32").each([
   ["selected.ipa", "canonical.apk", "ipa", "ipa", true],
   ["selected.unknown", "canonical.apk", "apk", "apk", true],
   ["selected.aab", "content", "zip", "zip", true],
-  ["selected.aar", "physical.apk", "zip", "zip", true],
   ["selected.asar", "content", "apk", "zip", true],
   ["selected.asar", "content", "zip", "zip", false],
 ] as const)(

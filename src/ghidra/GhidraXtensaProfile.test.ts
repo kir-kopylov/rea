@@ -45,6 +45,7 @@ const ghidra = (
     clientFactory,
   );
 
+/** ESP-IDF ESP32/S2/S3 application headers: ELF32 LE ET_EXEC, e_flags 0x300. */
 const HEADER = {
   elfClass: 32,
   byteOrder: "little",
@@ -77,6 +78,7 @@ const DUPLICATE_LITERALS =
 
 describe("Ghidra Xtensa .xtensa.info admission", () => {
   it.each([
+    // Header facts do not affect the .xtensa.info decision, and call0 opens.
     [{}],
     [{ byteOrder: "big" }],
     [{ type: 1 }],
@@ -91,6 +93,8 @@ describe("Ghidra Xtensa .xtensa.info admission", () => {
     },
   );
 
+  // Each case changes one declaration of an admitted target. The second column
+  // is what the refusal must name: the offending value or the reader's reason.
   it.each([
     [
       { literals: { status: "declared", literals: "absolute" } },
@@ -213,6 +217,10 @@ const CALL0_REPORT: GhidraXtensaCall0Report = {
   definitions: 1,
 };
 
+/**
+ * The handshake of a header-selected import, or of a selected existing
+ * project; `reported` is the call0 report the program holds.
+ */
 const session = (
   reported: GhidraXtensaCall0Report | undefined,
   existingProject = false,
@@ -247,6 +255,7 @@ const session = (
   ...(reported === undefined ? {} : { xtensa_calling_convention: reported }),
 });
 
+/** A client whose stub handshake reports `reported`; counts each lifecycle step. */
 const call0Session = async (
   value: BinaryTarget,
   reported: GhidraXtensaCall0Report | undefined,
@@ -380,6 +389,7 @@ describe("Ghidra Xtensa call0 prototype", () => {
     const root = await createTestTempDirectory("rea-xtensa-call0-project-");
     await mkdir(join(root, "selected.rep"));
     await writeFile(join(root, "selected.gpr"), "marker");
+    // A saved REA report is the project's history, not this session's policy.
     const { client, launches, profile } = await call0Session(
       target(CALL0),
       CALL0_REPORT,
@@ -402,6 +412,7 @@ describe("Ghidra Xtensa call0 prototype", () => {
       expect(health.value.limitations.join("\n")).not.toContain(
         "Call0 prototype outcome",
       );
+      // Health states the session; inventory results link the history.
       const procedures = await client.execute("list_procedures", {});
       if (!procedures.ok) throw procedures.error;
       expect(

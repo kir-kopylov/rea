@@ -386,6 +386,7 @@ it("retains detached state and resume evidence when remote cleanup needs retry",
     name: "frida_session_status",
     arguments: { session_id: id },
   });
+  // REA's own detach is the one Frida reported, so status names that reason.
   expect(
     fridaSessionStatusSchema.parse(
       toolContract("frida_session_status").outputSchema.parse(
@@ -1310,6 +1311,8 @@ it("retains a start cancelled after attach as partial Evidence in the session", 
   controller.abort();
   held.release();
   await starting;
+  // The client stops waiting on cancel; the server still records the
+  // cancelled session's cleanup record through the session writer.
   const partial = await waitFor(() => {
     const recorded = fixture.session
       .exportEvidenceBundle()
@@ -1576,6 +1579,8 @@ it.each(["attached", "resumed"] as const)(
   },
 );
 
+// The MCP server's working directory is not the caller's, so a relative
+// script path would read a file the caller did not select.
 it.each(["load_frida_script", "instrument_with_frida"] as const)(
   "%s refuses a relative script path before starting or loading",
   async (name) => {

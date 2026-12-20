@@ -17,6 +17,7 @@ type PermissionOperation =
   | "directory-write"
   | "directory-search";
 
+/** Probe actual DAC enforcement; UID alone does not account for Linux capabilities. */
 export const requirePermissionDenial = async (
   context: Pick<TestContext, "skip">,
   operation: PermissionOperation,
@@ -61,6 +62,7 @@ export const requirePermissionDenial = async (
     );
 };
 
+/** Run with the fixture directory at mode 000, then restore its original permissions. */
 export const withoutSearchPermission = async <T>(
   directory: string,
   run: () => Promise<T>,

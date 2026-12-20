@@ -1,8 +1,6 @@
 import { zipPackageFormatForPath } from "./zipPackageFormat.js";
 
-export const hasRiffXma2Filename = (path: string): boolean =>
-  /\.(?:xma|xma2)$/iu.test(path);
-
+/** Name-selected root formats; callers establish byte-signature precedence first. */
 export const namedArtifactFormat = (
   path: string,
 ): "asar" | "plist" | "source-map" | "javascript" | undefined => {
@@ -13,17 +11,16 @@ export const namedArtifactFormat = (
   return /\.(?:m?js|cjs)$/u.test(lower) ? "javascript" : undefined;
 };
 
-export const hasQualcommMbnFilename = (path: string): boolean =>
-  /\.mbn$/iu.test(path);
-
+/**
+ * A recognized selected artifact name supplies format hints. Unknown aliases
+ * retain the canonical name's hints; neither spelling changes packed I/O.
+ */
 export const artifactNameForClassification = (
   selectedPath: string,
   canonicalPath: string,
 ): string =>
-  hasRiffXma2Filename(selectedPath) ||
   namedArtifactFormat(selectedPath) !== undefined ||
   zipPackageFormatForPath(selectedPath) !== undefined ||
-  hasQualcommMbnFilename(selectedPath) ||
   /\.(?:app|pkg|dmg)$/iu.test(selectedPath)
     ? selectedPath
     : canonicalPath;

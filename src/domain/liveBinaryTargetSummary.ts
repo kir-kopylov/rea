@@ -31,6 +31,7 @@ const identity = {
 };
 const executable = { ...identity, kind: z.literal("executable") };
 
+/** Live target classifications; historical Evidence and snapshots retain their own admission. */
 export const liveBinaryTargetSummaryVariants = [
   z.object({
     ...executable,
@@ -125,6 +126,7 @@ export const liveBinaryTargetSummaryVariants = [
   }),
 ] as const;
 
+/** Exact wire projection of the currently admitted canonical target variants. */
 export const liveBinaryTargetSummarySchema = z.discriminatedUnion(
   "format",
   liveBinaryTargetSummaryVariants,

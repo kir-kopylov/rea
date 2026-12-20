@@ -8,6 +8,7 @@ export const cursorJsonClient = (configPath: string) => ({
   format: "json" as const,
 });
 
+/** Select the native profile for a test with an authored configuration path. */
 export const supportedClientRegistrationProfile = (name: SupportedClientName) =>
   supportedClientDefinition(name).registrationProfile;
 

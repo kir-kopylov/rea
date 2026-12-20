@@ -10,11 +10,11 @@ export interface CiRun {
   readonly path?: string;
   readonly head_sha?: string;
   readonly head_branch?: string;
-  readonly repository?: { readonly id?: number; readonly full_name?: string };
+  readonly repository?: { readonly full_name?: string };
   readonly pull_requests?: readonly {
     readonly base?: {
       readonly sha?: string;
-      readonly repo?: { readonly id?: number; readonly full_name?: string };
+      readonly repo?: { readonly full_name?: string };
     };
   }[];
 }
@@ -60,17 +60,6 @@ export function classifyFailure(input: {
   reason: string;
 };
 
-type Comparison = Omit<Parameters<typeof classifyFailure>[0], "blobs">;
-type SourceProof = Pick<Comparison, "executionSourcesVerified" | "ancestry">;
-export function classifyFailureWithBlobLookup(
-  input:
-    | Comparison
-    | (Omit<Comparison, keyof SourceProof> & {
-        verifySource: () => Promise<SourceProof>;
-      }),
-  lookup: () => Promise<Readonly<Record<string, boolean>>>,
-): Promise<ReturnType<typeof classifyFailure>>;
-
 export function diagnosticPaths(item: StaticDiagnostic): readonly string[];
 export function isFailedConclusion(
   value: unknown,
@@ -81,7 +70,7 @@ export function isEligibleMainRun(
   repository: string,
 ): boolean;
 export function pullRequestBaseSha(
-  run: unknown,
+  run: Record<string, unknown>,
   repository: string,
 ): string | null;
 export function safeSha(value: unknown): string | null;

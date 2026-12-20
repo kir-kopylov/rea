@@ -24,6 +24,7 @@ import {
 } from "../apple/machoImage.js";
 import type { ByteSource } from "../byteSource.js";
 
+/** Identify an ELF, PE, or thin Mach-O image and its file sections. */
 export const readBinaryContainer = (
   bytes: Buffer,
   operation: string,
@@ -37,6 +38,7 @@ export const readBinaryContainer = (
       )
     : readNonElfContainer(bytes, structureBytes);
 
+/** Read the same facts, allowing the operation to pause during ELF name decoding. */
 export const readBinaryContainerCooperative = async (
   bytes: Buffer,
   operation: string,
@@ -52,10 +54,12 @@ export const readBinaryContainerCooperative = async (
       )
     : readNonElfContainer(bytes, structureBytes);
 
+/** Stream ELF, PE, or thin Mach-O headers and sections over a range reader. */
 export const readBinaryContainerFromReader = async (
   source: ByteSource,
   operation: string,
   pause: ZstandardFramePause,
+  /** `max_structure_bytes` for native headers and tables. */
   structureBytes?: number,
 ): Promise<BinaryContainer> => {
   const probeLength = Math.min(source.size, 64);
@@ -83,6 +87,9 @@ export const readBinaryContainerFromReader = async (
       const fat = await readUniversalMachoImageFromReader(source);
       if (!fat.ok) {
         const { failure } = fat.error;
+        // A read short of the measured file is raised as the bytes ending
+        // early; the stable-file owner re-verifies the file on any parse
+        // failure and reports a changed file as changed.
         const kind = failure.kind === "changed" ? "truncated" : failure.kind;
         const { detail, offset } = failure;
         throw new BinaryFormatFailure(kind, detail, {
@@ -105,6 +112,11 @@ export const readBinaryContainerFromReader = async (
   throw unrecognizedNativeImage();
 };
 
+/**
+ * No ELF, PE or Mach-O magic: these readers do not recognize the bytes, so
+ * another reader may own them. A recognized format in a form these readers do
+ * not decode, such as a universal container, stays `unsupported`.
+ */
 const unrecognizedNativeImage = (): BinaryFormatFailure =>
   new BinaryFormatFailure(
     "unrecognized",
@@ -134,6 +146,8 @@ const readNonElfContainer = (
         fatHeader.state === "parsed"
           ? classifyFatContainerEvidence(fatHeader, bytes)
           : undefined;
+      // An invalid FAT-shaped table is not proof of a Mach-O container: JVM
+      // constant-pool bytes can share both the magic and a known CPU value.
       const confirmedFatMachO = identity?.state === "mach-o";
       if (confirmedFatMachO)
         throw new BinaryFormatFailure(

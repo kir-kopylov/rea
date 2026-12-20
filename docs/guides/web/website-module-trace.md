@@ -21,12 +21,7 @@ REA_BROWSER_EXECUTABLE=/absolute/path/to/chrome \
   --json
 ```
 
-The CLI resolves a relative manifest path against the current working
-directory. To use an import map, supply both `--import-map-path` with an
-absolute local path and `--import-map-base-url` with the HTTP(S) base used
-to resolve entries. Omit both flags to trace without a map.
-
-In MCP, use absolute local paths for `manifest_path` and `import_map.path`:
+The MCP input expresses the same choices:
 
 ```json
 {

@@ -20,6 +20,7 @@ const typedArrayConstructors = [
   "BigUint64Array",
 ];
 
+/** Recognize native integer-indexed allocations, not constructor spelling alone. */
 export const isIntrinsicTypedArrayConstruction = (
   node: t.NewExpression,
   state: JavaScriptSemanticAnalysisState,
@@ -30,6 +31,7 @@ export const isIntrinsicTypedArrayConstruction = (
       !ambientPathMayHaveChanged(state, ["global", name], "contents"),
   );
 
+/** A successful evaluation of these expressions produces a Number, not a key object. */
 const hasNumberResult = (node: t.Node): boolean => {
   const pending = [node];
   while (pending.length > 0) {
@@ -41,6 +43,8 @@ const hasNumberResult = (node: t.Node): boolean => {
         pending.push(expression.argument);
     } else if (t.isBinaryExpression(expression)) {
       if (expression.operator === ">>>") return true;
+      // These operators reject mixed Number/BigInt operands. Either Number
+      // operand proves a Number result on success; + can concatenate strings.
       if (
         ["-", "*", "/", "%", "**", "<<", ">>", "&", "|", "^"].includes(
           expression.operator,
@@ -52,6 +56,7 @@ const hasNumberResult = (node: t.Node): boolean => {
   return false;
 };
 
+/** Numeric indices never expose an object, even out of bounds or on a detached view. */
 export const isTypedArrayNumericIndex = (
   key: t.Node,
   computed: boolean,

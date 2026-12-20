@@ -37,6 +37,7 @@ import {
 const OPERATION = "inspect_native_exports";
 const HEADER_PREFIX_BYTES = 4096;
 
+/** Portable export-table reader over one bounded, identity-checked regular file. */
 export class NativeExportsProvider implements NativeExportsPort {
   readonly identity = NATIVE_EXPORTS_PROVIDER;
   readonly #resources = new ArtifactResourceScope();
@@ -94,6 +95,7 @@ export class NativeExportsProvider implements NativeExportsPort {
   }
 }
 
+/** The control a parser inventory limit names; a declared table count is the complete need. */
 const inventoryLimit = (
   limit: NativeExportLimit,
   cause: BinaryResourceFailure,

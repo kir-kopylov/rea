@@ -42,6 +42,7 @@ import { resolveAppleIpsJoin } from "./AppleIpsMachOJoin.js";
 
 const OPERATION = "inspect_apple_ips";
 
+/** Portable .ips reader over one bounded, identity-checked regular file. */
 export class AppleIpsProvider implements AppleIpsPort {
   readonly identity = APPLE_IPS_PROVIDER;
   readonly #resources = new ArtifactResourceScope();
@@ -179,6 +180,7 @@ export class AppleIpsProvider implements AppleIpsPort {
   }
 }
 
+/** The schema field of each boundary the parser names. */
 const SELECTED_BUDGETS = {
   threads: "max_threads",
   frames: "max_frames",
@@ -192,6 +194,7 @@ const isSelectedBoundary = (
 ): boundary is AppleIpsSelectedBoundary =>
   Object.hasOwn(SELECTED_BUDGETS, boundary);
 
+/** The unit each fixed IPS format ceiling counts. */
 const FIXED_BOUNDARY_UNITS: Readonly<Record<AppleIpsFixedBoundary, string>> = {
   termination_reasons: "termination reasons",
   unlisted_keys: "keys",

@@ -33,7 +33,6 @@ const inputSchema = z
       .describe(
         `At most ${MAX_DISCOVERY_TOOLS} exact tool names to load instead of searching.`,
       ),
-    load: z.boolean().default(true),
     offset: z.int().min(0).default(0),
     limit: pageSize.describe(
       `Search page size 1..${MAX_DISCOVERY_TOOLS} (default ${DEFAULT_DISCOVERY_PAGE_SIZE}); does not apply to exact names.`,
@@ -63,8 +62,9 @@ const outputSchema = z.strictObject({
         ),
       input_schema: z
         .record(z.string(), z.unknown())
-        .optional()
-        .describe("The advertised input schema when load is true."),
+        .describe(
+          "The configured advertised input schema for calling this named tool.",
+        ),
     }),
   ),
   next_step: z.string(),
@@ -75,7 +75,7 @@ export const DISCOVERY_REFRESH_GUIDANCE =
 
 export const DISCOVER_TOOLS = {
   name: "discover_tools",
-  description: `Find and load REA tools on demand. Search by task keywords (for example javascript, sqlite, strings, imports), or supply exact names. Searches load the matching page by default. Set load=false to preview names and descriptions, then load chosen names. Loaded tools remain available for this connection. This only changes catalog visibility; it does not run analysis or grant execution authority. ${DISCOVERY_REFRESH_GUIDANCE}`,
+  description: `Find and load REA tools on demand. Search by task keywords (for example javascript, sqlite, strings, imports), or supply exact names. Returned tools become callable with their original names and full schemas. Loaded tools remain available for this connection. This only changes catalog visibility; it does not run analysis or grant execution authority. ${DISCOVERY_REFRESH_GUIDANCE}`,
   inputSchema,
   outputSchema,
   annotations: {

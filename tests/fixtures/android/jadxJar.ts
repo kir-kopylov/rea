@@ -1,5 +1,6 @@
 import { writeOrderedZip } from "../artifactEntryOrder.js";
 
+/** ZIP classpath inventory for synthetic protocol tests; not executable bytecode. */
 export const writeJadxJarInventory = (
   path: string,
   extraEntries: readonly string[] = [],

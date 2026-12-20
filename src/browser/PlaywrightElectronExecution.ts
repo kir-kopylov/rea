@@ -1,6 +1,5 @@
 import { addAbortListener } from "node:events";
 import { BrowserObservationError } from "../domain/browserObservationError.js";
-import { isAborted } from "../domain/analysisErrorCore.js";
 
 const OPERATION = "capture_electron_scenario" as const;
 
@@ -9,7 +8,7 @@ export const runWithExecutionLimits = async <Value>(
   signal: AbortSignal | undefined,
   deadline?: number,
 ): Promise<Value> => {
-  if (isAborted(signal)) {
+  if (signal?.aborted === true) {
     void operation.catch(() => undefined);
     throw new BrowserObservationError(OPERATION, "cancelled", {
       cause: signal.reason,

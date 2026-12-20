@@ -1,6 +1,7 @@
 import type { Result } from "../domain/result.js";
 import type { Logger } from "pino";
 
+/** Log one MCP tool's duration and status without recording caller input. */
 export const logToolExecution = async <
   Outcome extends Result<unknown, unknown>,
 >(

@@ -1,3 +1,4 @@
+/** Compare the pre-test prediction with the files present in the merged report. */
 export function compareSelectionShadow(prediction, sha, expected, observed) {
   if (!sha || prediction?.version !== 1 || prediction.sha !== sha)
     throw new Error(

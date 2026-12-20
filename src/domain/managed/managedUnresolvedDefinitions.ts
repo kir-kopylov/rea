@@ -62,6 +62,7 @@ export const unresolvedDefinitionsSchema = z.strictObject({
 export type FailedDefinitionField = z.infer<typeof failedDefinitionFieldSchema>;
 export type UnresolvedDefinition = z.infer<typeof unresolvedDefinitionSchema>;
 
+/** Keep the checked field coordinate even when its heap value is unreadable. */
 export const readDefinitionField = (
   operation: () => string,
   issues: ManagedParseIssue[],

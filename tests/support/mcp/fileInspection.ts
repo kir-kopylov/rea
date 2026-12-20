@@ -5,6 +5,7 @@ import { createServer } from "../../../src/server/createServer.js";
 import { createTestBinarySession } from "../../fixtures/binarySession.js";
 import { mcpTest } from "./mcpFixture.js";
 
+/** A fresh inspection client whose session refuses deep-provider startup. */
 export const fileInspectionTest = mcpTest.extend<{ client: Client }>({
   client: async ({ mcp }, use) => {
     const session = createTestBinarySession(() => {
@@ -22,6 +23,7 @@ export const fileInspectionTest = mcpTest.extend<{ client: Client }>({
   },
 });
 
+/** File inspections publish Evidence and can be repeated without changing the source. */
 export const expectInspectionHints = async (
   client: Client,
   name: string,

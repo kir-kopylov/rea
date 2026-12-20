@@ -67,6 +67,7 @@ const resourceDocument = () =>
     baml.elementEnd(),
   );
 
+/** A grid holding `count` named text blocks. */
 const gridDocument = (count: number) =>
   bamlDocument(
     baml.attributeInfo(

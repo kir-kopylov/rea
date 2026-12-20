@@ -201,6 +201,8 @@ cliTest.skipIf(process.platform === "win32")(
       installedReference,
     );
     const doctor = await run(["doctor", "--skill"]);
+    // Doctor also discovers client-specific locations. Gemini uses the lexical
+    // HOME sibling, whose deliberately stale sentinel must remain untouched.
     expect(doctor.exitCode, doctor.stdout + doctor.stderr).toBe(1);
     expect(doctor.json).toMatchObject({
       identity: {

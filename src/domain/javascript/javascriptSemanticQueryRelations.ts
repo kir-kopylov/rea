@@ -16,6 +16,7 @@ const OWNERSHIP_RELATIONS = new Set<
   "spawns",
 ]);
 
+/** Whether one relation participates in bidirectional ownership traversal. */
 export const isJavaScriptSemanticOwnershipRelation = (
   relation: JavaScriptSemanticGraphRelation["relation"],
 ): boolean => OWNERSHIP_RELATIONS.has(relation);

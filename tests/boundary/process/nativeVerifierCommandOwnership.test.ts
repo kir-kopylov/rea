@@ -107,6 +107,7 @@ const reportSchema = z.object({
   }),
   failure: z.object({
     reason: z.literal("timeout"),
+    // Canonical cleanup releases verified owned groups with SIGKILL.
     signal: z.literal("SIGKILL"),
     stdout: z.string(),
     stderr: z.string(),
@@ -140,6 +141,8 @@ const awaitAuthoredExit = async (readyPath: string) => {
   }
 };
 
+// The native client is authored; actual stdin, timeout, descendants and census
+// exercise the owned verifier command boundary without onboarding or network access.
 it.skipIf(process.platform === "win32")(
   "joins a timed-out native verifier descendant after pipe EOF while retaining lab artifacts",
   async () => {

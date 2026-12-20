@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 
+/** Match process-table command text while handling macOS executable-name normalization. */
 export const matchesOwnedProcessCommand = (
   actual: string,
   expected: string,

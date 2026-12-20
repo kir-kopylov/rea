@@ -9,6 +9,7 @@ import type {
 } from "../../domain/firmware/devicetree.js";
 import type { Result } from "../../domain/result.js";
 
+/** Stable read and devicetree-table decoding, independent of a disassembler session. */
 export interface DevicetreePort {
   readonly identity: ProviderIdentity;
   close?(): Promise<void>;

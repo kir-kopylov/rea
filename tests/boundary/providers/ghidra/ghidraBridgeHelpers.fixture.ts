@@ -86,6 +86,7 @@ const probeToolchain = async (
   }
 };
 
+/** Locate a JDK 21+ compiler and runtime, returning undefined when absent. */
 export const discoverJdk21Toolchain = async (): Promise<
   JdkToolchain | undefined
 > => {
@@ -100,6 +101,7 @@ export const discoverJdk21Toolchain = async (): Promise<
   return undefined;
 };
 
+/** Encode a UTF-16 JS string (including lone surrogates) as comma-separated hex code units. */
 export const encodeUtf16Hex = (value: string): string => {
   const units: string[] = [];
   for (let index = 0; index < value.length; index += 1) {
@@ -1128,7 +1130,7 @@ const buildBridgeProbeSource = (bridgeSource: string): string => {
     extractBridgeSlice(
       bridgeSource,
       "    private final class FunctionBoundaryLimitations {",
-      "    private boolean discoveredNoReturn(",
+      "    /**\n     * Ghidra's Non-Returning Functions",
     ),
     extractBridgeSlice(
       bridgeSource,
@@ -1140,6 +1142,7 @@ const buildBridgeProbeSource = (bridgeSource: string): string => {
   ].join("\n");
 };
 
+/** Compile the pure-JDK harness embedding production methods from ReaGhidraBridge.java. */
 export const compileBridgeProbe = async (
   jdk: JdkToolchain,
   workspaceRoot: string,
@@ -1171,6 +1174,7 @@ export const compileBridgeProbe = async (
   return { classesDir, jdk };
 };
 
+/** Execute one mode of the compiled bridge probe with optional stdin lines. */
 export const runBridgeProbe = (
   probe: CompiledBridgeProbe,
   mode: string,

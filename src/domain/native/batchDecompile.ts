@@ -2,6 +2,7 @@ import { z } from "zod";
 import { analysisErrorProjectionSchema } from "../analysisErrorProjectionSchema.js";
 import { pseudocodeAbsenceSchema } from "./pseudocodeAbsence.js";
 
+/** Identity facts attached to one requested batch selector. */
 export const batchProcedureIdentitySchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("resolved"),
@@ -22,6 +23,7 @@ const batchSelectorSchema = z
   .string()
   .describe("Original caller-selected symbol or address.");
 
+/** Caveats only this item's own provider observation can explain. */
 export const batchItemLimitationsSchema = z
   .array(z.string())
   .exactOptional()
@@ -29,6 +31,7 @@ export const batchItemLimitationsSchema = z
     "Caveats of this item's own provider observation, including any reason the provider reported when it supplied no pseudocode.",
   );
 
+/** One ordered batch outcome; array position keeps duplicate selectors distinct. */
 export const batchDecompileItemSchema = z.discriminatedUnion("status", [
   z.object({
     address: batchSelectorSchema,
@@ -56,6 +59,7 @@ export const batchDecompileItemSchema = z.discriminatedUnion("status", [
   }),
 ]);
 
+/** Provider-independent result owned by the shared batch decompilation workflow. */
 export const batchDecompileResultSchema = z.object({
   items: z.array(batchDecompileItemSchema),
   total: z.int().min(0),

@@ -5,7 +5,7 @@ import {
   hasJvmClassHeader,
   isJvmClassFile,
   MAX_JVM_CLASS_IDENTITY_BYTES,
-} from "../domain/java/jvmClassFile.js";
+} from "../domain/apple/jvmClassFile.js";
 import {
   classifyFatContainerIdentity,
   readFatContainerHeader,
@@ -287,7 +287,6 @@ const readElfMetadata = async (
       ...parsed.value,
       arm: {
         ...parsed.value.arm,
-        ...(ranges.value.hasInterpreter ? { hasInterpreter: true } : {}),
         cpuArch: attributes.value.cpuArch,
         cpuArchProfile: attributes.value.cpuArchProfile,
         ...(attributes.value.extensions.length === 0

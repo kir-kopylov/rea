@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import type { Readable } from "node:stream";
 
 import { artifactExpansionBudgetBytes } from "../domain/artifactExpansionBudget.js";
@@ -12,7 +11,7 @@ import {
   n64RomMemberBytes,
   n64RomSizeFailure,
   parseN64Rom,
-  swapOwnedN64Bytes,
+  swapN64Bytes,
   type N64ByteOrder,
   type N64RomMetadata,
 } from "../domain/n64Rom.js";
@@ -144,9 +143,9 @@ export class N64RomArtifactReader extends PositionalArtifactReader<N64RomMetadat
     for (let position = entry.byteOffset; position < end;) {
       const length = Math.min(NORMALIZED_CHUNK_BYTES, end - position);
       onStateChange("pending");
-      let normalized: Buffer;
+      let normalized: Uint8Array;
       try {
-        if (isAborted(signal)) throw cancellationFailure(signal.reason);
+        if (signal.aborted) throw cancellationFailure(signal.reason);
         const stored = await readArtifactFileBytes(
           N64_FORMAT,
           handle,
@@ -155,7 +154,7 @@ export class N64RomArtifactReader extends PositionalArtifactReader<N64RomMetadat
           initial.size,
           signal,
         );
-        normalized = swapOwnedN64Bytes(stored, this.#order);
+        normalized = swapN64Bytes(stored, this.#order);
         onStateChange("idle");
       } catch (cause: unknown) {
         onStateChange("failed");
@@ -165,9 +164,13 @@ export class N64RomArtifactReader extends PositionalArtifactReader<N64RomMetadat
           throw artifactParseFailure(cause, signal);
         throw cause;
       }
-      if (isAborted(signal)) throw cancellationFailure(signal.reason);
+      if (signal.aborted) throw cancellationFailure(signal.reason);
       position += length;
-      yield normalized;
+      yield Buffer.from(
+        normalized.buffer,
+        normalized.byteOffset,
+        normalized.length,
+      );
     }
   }
 }

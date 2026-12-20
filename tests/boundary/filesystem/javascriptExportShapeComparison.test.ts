@@ -291,6 +291,7 @@ describe("JavaScript export comparison mixed source coverage", () => {
       left: 'export default () => ({kind:"result"});',
       right: 'export default () => ({kind:"result",total:1});',
     });
+    // Left: a known projection limit (two omitted fields).
     const truncatedLeft = createJavaScriptApplicationGraph({
       schema: "JavaScriptApplicationGraph",
       root_node_ids: left.graph.root_node_ids,
@@ -325,6 +326,7 @@ describe("JavaScript export comparison mixed source coverage", () => {
     expect(
       compare({ ...left, graph: truncatedLeft }, right).coverage.status,
     ).toBe("truncated");
+    // Right: a source graph that cannot tell its coverage.
     const { graph_id: _graphId, ...input } = right.graph;
     const unknownRight = createJavaScriptApplicationGraph({
       ...input,
@@ -1176,6 +1178,8 @@ describe("JavaScript export return-shape selection", () => {
         expect.objectContaining({ export_name: "third" }),
       ]),
     });
+    // The missing side recovered no return shapes, so its source omission
+    // counts are unknown, not zero; the selected side keeps its counts.
     expect(missing.coverage).toMatchObject({
       left_source_omitted_variants: null,
       left_omitted_fields: null,

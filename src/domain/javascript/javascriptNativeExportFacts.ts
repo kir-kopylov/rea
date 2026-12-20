@@ -6,6 +6,7 @@ import type { ApplicationNode } from "./javascriptApplicationGraphSchemas.js";
 
 type Observation = ApplicationNode["observations"][number];
 
+/** Read source-owned member facts without interpreting display labels. */
 export const nativeExportObservationFacts = (observation: Observation) => {
   const requested = observation.properties.requested_members;
   const members = observation.properties.members;
@@ -31,6 +32,7 @@ export const nativeExportObservationFacts = (observation: Observation) => {
   };
 };
 
+/** Correspondence requires every observation to describe the same binding facts. */
 export const nativeExportCorrespondenceKey = (
   node: ApplicationNode,
 ): string | null => {

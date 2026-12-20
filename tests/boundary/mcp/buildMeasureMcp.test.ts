@@ -38,6 +38,7 @@ const TASK = {
 const MODEL = "anthropic/claude-sonnet-5-5";
 const README = "# Notes computer app\n\n## Task `set-year`\n\nThe task.\n";
 
+/** A bundle holding TASK as the export writes it, with its README. */
 const bundleWithTask = async () => {
   const parsed = parseDesktopTask(TASK);
   if (!parsed.ok) throw new Error(parsed.error);

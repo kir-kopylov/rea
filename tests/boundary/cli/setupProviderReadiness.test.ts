@@ -36,6 +36,7 @@ cliTest.skipIf(process.platform === "win32").for(["blocked", "ready"] as const)(
         providerInspections: expect.arrayContaining([
           expect.objectContaining({
             id: "kuna",
+            // Readiness is admission; the cache is a health check.
             available: true,
             checks: expect.arrayContaining([
               expect.objectContaining({
@@ -70,6 +71,8 @@ cliTest.skipIf(process.platform === "win32")(
     const marker = join(root, "java-executed");
     await mkdir(home);
     await mkdir(bin);
+    // A host JVM is unrelated to an unconfigured Ghidra provider; running it
+    // exposes setup to that process's cleanup outcome.
     await writeFile(
       join(bin, "java"),
       `#!/bin/sh\nprintf '%s\\n' "$*" >> '${marker}'\nexit 1\n`,
@@ -78,6 +81,7 @@ cliTest.skipIf(process.platform === "win32")(
     const environment = {
       HOME: home,
       USERPROFILE: home,
+      // The recording java shadows any host JVM in the system directories.
       PATH: `${bin}:/usr/bin:/bin`,
       HOPPER_LAUNCHER_PATH: join(root, "missing-hopper"),
     };

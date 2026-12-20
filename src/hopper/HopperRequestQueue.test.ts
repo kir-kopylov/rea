@@ -51,6 +51,7 @@ describe("HopperRequestQueue deadlines", () => {
       },
     });
     expect(sent).toEqual([1]);
+    // The deadline elapsed before the abort, so the caller timed out.
     expect(queue.activity()).toMatchObject({
       callerState: "timed_out",
       queuedRequests: 1,
@@ -97,15 +98,18 @@ describe("HopperRequestQueue deadlines", () => {
     if (result.ok) throw new Error("Expected cancellation");
     expect(result.error._tag).toBe("HopperCancelledError");
     expect(result.error.cause).toBe(reason);
+    // Hopper received the request and still runs it: the outcome is unknown.
     expect(result.error.ownPresentation()).toMatchObject({
       code: "cancelled",
       details: { operation: "hopper", cleanup: "pending", outcome: "unknown" },
     });
+    // The projected outcome every CLI and MCP caller reads says so too.
     const projected = projectAnalysisError(result.error);
     expect(projected.message).toMatch(
       /after Hopper received it.*may still apply/u,
     );
     expect(projected.message).not.toMatch(/Start it again/u);
+    // Only a caller that keeps the session is sent to watch the request.
     expect(projected.remediation.action).toMatch(
       /binary_session\.analysis_activity.*read the current state/u,
     );
@@ -142,6 +146,7 @@ describe("HopperRequestQueue deadlines", () => {
     const result = await pending;
     if (result.ok) throw new Error("Expected cancellation");
     expect(result.error.cause).toBe(reason);
+    // The slot was reserved but nothing was sent, so nothing reached Hopper.
     expect(result.error.ownPresentation()?.details).toEqual({
       operation: "hopper",
       cleanup: "complete",
@@ -201,6 +206,7 @@ describe("HopperRequestQueue deadline admission and races", () => {
       if (result.ok) throw new Error("Expected cancellation");
       expect(result.error._tag).toBe("HopperCancelledError");
       expect(result.error.cause).toBe(reason);
+      // Never sent, so nothing reached Hopper and cleanup is complete.
       expect(result.error.ownPresentation()?.details).toEqual({
         operation: "hopper",
         cleanup: "complete",
@@ -261,6 +267,8 @@ describe("HopperRequestQueue deadline admission and races", () => {
       {
         progress: {
           report: () => {
+            // An unattributed bridge rejection during the "started" report
+            // cannot belong to a request that never reached Hopper.
             failedBeforeSend.push(
               queue.failActive(new HopperProtocolError("unattributed")),
             );

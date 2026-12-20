@@ -19,16 +19,20 @@ export interface ObjcClassImportBindingScan {
   };
 }
 
+/** Resolve caller-supplied names only at their exact selected-image addresses. */
 export const inspectObjcClassImportBindings = (input: {
   readonly bytes: Buffer;
   readonly layout: MachoLayout;
   readonly fixups: PointerFixups;
   readonly addresses: readonly string[] | undefined;
+  /** Whether `addresses` covers every class-label row; undefined is unknown. */
   readonly addressesComplete: boolean | undefined;
   readonly maxRecords: number;
 }): ObjcClassImportBindingScan => {
   const { bytes, layout, fixups, addresses, addressesComplete, maxRecords } =
     input;
+  // A candidate scan that is truncated, or whose completeness was not stated,
+  // reports that limitation even when no candidate was retained.
   if (
     addresses === undefined ||
     (addresses.length === 0 && addressesComplete === true)
@@ -84,6 +88,8 @@ export const inspectObjcClassImportBindings = (input: {
 
     try {
       const offset = layout.offset(parsedAddress, 8);
+      // The loader already resolved this address to an 8-byte slot; the shared reader
+      // repeats the range check and names the format if the slice is short.
       const raw = reader.word(offset, 64);
       const decoded = fixups.decode(parsedAddress, raw);
       if (decoded.kind === "unsupported" || decoded.kind === "unknown") {
@@ -112,6 +118,8 @@ export const inspectObjcClassImportBindings = (input: {
   return {
     bindings,
     coverage: {
+      // Unstated candidate completeness leaves the whole scan's coverage
+      // unknown, even when other gaps are also known.
       status:
         addressesComplete === undefined
           ? "unknown"

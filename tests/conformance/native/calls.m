@@ -3,6 +3,7 @@
 #include <string.h>
 #include <unistd.h>
 
+// Observed by verify:native-calls; `--wait` keeps the process running.
 @interface ReaCallGreeter : NSObject
 - (NSString *)greet:(NSString *)name times:(long)count;
 @end

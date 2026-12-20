@@ -14,7 +14,6 @@ import {
 } from "../../src/vsix/VsixPackage.fixture.js";
 import { createTestTempDirectory } from "../fixtures/temporaryDirectory.js";
 import { cliTest } from "../support/cli/cliFixture.js";
-// distinct-adapter: CLI checks web extension host entry point, extension identity/activation, malformed manifest limitations and CLI/MCP budget parity. MCP checks default summary framing, manifest description bounds, absolute path validation and Zstandard refusal facts.
 
 const vsixContract = contractNamed(
   VSIX_PACKAGE_TOOL_CONTRACTS,
@@ -148,6 +147,7 @@ cliTest(
 );
 
 cliTest.for([
+  // Bytes of another format are unrecognized; a damaged ZIP is malformed.
   {
     kind: "non-ZIP",
     bytes: Buffer.from("not a zip"),

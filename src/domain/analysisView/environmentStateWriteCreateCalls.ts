@@ -1,4 +1,3 @@
-import { appendToMapList } from "../appendToMapList.js";
 import type { JsonValue } from "../jsonValue.js";
 import {
   isObject,
@@ -289,7 +288,7 @@ interface FieldCalls {
   readonly sentBefore: ReadonlySet<string>;
   readonly pinned: ReadonlyMap<string, JsonValue>;
   readonly defaulted: ReadonlySet<string>;
-  readonly required: ReadonlySet<string>;
+  readonly required: readonly string[];
   readonly earlier: EarlierEvidence;
 }
 
@@ -415,7 +414,7 @@ const mergedField = (
     if (rule !== undefined) return { rule };
   }
   if (after !== undefined)
-    return after.rule === "echo" && !calls.required.has(field)
+    return after.rule === "echo" && !calls.required.includes(field)
       ? {
           rule: after,
           default: { member: field, value: ownMember(exemplar, field)! },
@@ -455,10 +454,6 @@ export const mergedCreatePlan = (
       sent,
     ]),
   ]);
-  const defaulted = new Set(
-    (plan.body.defaults ?? []).map(({ member }) => member),
-  );
-  const required = new Set(plan.body.required);
   const merged = new Map<string, FieldRule>();
   const defaults: Default[] = [];
   for (const field of new Set([
@@ -473,8 +468,10 @@ export const mergedCreatePlan = (
       later,
       sentBefore,
       pinned,
-      defaulted,
-      required,
+      defaulted: new Set(
+        (plan.body.defaults ?? []).map(({ member }) => member),
+      ),
+      required: plan.body.required,
       earlier,
     });
     if (outcome === undefined) return undefined;
@@ -516,15 +513,13 @@ const joinedBlanks = (
   added: readonly Blank[],
 ): Blank[] => {
   const blank = [...held];
-  if (added.length === 0) return blank;
-  const byMember = new Map<string, Blank[]>();
-  for (const entry of held) appendToMapList(byMember, entry.member, entry);
-  for (const entry of added) {
-    if (byMember.get(entry.member)?.some(({ sent }) => same(sent, entry.sent)))
-      continue;
-    blank.push(entry);
-    appendToMapList(byMember, entry.member, entry);
-  }
+  for (const entry of added)
+    if (
+      !blank.some(
+        ({ member, sent }) => member === entry.member && same(sent, entry.sent),
+      )
+    )
+      blank.push(entry);
   return blank;
 };
 
@@ -533,21 +528,20 @@ const released = (body: WriteBody, read: ReadonlySet<string>): WriteBody => {
     ({ member, sent }) => read.has(member) && emptyReference(sent, sent),
   );
   if (freed.length === 0) return body;
-  const releasedEntries = new Set(freed);
-  const blankMembers = new Set(body.blank?.map(({ member }) => member));
-  const acceptedMembers = new Set(body.accepted);
   return {
     ...body,
-    fixed: body.fixed.filter((entry) => !releasedEntries.has(entry)),
+    fixed: body.fixed.filter((entry) => !freed.includes(entry)),
     blank: [
       ...(body.blank ?? []),
-      ...freed.filter(({ member }) => !blankMembers.has(member)),
+      ...freed.filter(
+        ({ member }) => !body.blank?.some((entry) => entry.member === member),
+      ),
     ],
     accepted: [
       ...body.accepted,
       ...freed
         .map(({ member }) => member)
-        .filter((member) => !acceptedMembers.has(member)),
+        .filter((member) => !body.accepted.includes(member)),
     ],
   };
 };
@@ -562,19 +556,20 @@ const mergedBody = (
   exemplar: JsonObject,
 ): WriteBody | undefined => {
   const fixed = new Map(body.fixed.map((entry) => [entry.member, entry.sent]));
-  const accepted = new Set(body.accepted);
   const { contract } = later;
   if (
     contract.accepted.some((member) => fixed.has(member)) ||
     contract.fixed.some(
       (entry) =>
-        accepted.has(entry.member) ||
+        body.accepted.includes(entry.member) ||
         (fixed.has(entry.member) && !same(fixed.get(entry.member), entry.sent)),
     ) ||
     contract.envelope !== body.envelope
   )
     return undefined;
-  const added = contract.accepted.filter((member) => !accepted.has(member));
+  const added = contract.accepted.filter(
+    (member) => !body.accepted.includes(member),
+  );
   const blank = joinedBlanks(body.blank ?? [], contract.blank ?? []);
   return {
     ...body,

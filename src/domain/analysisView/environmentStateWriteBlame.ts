@@ -253,17 +253,16 @@ const fieldBlame = (
       answered(name) &&
       !lacking.unruled.has(name),
   );
-  const confirmedNames = new Set(confirmed);
   const owned =
     lacking.fields > 0 &&
     !lacking.unowned &&
     [...writes.partial.keys()].every(
-      (name) => confirmedNames.has(name) || lacking.unruled.has(name),
+      (name) => confirmed.includes(name) || lacking.unruled.has(name),
     );
   return {
     contradicted: [...writes.exercised].filter(
       (name) =>
-        !confirmedNames.has(name) &&
+        !confirmed.includes(name) &&
         !lacking.unruled.has(name) &&
         !(owned && !writes.partial.has(name)),
     ),

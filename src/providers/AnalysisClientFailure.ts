@@ -23,6 +23,7 @@ import {
   bindArtifactFileCleanup,
 } from "../resources/index.js";
 
+/** Copy authored outcome facts; semantic attribution never inspects a later signal. */
 export const analysisClientFailureContext = (
   cause: AnalysisError,
   providerId: string,
@@ -81,6 +82,7 @@ export const analysisClientFailureContext = (
   };
 };
 
+/** Attribute producer-owned failure facts without inferring interruption. */
 export const analysisClientFailureForOperation = (
   cause: unknown,
   providerId: string,
@@ -228,6 +230,9 @@ export const analysisClientFailureForOperation = (
       result = analysisErrorWithCancellation(result, secondary);
     else result.retainSecondaryFailure(secondary);
   }
+  // The attributed error reads its source's cleanup: live resources while it
+  // is pending, otherwise the source's completed release with the resources
+  // kept as history.
   return cause.cleanupIncomplete
     ? withInheritedCleanupOwnership(result, cause)
     : result.bindCleanupReleaseClaim({

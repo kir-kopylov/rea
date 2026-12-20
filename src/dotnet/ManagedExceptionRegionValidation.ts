@@ -69,6 +69,7 @@ const clauseIssue = (
     : null) ??
   filterOrderingIssue(region, ilSize);
 
+/** Validate EH extents and instruction boundaries while retaining each clause. */
 export const validateExceptionRegionRanges = (
   parsed: ExceptionRegionParseResult,
   ilSize: number,

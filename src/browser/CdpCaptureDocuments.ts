@@ -39,6 +39,7 @@ export type CapturedResource = Omit<
   "resource_key"
 > & { readonly rawUrl: string };
 
+/** Normalize allowed frames and retain the enclosing tree's root identity. */
 export const captureFrames = (
   tree: CdpFrameTree,
   allowedOrigins: ReadonlySet<string>,
@@ -75,6 +76,7 @@ export const captureFrames = (
     }
     if (maximum !== undefined && items.length >= maximum) continue;
     const isRoot = node === tree.root;
+    // Only the enclosing tree's root may legitimately omit parent evidence.
     if (
       identity.parentIssue !== null ||
       (!isRoot && identity.parentRelation === "root")
@@ -101,6 +103,7 @@ export type CdpFrameUrlObservation =
   | { readonly kind: "invalid_fragment"; readonly scopeUrl: string }
   | { readonly kind: "missing" };
 
+/** Parse identity and scope facts once; an invalid fragment cannot erase its base origin. */
 export const observeCdpFrameUrl = (
   frame: UnknownRecord | undefined,
 ): CdpFrameUrlObservation => {
@@ -118,6 +121,7 @@ export const observeCdpFrameUrl = (
   };
 };
 
+/** Policy and readable identity are independent facts, including on malformed frames. */
 export const classifyCdpFrameUrl = (
   observation: CdpFrameUrlObservation,
   allowedOrigins: ReadonlySet<string>,
@@ -129,6 +133,8 @@ export const classifyCdpFrameUrl = (
   if (observation.kind === "missing")
     return { scope: "unknown", origin: null, url: undefined };
   const base = sanitizeBrowserUrl(observation.scopeUrl);
+  // A file: page is in scope only when its exact path was allowed; any other
+  // file: page stays unsupported, as before file paths could be allowed.
   const fileKey =
     base.origin === null ? fileUrlScopeKey(observation.scopeUrl) : undefined;
   const allowedFile = fileKey !== undefined && allowedOrigins.has(fileKey);
@@ -150,6 +156,7 @@ export const classifyCdpFrameUrl = (
   };
 };
 
+/** Normalize every allowed resource. */
 export const captureResources = (
   tree: CdpResourceTree,
   allowedOrigins: ReadonlySet<string>,
@@ -204,6 +211,7 @@ export interface DomCapture extends DomMetadataCapture {
   readonly nodes: WebPageInspection["dom"]["nodes"];
 }
 
+/** The DOM section of a snapshot whose reply was malformed: nothing was admitted. */
 export const emptyDomCapture: DomCapture = {
   total: 0,
   nodeValueLengthUnit: "utf16-code-units",
@@ -214,13 +222,17 @@ export const emptyDomCapture: DomCapture = {
   unresolvedSvgNodes: 0,
 };
 
+// Bound retained projections and outstanding CDP reads independently of page size.
+// Eight leaves room for the session's other cancellation listeners.
 const DOM_METADATA_BATCH_SIZE = 8;
 
 interface PendingDomMetadata {
   readonly options: DomMetadataOptions;
+  // Undefined means no query is needed; null means the candidate has no valid ID.
   readonly svgQuery: DomSvgNodeQuery | null | undefined;
 }
 
+/** Project one snapshot, requesting bounded batches of SVG identity facts. */
 export function* captureDom(
   root: CdpCommandResult<"DOMSnapshot.captureSnapshot">,
   allowedOrigins: ReadonlySet<string>,
@@ -322,6 +334,7 @@ export function* captureDom(
         svgQuery,
         options: {
           attributes,
+          // The BASE element itself resolves against the document fallback URL.
           baseUrl: htmlTagName === "base" ? documentUrl : baseUrl,
           documentUrl,
           nodeIndex,
@@ -365,6 +378,7 @@ export function* captureDom(
   };
 }
 
+/** Skipped document facts also make their derived URL and hint inventory incomplete. */
 export const excludeDocumentEvidence = (
   completeness: CdpCaptureCompleteness | undefined,
   reason: BrowserExclusionReason,
@@ -374,6 +388,7 @@ export const excludeDocumentEvidence = (
   completeness?.exclude("metadata", reason, count);
 };
 
+/** Admit DOMSnapshot documents one by one, counting each unusable entry. */
 export const snapshotDocuments = (
   values: CdpCommandResult<"DOMSnapshot.captureSnapshot">["documents"],
   onInvalid: (count: number) => void,
@@ -484,6 +499,8 @@ export const captureAccessibility = (
           childIds.length !== node.childIds.length)
       )
         malformedCount += 1;
+      // Identity admission owns these facts. Projection and coverage consume
+      // the same parsed IDs, including usable siblings of malformed fields.
       nodes.push({
         nodeId,
         parentId:
@@ -617,6 +634,7 @@ interface DomMetadataOptions {
   readonly xlinkHref: string | undefined;
 }
 
+/** Interpret the element once using its resolved namespace, not its raw prefix. */
 const domHtmlTagName = (
   nodeName: string,
   element: Pick<
@@ -631,6 +649,9 @@ const domHtmlTagName = (
       ? (element.localName ?? "")
       : "";
 
+// Chrome reads an SVG XLink href only when href itself is absent, and an
+// empty href still wins. HTML keeps the literal attribute name `xlink:href`.
+// XML uses any prefix bound to the XLink namespace. Both are stored as href.
 const hrefAttributeValue = (
   pairs: ReadonlyMap<string, string>,
   attribute: string,
@@ -658,6 +679,7 @@ const domMetadata = (
   } = options;
   const pairs = new Map<string, string>();
   for (const [name, value] of attributes) {
+    // HTML keeps the first declaration; SVG/XML spelling stays case-sensitive.
     if (!pairs.has(name)) pairs.set(name, value);
   }
   const tagName = htmlTagName;
@@ -665,6 +687,8 @@ const domMetadata = (
   for (const attribute of domUrlAttributes) {
     const value = hrefAttributeValue(pairs, attribute, options);
     if (value === undefined) continue;
+    // Chrome strips HTML whitespace for FORM.action, while submit controls
+    // use the document URL only for an exactly empty formaction attribute.
     const usesDocumentUrl =
       (tagName === "form" &&
         attribute === "action" &&
@@ -684,6 +708,7 @@ const domMetadata = (
       destination_scope: destination.scope,
     });
   }
+  // HTML link types form a set per element, separated by ASCII whitespace.
   const rel = [
     ...new Set(
       (pairs.get("rel") ?? "")
@@ -724,6 +749,7 @@ const domDestination = (
       scope: "approved",
     };
   } catch (cause: unknown) {
+    // Unparseable URLs are out of scope, not failures.
     void cause;
     return { url: null, scope: "unsupported" };
   }

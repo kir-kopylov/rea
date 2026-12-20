@@ -368,6 +368,7 @@ describe("CLI JSON stdin cancellation and encoding", () => {
         stdin: stream,
       });
       await reading;
+      // Let any initial chunk be consumed before aborting the next idle read.
       await new Promise<void>((resolve) => setImmediate(resolve));
       controller.abort("stop idle stdin");
       await expect(pending).resolves.toMatchObject({
@@ -452,6 +453,7 @@ describe("CLI JSON stdin cancellation and encoding", () => {
 });
 
 describe("CLI JSON file cleanup", () => {
+  /** Refuse every close, recording each owner so the test can release it. */
   const refuseCloses = (onClose?: () => void) => {
     const owners = new Set<OwnedFileHandle>();
     const close = vi
@@ -487,6 +489,7 @@ describe("CLI JSON file cleanup", () => {
       },
     });
     const [owner] = owners;
+    // The handle stays with the process owner rather than being dropped.
     expect(owner?.handle.fd).toBeGreaterThanOrEqual(0);
     close.mockRestore();
     await closeCliResources();

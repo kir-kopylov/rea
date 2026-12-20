@@ -187,6 +187,7 @@ describe("setup skill backup cleanup ownership", () => {
       } finally {
         close.release();
         await host.close?.();
+        // Reclaim the real test descriptor even when the retention regression fails.
         for (const handle of new Set(close.attempts)) await handle.close();
       }
     },

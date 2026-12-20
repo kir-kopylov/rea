@@ -63,6 +63,7 @@ cliTest(
         .replace("user<![CDATA[ID]]>", "userID")
         .replace("ma<![CDATA[in]]>", "main"),
     );
+    // Binary encoding is an independent control, not a decode of the XML fixture.
     const binary = Buffer.from(
       buildBinary({
         $archiver: "NSKeyedArchiver",

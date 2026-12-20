@@ -1,10 +1,4 @@
 import {
-  isAborted,
-  AnalysisCapabilityUnavailableError,
-  cancelledBy,
-  carriedReason,
-} from "../domain/analysisErrorCore.js";
-import {
   AnalysisCleanupLease,
   bindArtifactFileCleanup,
   ArtifactResourceRetryFailure,
@@ -39,6 +33,11 @@ import {
   type BinaryArchitecture,
   type BinaryTarget,
 } from "../domain/binaryTargetTypes.js";
+import {
+  AnalysisCapabilityUnavailableError,
+  cancelledBy,
+  carriedReason,
+} from "../domain/analysisErrorCore.js";
 import { ProviderAdapterError } from "../domain/providerAdapterError.js";
 import { ProviderCleanupError } from "../domain/providerCleanupError.js";
 import { jsonValueSchema } from "../domain/jsonValue.js";
@@ -66,6 +65,7 @@ interface HopperProfileOptions {
   readonly signal?: AbortSignal;
 }
 
+/** Resolve Hopper open semantics without placing its CLI flags in BinaryTarget. */
 export const resolveHopperAnalysisProfile = async (
   target: BinaryTarget,
   options: HopperProfileOptions,
@@ -204,6 +204,7 @@ const resolveHopperAnalysisProfileInScope = async (
   });
 };
 
+// Raw-only families keep the existing format refusal before loader selection.
 const HOPPER_ARCHITECTURE_FLAGS = {
   x86: "--intel-32",
   x86_64: "--intel-64",
@@ -233,6 +234,11 @@ export const isHopperDeclinedArchitecture = (
 ): architecture is HopperDeclinedArchitecture =>
   HOPPER_ARCHITECTURE_FLAGS[architecture] === null;
 
+/**
+ * Hopper states only what it owns: it does not admit the family. It routes the
+ * caller to the Ghidra provider without restating or promising Ghidra's lane
+ * facts.
+ */
 export const hopperDeclinedArchitectureReason = (
   architecture: HopperDeclinedArchitecture,
 ): string =>
@@ -240,6 +246,7 @@ export const hopperDeclinedArchitectureReason = (
     ? "REA's Hopper adapter has no verified arm64_32 lane."
     : `REA's Hopper adapter does not admit ${architecture} targets. Select the Ghidra provider instead.`;
 
+/** Derive Hopper's complete non-interactive CLI loader selection. */
 export const hopperLoaderArgsForTarget = (
   target: BinaryTarget,
   machoContainer?: "thin" | "fat" | "fat32" | "fat64",
@@ -307,7 +314,7 @@ const sha256File = async (
   if (cached !== undefined) {
     const current = await stat(path).catch(() => undefined);
     if (
-      !isAborted(signal) &&
+      signal?.aborted !== true &&
       current !== undefined &&
       sameRegularFileState(cached.state, current)
     )
@@ -325,6 +332,7 @@ const sha256File = async (
   return ok(sha256);
 };
 
+/** Retain the launcher descriptor through final close and retry. */
 const readHopperProfileFile = async <Value>(
   source: { readonly path: string; readonly kind: "launcher" },
   resources: RetainedResourceScope,

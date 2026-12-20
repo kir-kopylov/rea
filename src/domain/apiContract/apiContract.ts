@@ -68,7 +68,7 @@ export const apiContractDiagnosticSchema = z.strictObject({
 
 export const apiContractSchema = z.strictObject({
   contract_id: prefixedDigestSchema("api_contract"),
-  format: z.enum(["openapi-json", "openapi-yaml"]),
+  format: z.literal("openapi-json"),
   openapi: z.string(),
   artifact: apiContractArtifactSchema,
   info: z.strictObject({
@@ -92,7 +92,7 @@ export const apiContractSchema = z.strictObject({
     path_entries_examined: z.int().nonnegative(),
     reference_resolution: z.enum(["not-attempted", "same-document-path-items"]),
     schema_validation: z.literal("not-performed"),
-    duplicate_json_members: z.enum(["last-value-wins", "rejected"]),
+    duplicate_json_members: z.literal("last-value-wins"),
   }),
   limitations: z.array(z.string()),
 });

@@ -9,6 +9,7 @@ import type {
 } from "../../domain/native/recordedCrash.js";
 import type { Result } from "../../domain/result.js";
 
+/** Replaceable decoder of supplied recordings; historical PID is never live authority. */
 export interface RecordedCrashPort {
   readonly identity: ProviderIdentity;
   inspectAndClose(

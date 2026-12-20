@@ -34,6 +34,8 @@ const fullImageRegion = ({ width, height }: ScreenshotDimensions) => ({
   height,
 });
 
+// Reserve input and result records with a fixed-shape representation estimate.
+// The PNG owner includes this reservation in its existing memory allowance.
 const SCREENSHOT_REGION_METADATA_BYTES = 1024n;
 
 export const estimateScreenshotRegionBytes = (
@@ -92,6 +94,7 @@ export const admitScreenshotRegions = (
   }
 };
 
+/** Compare already-decoded, admitted equal-sized images without cropping buffers. */
 export const compareScreenshotRegions = (
   before: ScreenshotPixels,
   after: ScreenshotPixels,

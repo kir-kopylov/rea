@@ -16,6 +16,8 @@ for (const { command, limit, recovery, cliFlag } of [
     command: "inspect-rust-binary",
     limit: 2 * 1024 * 1024 * 1024,
     recovery: "producer_limits.input_bytes",
+    // The provider binds producer_limits.input_bytes; the CLI names the
+    // option that sets the whole field.
     cliFlag: "--producer-limits",
   },
   {
@@ -78,6 +80,7 @@ exit 1
           remediation: z.object({ action: z.string() }),
         })
         .parse(output.json);
+      // Raising the evidence-reply allowance cannot admit an oversized input.
       expect(refusal.remediation.action).toContain(recovery);
       if (cliFlag !== undefined) {
         expect(output.json).toMatchObject({

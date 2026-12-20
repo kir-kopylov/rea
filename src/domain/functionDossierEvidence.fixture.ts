@@ -4,6 +4,7 @@ import {
 } from "./functionDossierEvidence.js";
 import { functionDossierSchema } from "./native/functionDossier.js";
 
+/** Authenticate fixture Evidence before passing its facts to pure comparisons. */
 export const functionSnapshotFixture = (input: unknown): FunctionSnapshot => {
   const parsed = parseFunctionEvidence(input, {
     operation: "compare_functions",

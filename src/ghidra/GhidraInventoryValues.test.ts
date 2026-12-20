@@ -74,6 +74,7 @@ it.each(["other", 42, null, {}])(
 it.each(["list_procedures", "search_procedures"] as const)(
   "preserves real bridge symbol provenance in %s",
   (operation) => {
+    // Symbol captured from Ghidra 12.1.4 on the source-owned PowerPC DOL fixture.
     const rows = [
       {
         address: "0x80003130",
@@ -225,6 +226,7 @@ describe("provider-owned overview boundary", () => {
   });
 });
 
+// Wire-boundary fixture only; real-provider acceptance belongs to the DOS verifier.
 describe("containing-procedure complete body evidence", () => {
   const identity = () => ({
     address: "0x1000",

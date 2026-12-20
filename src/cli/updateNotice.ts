@@ -28,11 +28,29 @@ import { dirname, isAbsolute, join } from "node:path";
 
 import { invokingPackageRunner } from "../application/ClientRegistrationIdentity.js";
 
+/**
+ * The terminal update notice. On a terminal without an explicit format, a
+ * command's output (and an unknown-command error) ends with "Update available"
+ * when the cached latest version is newer than the running one. A cache older
+ * than a day is marked checked and refreshed by a detached `rea
+ * --incur-update-check`, which asks the npm registry for the latest version.
+ * `NO_UPDATE_NOTIFIER`, `npm_config_update_notifier=false` and `CI` turn the
+ * notice and the refresh off. The cache lives at
+ * `$XDG_CACHE_HOME/incur/updates/<package>.json`, where earlier releases kept
+ * it. A relative cache root is ignored, so the notice never writes into the
+ * working directory.
+ */
+
+/** The hidden flag of the detached refresh. */
 export const UPDATE_CHECK_FLAG = "--incur-update-check";
 
 const REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1_000;
 const REGISTRY_TIMEOUT_MS = 10_000;
 
+/**
+ * The selected CLI snapshot and the platform that gave its keys identity.
+ * Both notice decisions and the refresh child consume this same snapshot.
+ */
 export interface UpdateEnvironment {
   readonly variables: Readonly<Record<string, string | undefined>>;
   readonly platform: NodeJS.Platform;
@@ -78,6 +96,7 @@ const parseVersion = (version: string): Version | undefined => {
   };
 };
 
+/** Whether `candidate` has higher semantic-version precedence than `current`. */
 export const isNewerVersion = (candidate: string, current: string): boolean => {
   const next = parseVersion(candidate);
   const now = parseVersion(current);
@@ -116,6 +135,7 @@ const isPackageName = (name: string): boolean =>
     name,
   );
 
+/** Whether package metadata declares the CLI. */
 const providesCli = (metadata: Record<string, unknown>, cli: string) => {
   if (metadata.name === cli) return true;
   const { bin, name } = metadata;
@@ -127,6 +147,10 @@ const providesCli = (metadata: Record<string, unknown>, cli: string) => {
   );
 };
 
+/**
+ * The npm package of the running entry script, found by walking up from it.
+ * Only an installed or checked-out package that provides the CLI qualifies.
+ */
 const runningPackage = (
   cli: string,
 ): { readonly name: string; readonly version: string } | undefined => {
@@ -158,6 +182,7 @@ const runningPackage = (
   }
 };
 
+/** The package the notice is about: the running one, with REA's version. */
 const updatePackage = (cli: string, version: string) => {
   const running = runningPackage(cli);
   return running === undefined || !isPackageName(running.name)
@@ -177,8 +202,10 @@ const cacheFile = (
     );
     if (home === undefined) {
       try {
+        // Match the child without consulting the parent's ambient HOME.
         home = userInfo().homedir;
       } catch {
+        // A notice is optional when the OS account has no readable home.
         return undefined;
       }
     }
@@ -213,6 +240,7 @@ const writeCache = (file: string, cache: UpdateCache): void => {
   writeFileSync(file, `${JSON.stringify(cache)}\n`);
 };
 
+/** Run the refresh in a detached copy of this CLI that outlives the command. */
 const scheduleRefresh = (
   file: string,
   checkedAt: number,
@@ -244,6 +272,11 @@ const scheduleRefresh = (
   }
 };
 
+/**
+ * A newer cached version, or undefined. Schedules a detached refresh when the
+ * cache is missing or older than a day. Callers ask only for terminal output
+ * without an explicit format.
+ */
 export const availableUpdate = (
   cli: string,
   version: string,
@@ -267,6 +300,11 @@ export const availableUpdate = (
   return { name: target.name, current: target.current, latest: cached.latest };
 };
 
+/**
+ * The notice's suggested-command block for an available update. A package
+ * runner launch has no installed `rea` to upgrade, and its agent registrations
+ * point at that run's cache, so rerunning setup at `@latest` is the upgrade.
+ */
 export const updateNoticeCta = (
   cli: string,
   update: AvailableUpdate,
@@ -292,6 +330,7 @@ export const updateNoticeCta = (
   };
 };
 
+/** The detached refresh: record the registry's latest version. Never throws. */
 export const refreshUpdateCache = async (
   cli: string,
   version: string,

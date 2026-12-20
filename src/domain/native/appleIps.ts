@@ -20,12 +20,19 @@ const recordedIntegerSchema = z.strictObject({
     .nullable(),
 });
 
+/** Hard ceiling on the caller-selected input read budget. */
 export const MAX_INSPECT_APPLE_IPS_FILE_BYTES = 16777216;
+/** Hard ceiling on threads examined in one report. */
 export const MAX_INSPECT_APPLE_IPS_THREADS = 4096;
+/** Hard ceiling on frames across every thread. */
 export const MAX_INSPECT_APPLE_IPS_FRAMES = 65536;
+/** Hard ceiling on usedImages rows. */
 export const MAX_INSPECT_APPLE_IPS_IMAGES = 4096;
+/** Hard ceiling on the optional join Mach-O/dSYM read budget. */
 export const MAX_INSPECT_APPLE_IPS_JOIN_BYTES = 256 * 1024 * 1024;
+/** Hard ceiling on threadState register slots across every thread. */
 export const MAX_INSPECT_APPLE_IPS_REGISTERS = 262144;
+/** Conservative retained decimal/hex text capacity, measured as UTF-16 bytes. */
 export const DEFAULT_INSPECT_APPLE_IPS_INTEGER_TEXT_BYTES = 8 * 1024 * 1024;
 export const MAX_INSPECT_APPLE_IPS_INTEGER_TEXT_BYTES = 64 * 1024 * 1024;
 
@@ -40,6 +47,7 @@ export const APPLE_IPS_IMAGE_SOURCES = [
 ] as const;
 export type AppleIpsImageSource = (typeof APPLE_IPS_IMAGE_SOURCES)[number];
 
+/** Documented meaning of usedImages source letters. */
 export const APPLE_IPS_IMAGE_SOURCE_MEANING: Readonly<
   Record<AppleIpsImageSource, string>
 > = {
@@ -52,6 +60,7 @@ export const APPLE_IPS_IMAGE_SOURCE_MEANING: Readonly<
   A: "absolute",
 };
 
+/** The per-call budgets of `inspect_apple_ips`. */
 export const APPLE_IPS_BUDGETS = {
   max_file_bytes: {
     minimum: 2,
@@ -98,8 +107,10 @@ export const APPLE_IPS_BUDGETS = {
 } as const satisfies Record<string, ParameterBudget>;
 export type AppleIpsBudget = keyof typeof APPLE_IPS_BUDGETS;
 
+/** The per-call budget that stopped an IPS inspection. */
 export const appleIpsBudgetLimit = parameterBudgetLimitFor(APPLE_IPS_BUDGETS);
 
+/** Complete bounded inspection of one Apple .ips crash report. */
 export const inspectAppleIpsInputSchema = z.strictObject({
   path: absoluteLocalPathStringSchema.describe(
     "Absolute filesystem path to an Apple .ips crash report",
@@ -143,6 +154,7 @@ const uuidSchema = z
   .string()
   .regex(/^[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}$/u);
 
+// Observed IPS strings, including JSON member names, retain empty source text.
 const metadataSchema = z.strictObject({
   bug_type: z.literal("309"),
   timestamp: z.string().nullable(),
@@ -309,6 +321,7 @@ const frameJoinSchema = z.strictObject({
     .describe("Slice __TEXT vmaddr plus the frame's recorded imageOffset."),
 });
 
+/** Slice identity resolution against one caller-selected Mach-O or dSYM. */
 const joinSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("selected"),
@@ -354,6 +367,7 @@ const osVersionSchema = z
   ])
   .nullable();
 
+/** Static Apple .ips crash-report inventory, read without execution. */
 export const appleIpsSchema = z.strictObject({
   artifact: artifactReportSourceSchema(uint),
   metadata: metadataSchema,
@@ -395,11 +409,13 @@ export type AppleIpsTypeMismatch = z.infer<typeof typeMismatchSchema>;
 export type AppleIpsJoin = z.infer<typeof joinSchema>;
 export type RecordedInteger = z.infer<typeof recordedIntegerSchema>;
 
+/** Count each appearance, including repeated objects serialized at different paths. */
 export const appleIpsIntegerTextBytes = (
   value: RecordedInteger | null,
 ): number =>
   value === null ? 0 : 2 * (value.decimal.length + (value.hex?.length ?? 0));
 
+/** The named report fields own which observed and derived integers are retained. */
 export const appleIpsReportIntegerTextBytes = (report: AppleIps): number => {
   let bytes =
     appleIpsIntegerTextBytes(report.metadata.platform) +
@@ -443,6 +459,7 @@ export const appleIpsReportIntegerTextBytes = (report: AppleIps): number => {
   return bytes;
 };
 
+/** Decoded report and independently completed join identity retained on failure. */
 export type AppleIpsPartialObservation = AppleIps & {
   readonly join_artifact?: FileSnapshotPartialObservation;
 };

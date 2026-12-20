@@ -29,6 +29,7 @@ const PROCESS_ADMISSION_CODES = [
 
 export type ProcessAdmissionCode = (typeof PROCESS_ADMISSION_CODES)[number];
 
+/** Process ownership, worker, or limit admission failure. `code` is the stable identity. */
 export class ProcessAdmissionError extends AdmissionError<ProcessAdmissionCode> {
   readonly _tag = "ProcessAdmissionError";
   override name = this._tag;

@@ -65,6 +65,8 @@ const createPartialInspectorServer = (
         return;
       }
       if (command.method === "Debugger.enable") {
+        // Receiving the next command proves the preceding events and reply
+        // were consumed; cancellation needs no timing assumption.
         signalScriptSent?.();
         if (failure === "protocol failure") {
           socket.send(JSON.stringify({ id: command.id, result: "malformed" }));

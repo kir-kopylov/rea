@@ -136,6 +136,7 @@ it("reads equivalent local manifest spellings without changing reported identity
     `${fixture.root}${sep}nested${sep}..${sep}manifest.json`,
   ]);
   const fromWorkingDirectory = relative(process.cwd(), fixture.manifestPath);
+  // A target on another Windows drive has no relative path from this cwd.
   if (!isAbsolute(fromWorkingDirectory))
     paths.add(`.${sep}${fromWorkingDirectory}`);
   for (const operation of [
@@ -207,6 +208,7 @@ it.each(["trace_web_module_imports", "trace_web_source_location"] as const)(
   "refuses Windows backslash source interpretation for %s",
   async (operation) => {
     const fixture = await literalManifest();
+    // Exercise the Windows admission branch; this is not native Windows IO.
     const artifacts = new LocalWebScriptArtifacts(
       operation,
       undefined,

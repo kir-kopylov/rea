@@ -31,6 +31,7 @@ interface TypeReferenceRow {
   readonly scopeValid: boolean;
 }
 
+/** Own each TypeRef source tuple and scope validation once per inspection. */
 export const managedTypeReferences = (
   bytes: Buffer,
   layout: ManagedMetadataLayout,
@@ -42,6 +43,7 @@ export const managedTypeReferences = (
   const read = (row: number): TypeReferenceRow | null => {
     const cached = rows.get(row);
     if (cached !== undefined) return cached;
+    // Admit the parsed row, validation entry and bounded walk bookkeeping.
     managedDecodeBudget(layout).reserve(384, null);
     const value =
       readManagedValue(() => {
@@ -112,6 +114,8 @@ export const managedTypeReferences = (
     const value = read(row);
     if (value === null) return null;
     const scopeValid = validate(row);
+    // Scope validation loads only scalar row facts. The digest owner's nesting
+    // cap determines which names are requested, rather than preloading parents.
     managedDecodeBudget(layout).reserve(128, null);
     const named =
       readManagedValue(

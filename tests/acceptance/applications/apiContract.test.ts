@@ -350,6 +350,7 @@ cliTest(
         },
       ],
     });
+    // Unresolved references stay findable without paging resolved ones.
     expect(
       await inspectRetainedView(call, retained(parent), {
         kind: "api-contract",

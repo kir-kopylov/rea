@@ -15,6 +15,7 @@ const messageSchema = z.object({
     .optional(),
 });
 
+/** Real HTTP MCP transport; close drains admitted catalog/tool callbacks, preserving handled 500 replies. */
 export const startJebMcpFixture = async (
   respond: (tool: string) => JsonValue | Promise<JsonValue>,
   catalogReply?: JsonValue | (() => JsonValue | Promise<JsonValue>),

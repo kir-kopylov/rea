@@ -1,6 +1,7 @@
 import { ArtifactOperationError } from "./artifactOperationError.js";
 import type { AnalysisErrorOptions } from "./analysisErrorBase.js";
 
+/** Publication failure retaining its input/output target and cleanup state. */
 export class WebScriptExportError extends ArtifactOperationError {
   override readonly userMessage: string;
 

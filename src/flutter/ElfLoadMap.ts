@@ -10,6 +10,7 @@ interface LoadSegment {
   readonly filesz: number;
 }
 
+/** Normalize overlapping file-backed interpretations once, before any lookups. */
 export const createElfLoadMap = async (
   segments: readonly LoadSegment[],
   signal?: AbortSignal,
@@ -47,6 +48,8 @@ export const createElfLoadMap = async (
     else active.set(event.delta, count);
     previous = event.at;
   }
+  // Prefix counts keep growing GNU-hash range checks logarithmic even with
+  // many load segments. Null denotes conflicting interpretations, not a hole.
   const conflicts = [0];
   for (const span of spans)
     conflicts.push(conflicts.at(-1)! + Number(span.delta === null));
@@ -73,6 +76,7 @@ export const createElfLoadMap = async (
     if (span === undefined || (size > 0 && address >= span.end))
       return missing();
     if (size === 0) {
+      // A zero-width symbol at a shared endpoint still needs one file offset.
       if (address > span.end) return missing();
       const left = spans[first - 1];
       if (

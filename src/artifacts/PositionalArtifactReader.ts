@@ -1,7 +1,7 @@
-import { ArtifactTraversalTerminalFailure } from "./ArtifactTraversalObservation.js";
+import { ArtifactTraversalLimitFailure } from "./ArtifactTraversalObservation.js";
 import { ArtifactPreparation } from "./ArtifactPreparation.js";
 import { admitPositionalRegionBytes } from "./artifactExpansionAdmission.js";
-import { Transform, type Readable } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { setImmediate } from "node:timers/promises";
 
 import {
@@ -248,7 +248,7 @@ export abstract class PositionalArtifactReader<
     }
     this.assertOpen(signal);
     if (prepared.terminalFailure !== undefined)
-      throw new ArtifactTraversalTerminalFailure(prepared.terminalFailure);
+      throw new ArtifactTraversalLimitFailure(prepared.terminalFailure);
   }
 
   async open(entry: ArtifactEntry, signal?: AbortSignal): Promise<Readable> {
@@ -271,7 +271,7 @@ export abstract class PositionalArtifactReader<
       const source =
         this.entrySource(stored, carrier, lifecycle) ??
         (stored.declaredSize === 0
-          ? undefined
+          ? Readable.from([])
           : readFileHandleChunks(carrier.handle, {
               start: stored.byteOffset,
               end: stored.byteOffset + stored.declaredSize - 1,

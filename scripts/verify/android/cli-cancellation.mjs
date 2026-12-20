@@ -6,6 +6,7 @@ import {
 } from "../../../dist/process/ProcessOwnership.js";
 import { completeEvidenceCliArguments } from "../../lib/complete-evidence.mjs";
 
+/** Exercise a real CLI signal while the owned Java engine is still running. */
 export const verifyAndroidCliCancellation = async ({
   entrypoint,
   environment,
@@ -13,6 +14,8 @@ export const verifyAndroidCliCancellation = async ({
   repository,
   execute,
 }) => {
+  // Native identity inspection must be ready before observing the short-lived
+  // engine; compiling its helper after acquisition can miss the whole request.
   await readProcessRunId(process.pid);
   const child = spawn(
     process.execPath,

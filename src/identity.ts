@@ -1,3 +1,8 @@
+/**
+ * Canonical public identity shared by packaging, setup, MCP, and skill install.
+ * Centralization prevents persistent client registrations from drifting from
+ * the npm package or executable exposed in package.json.
+ */
 export const PRODUCT_IDENTITY = {
   displayName: "REA",
   packageName: PACKAGE_METADATA.name,
@@ -12,6 +17,7 @@ export const PRODUCT_IDENTITY = {
   configFileName: "rea.json",
 } as const;
 
+/** Exact SDK package identities, distinct from negotiated protocol version. */
 export const SDK_IDENTITY = {
   server: PACKAGE_METADATA.serverSdkVersion,
   client_test: PACKAGE_METADATA.clientSdkVersion,

@@ -27,4 +27,3 @@ export function verifyRecoveryPackage(input: {
   runAttempt: number;
   integrity: string;
 }>;
-export function parseRecoveryJobs(input: unknown): unknown[];

@@ -41,8 +41,7 @@ import { classifyProviderFailure } from "../../providers/classifyProviderFailure
 export const ZERO_SIZE_LIMITATION =
   "The file reports a size of 0, so no bytes were read. Generated files such as Linux /proc entries can report 0 while holding content; this result does not show that the file is empty.";
 
-const SELECTED_READ_BYTES = 65_536;
-const OUTSIDE_WINDOW_READ_BYTES = 4 * SELECTED_READ_BYTES;
+const READ_BYTES = 65_536;
 
 export interface FileWindow {
   readonly offset: number;
@@ -156,9 +155,6 @@ export class WindowedFileInspection<
           spec.provider,
           operation,
           spec.parameters(input),
-          [],
-          undefined,
-          { immutable: true },
         ),
         callerInputPath,
       );
@@ -245,13 +241,7 @@ export class WindowedFileInspection<
             size,
           });
           const end = input.offset + length;
-          const outsideWindow = Math.max(input.offset, size - end);
-          const buffer = Buffer.alloc(
-            Math.max(
-              SELECTED_READ_BYTES,
-              Math.min(outsideWindow, OUTSIDE_WINDOW_READ_BYTES),
-            ),
-          );
+          const buffer = Buffer.alloc(READ_BYTES);
           const hash = createHash("sha256");
           let position = 0;
           while (position < size) {
@@ -259,10 +249,7 @@ export class WindowedFileInspection<
             const selected = position >= input.offset && position < end;
             const boundary =
               position < input.offset ? input.offset : selected ? end : size;
-            const wanted = Math.min(
-              selected ? SELECTED_READ_BYTES : buffer.length,
-              boundary - position,
-            );
+            const wanted = Math.min(buffer.length, boundary - position);
             let filled = 0;
             while (filled < wanted) {
               assertArtifactReadActive(options?.signal);

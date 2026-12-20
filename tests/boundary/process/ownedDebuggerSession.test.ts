@@ -41,6 +41,7 @@ const createFakeSupervisor = () => ({
   unref: vi.fn(),
 });
 
+/** A session reduced to what closing all sessions reads from it. */
 const closableSession = (id: string, pid?: number) => ({
   id,
   launched: { process: { pid } },

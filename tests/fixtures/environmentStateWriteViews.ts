@@ -26,6 +26,7 @@ const springTideTables = () => ({
   slug: "spring-tide-tables",
 });
 
+/** A tag as a create answers it: without the document count reads show, and with its clock to the nanosecond. */
 const answered = (id: number, name: string, slug: string, at: number) => ({
   id,
   slug,
@@ -33,6 +34,7 @@ const answered = (id: number, name: string, slug: string, at: number) => ({
   created: bookClock(at).replace("Z", ".123456789Z"),
 });
 
+/** Two tag creates whose answers lack the document count, and spell the clock otherwise, than the item read after each. */
 export const READ_BACK_TAG_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/tags", SEED_TAGS],
   ["GET", "/api/tags/1", SEED_TAGS[0]!],
@@ -79,6 +81,7 @@ const label = (id: number, title: string, posts: number) => ({
   count: { posts },
 });
 
+/** Two label creates whose answers lack the post count only the list shows; no item read follows them. */
 export const LISTED_LABEL_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/labels", [label(1, "Ferry", 3), label(2, "Pier", 1)]],
   [
@@ -106,6 +109,7 @@ export const LISTED_LABEL_ROWS: readonly TimedCaptureRow[] = [
   ],
 ];
 
+/** Two renames that send the tag whole, its old slug included, which the application slugs anew from the name. */
 export const STALE_SLUG_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/tags", SEED_TAGS],
   ["GET", "/api/tags/1", SEED_TAGS[0]!],
@@ -135,6 +139,7 @@ const POST = {
   updated_at: "2026-10-01T09:00:00Z",
 };
 
+/** Two edits that send back the modification time they read, which the application stamps anew. */
 export const RESTAMPED_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/posts", [POST]],
   ["GET", "/api/posts/1", POST],
@@ -178,6 +183,7 @@ const putAndReadBack = (
   ["GET", path, body],
 ];
 
+/** One save leaves its slug as sent; the other demonstrates regeneration, in either recording order. */
 export const slugSaveRows = (
   derivedFirst: boolean,
   customSlug = false,
@@ -199,6 +205,7 @@ export const slugSaveRows = (
   ];
 };
 
+/** A slug-only PATCH and a save that demonstrates deriving the slug from the name. */
 export const slugOnlySaveRows = (
   derivedFirst: boolean,
   changed: boolean,
@@ -219,6 +226,7 @@ export const slugOnlySaveRows = (
         : [method, path, body, status ?? 200, request, ...rest],
   );
 
+/** One whole-object save falls in its held clock's second; the other visibly stamps a fresh clock. */
 export const clockSaveRows = (
   derivedFirst: boolean,
 ): readonly TimedCaptureRow[] => {

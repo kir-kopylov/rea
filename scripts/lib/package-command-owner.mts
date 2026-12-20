@@ -41,6 +41,7 @@ export interface PackageVerifierCommands extends Pick<
   close(): Promise<void>;
 }
 
+/** The same command/workspace capability remains available after failed close. */
 export class PackageVerifierCleanupFailure extends Error {
   readonly path: string;
   constructor(
@@ -87,6 +88,7 @@ class PackageCommands implements PackageVerifierCommands {
     arguments_: readonly string[],
     options: VerifierCommandOptions = {},
   ): Promise<VerifierCommandOutput> {
+    // npm exports this setting to scripts, but rejects it in nested project installs.
     const environment = Object.fromEntries(
       Object.entries(options.env ?? process.env).filter(
         ([key]) => key.toLowerCase() !== "npm_config_allow_scripts",
@@ -147,6 +149,7 @@ class PackageCommands implements PackageVerifierCommands {
   }
 }
 
+/** Remove the package workspace only after its shared command owner releases. */
 export async function createPackageVerifierCommands({
   workspace,
   launcher,

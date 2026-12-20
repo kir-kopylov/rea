@@ -12,6 +12,13 @@ import {
 } from "./processObservation.js";
 import { isRecord } from "../../kernel/isRecord.js";
 
+/**
+ * A declared trace, event or variant identifier. The specification owns this
+ * vocabulary and the comparison result echoes those identifiers verbatim, so
+ * the result module must reuse this schema rather than restate the pattern:
+ * two bounds on the same identifier would reject the result of an accepted
+ * specification.
+ */
 export const processTraceIdentifierSchema = z
   .string()
   .regex(IDENTIFIER_PATTERN);
@@ -422,6 +429,9 @@ const validatePartialOrderRelations = (
   for (const [index, constraint] of language.not_before.entries())
     appendToMapList(constraintsBySource, constraint.event, index);
 
+  // Keep only one origin's forward and backward closure live at a time. Pair
+  // iteration stays in declaration order so the count and first missing pair
+  // retain the established diagnostic semantics.
   for (const [leftIndex, leftId] of ids.entries()) {
     const forward = collectReachable(leftId, adjacency);
     const backward = collectReachable(leftId, graph.reverseAdjacency);
@@ -499,6 +509,8 @@ const validatePartialOrder = (
     context,
     known,
   );
+  // Preserve independent declaration diagnostics on cyclic input. Computing
+  // all pair relations cannot establish a valid partial order in that case.
   if (graph.kind === "total-order") {
     validateTotalOrderRelations(
       specification.language,
@@ -536,6 +548,11 @@ const countVariantEvents = (
   return counts;
 };
 
+/**
+ * Keys a finite trace by the observations it accepts. Matching treats each
+ * unordered token as a multiset, so its member order is not significant and a
+ * token that repeats one event accepts only that event's sequence.
+ */
 const finiteTraceKey = (
   trace: readonly (string | { readonly unordered: readonly string[] })[],
 ): string =>
@@ -601,6 +618,7 @@ const validateFiniteTraces = (
   }
 };
 
+/** Strict, bounded concurrency model for Process Capture observations. */
 export const processTraceSpecificationSchema =
   specificationShapeSchema.superRefine((specification, context) => {
     const ids = new Set<string>();

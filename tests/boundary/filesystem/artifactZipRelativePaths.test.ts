@@ -23,6 +23,7 @@ it("retains distinct occurrences when ZIP paths normalize to the same child", as
   expect(
     new Set(occurrences.map(({ occurrence_id }) => occurrence_id)).size,
   ).toBe(2);
+  // source_path keeps a normalized name; one reader-level note counts them.
   expect(
     occurrences.map(({ source_path, limitations }) => ({
       source_path,
@@ -30,11 +31,13 @@ it("retains distinct occurrences when ZIP paths normalize to the same child", as
     })),
   ).toEqual([
     { source_path: "./data.txt", limitations: [] },
+    // A name already equal to its logical path records no source_path.
     { source_path: undefined, limitations: [] },
   ]);
   expect(inventory.limitations).toContain(
     "1 ZIP member name(s) have a leading current-directory prefix (./) omitted from their logical paths; each occurrence's source_path keeps the recorded name.",
   );
+  // A normalized name is not a coverage gap: every byte is still accounted for.
   expect(inventory.coverage.status).toBe("complete");
 });
 
@@ -62,6 +65,7 @@ it.each([
   async ({ sourcePath, path: logicalPath }) => {
     const root = await createTestTempDirectory("rea-zip-root-symlink-");
     const path = join(root, "root-symlink.zip");
+    // Retain the Unix symlink mode even when the filename has a directory slash.
     const writer = new ZipWriter(new Uint8ArrayWriter(), {
       msDosCompatible: false,
       versionMadeBy: 0x0314,
@@ -96,6 +100,8 @@ it("rejects traversal after removing harmless leading current-directory prefixes
 });
 
 it("skips a POSIX root directory marker (/) and inventories the other members", async () => {
+  // Some packagers record the archive root itself as a directory entry named
+  // "/"; it names no member and holds no bytes.
   const root = await createTestTempDirectory("rea-zip-posix-root-");
   const path = join(root, "posix-root.zip");
   const writer = new ZipWriter(new Uint8ArrayWriter());

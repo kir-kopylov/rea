@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { promisify } from "node:util";
 
+/** Independently authored modules and competing query variants for export verification. */
 export async function startBrowserScriptSite() {
   const assets = new Map([
     [

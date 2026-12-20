@@ -1,3 +1,4 @@
+/* Source-owned mixed-instruction shared-image control. */
 .abicalls
 .module fp=xx
 .module nooddspreg

@@ -13,6 +13,7 @@ afterEach(async () => {
 
 const entry = { addr: "0x1000", name: "main", size: "0x20" };
 
+/** Headless session where `main` resolves, its external callee 0x2000 is not a function, and `nosuch` is unknown. */
 const session = async () => {
   const { root, target } = await createIdaTarget();
   roots.push(root);

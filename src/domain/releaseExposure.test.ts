@@ -63,6 +63,7 @@ const reportFor = (
   ownerFacts: ReleaseExposureOwnerFacts = owners(),
 ) => assembleReleaseExposureReport(scanned, ownerFacts);
 
+/** A reported check's status, or `inapplicable` when the check was omitted. */
 const statusOf = (
   report: ReturnType<typeof reportFor>,
   id: ReleaseExposureCheckId,

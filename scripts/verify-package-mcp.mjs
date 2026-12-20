@@ -122,6 +122,7 @@ const verifyMcpNonLinuxCurrentDocument = async (
 
 const verifyMcpBinaryLifecycle = async (client, mcpOptions) => {
   await verifyMcpOpenAndBind(client, mcpOptions);
+  // Completion never starts a provider; only an ordinary operation readies it.
   await prompts.verifyPromptCompletion(client, mcpOptions, []);
   if (process.platform === "linux") {
     await verifyMcpLinuxToolAvailability(client, mcpOptions);
@@ -240,6 +241,7 @@ const verifyMcpInlineArtifactEvidence = async (
   }
 };
 
+/** Check CLI diagnostics, then verify catalog and Evidence through the installed plugin. */
 export async function verifyPackageMcp({
   commands,
   cli,

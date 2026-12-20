@@ -1,3 +1,4 @@
+/** Keep settled and rejected RPCs in the same receipt before returning control. */
 export const createRetainedQueryCaller =
   (client, record) => async (name, input, phase) => {
     const start = performance.now();
@@ -39,6 +40,7 @@ export const createRetainedQueryCaller =
       reply_bytes: Buffer.byteLength(JSON.stringify(reply)),
       is_error: reply.isError === true,
     };
+    // A receipt-write failure is distinct from a rejected MCP call.
     await record(receipt, { name, input, phase, reply });
     return reply;
   };

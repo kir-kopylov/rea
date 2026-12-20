@@ -1,10 +1,12 @@
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+/** NativeAOT fixtures use native toolchains, not cross-compilation. */
 export function supportsNativeAotFixtureHost(platform, architecture) {
   return architecture === "x64" && ["linux", "win32"].includes(platform);
 }
 
+/** Keep network recovery separate from compilation and preserve restore failures. */
 export async function buildNativeAotFixture(run, options) {
   const { dotnet, project, runtime, output } = options;
   const common = [
@@ -30,6 +32,7 @@ export async function buildNativeAotFixture(run, options) {
             cause,
           },
         );
+      // Child diagnostics can contain authenticated feed URLs; keep retry logs static.
       console.error(
         "NativeAOT dependency restore failed; retrying in 1 second",
       );
@@ -46,8 +49,11 @@ export async function buildNativeAotFixture(run, options) {
   ]);
 }
 
+/** Sanitize child diagnostics before any retry, cause chain, or uncaught output. */
 export function nativeAotCommandError(command, operation, result) {
   const diagnostic = `NativeAOT fixture lane requires/action failed ${command} ${operation}: ${result.error?.message ?? `exit ${result.status}`}\n${result.stdout ?? ""}${result.stderr ?? ""}`;
+  // Only URL authority userinfo is authentication; preserve host, path, query,
+  // and unrelated diagnostic values. Never retain the raw result as a cause.
   return new Error(
     diagnostic.replace(/\b(https?:\/\/)[^\\\s/?#]*@/giu, "$1[redacted]@"),
   );

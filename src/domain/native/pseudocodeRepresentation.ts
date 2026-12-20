@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+/** Non-empty provider-reported pseudocode representation fact. */
 export const pseudocodeRepresentationFactSchema = z.string().trim().min(1);
 
 /**

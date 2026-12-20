@@ -7,11 +7,6 @@ import {
   type ApktoolRequest,
 } from "../domain/apktool/apktoolResourceAnalysis.js";
 import {
-  jvmRequestSchema,
-  type JvmOperation,
-  type JvmRequest,
-} from "../domain/jvm/jvmAnalysis.js";
-import {
   flutterRequestSchema,
   type FlutterOperation,
   type FlutterRequest,
@@ -46,12 +41,6 @@ export type FlutterBuildAnalysisService = ProviderOperationService<
   RequestAnalysisPort<FlutterRequest>
 >;
 
-export type JvmAnalysisService = ProviderOperationService<
-  JvmOperation,
-  JvmRequest,
-  RequestAnalysisPort<JvmRequest>
->;
-
 export type JebAnalysisService = ProviderOperationService<
   JebOperation,
   JebRequest,
@@ -79,13 +68,6 @@ export const createFlutterBuildAnalysisService = (
   provider: RequestAnalysisPort<FlutterRequest>,
 ): FlutterBuildAnalysisService =>
   new ProviderOperationService(provider, flutterRequestSchema, "observed");
-
-export const createJvmAnalysisService = (
-  provider: RequestAnalysisPort<JvmRequest>,
-): JvmAnalysisService =>
-  new ProviderOperationService(provider, jvmRequestSchema, (operation) =>
-    operation === "inspect_jvm_decompiler" ? "observed" : "derived",
-  );
 
 export const createJebAnalysisService = (
   provider: JebAnalysisPort,

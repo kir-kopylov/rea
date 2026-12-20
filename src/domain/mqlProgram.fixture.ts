@@ -1,3 +1,8 @@
+/**
+ * Synthetic MetaTrader `.ex4` and `.ex5` programs. Not compiled by MetaEditor: the header
+ * follows the layout `mqlProgram.ts` documents, and the body and payloads are
+ * placeholder bytes.
+ */
 import {
   MQL_PROGRAM_HEADER_BYTES,
   MQL_PROGRAM_RESOURCE_RECORD_BYTES,
@@ -28,6 +33,7 @@ const writeSlot = (header: Buffer, offset: number, text: string): void => {
   header.write(text, offset, "utf16le");
 };
 
+/** An EX4 or EX5 program with the given header facts, body and resources. */
 export const mqlProgram = (options: MqlFixtureOptions = {}): Buffer => {
   const ex4 = options.container === "ex4";
   const header = Buffer.alloc(MQL_PROGRAM_HEADER_BYTES);

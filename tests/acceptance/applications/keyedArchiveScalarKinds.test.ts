@@ -115,6 +115,7 @@ cliTest.for(["xml", "binary"] as const)(
       $plist_type: "date",
       iso8601: "2001-01-01T00:00:00.000Z",
     });
+    // XML and binary decoding preserve the same non-finite value identity.
     expect(result.objects[7]?.value).toEqual({
       $plist_type: "real",
       value: "+infinity",
@@ -185,6 +186,8 @@ cliTest.for(["xml", "binary"] as const)(
       },
       $objects: ["$null", 1.5, 0.25, 1.25],
     };
+    // plist@5 writes -0 and 0 as integers, so encode placeholder reals and
+    // patch them to the zeros an archiver serializes.
     let bytes: Buffer;
     if (format === "xml") {
       const xml = build(archive);
@@ -343,6 +346,8 @@ cliTest(
       },
       $objects: ["$null", 1.5, 0.25, 1.75, 1.25],
     };
+    // plist@5 writes its own spellings for non-finite reals, so encode
+    // placeholder reals and patch them to the text CFPropertyList writes.
     let xml = build(archive);
     for (const [placeholder, spelling] of [
       ["1.5", "+infinity"],

@@ -13,6 +13,7 @@ const entries = async (path) => {
   }
 };
 
+/** Verify selected public reference answers without requesting source text. */
 export const verifyKunaReferences = async ({
   call,
   cacheRoot,

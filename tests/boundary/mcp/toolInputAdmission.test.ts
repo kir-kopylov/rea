@@ -10,6 +10,7 @@ import { createToolResultDelivery } from "../../../src/server/toolResult.js";
 import { toolRegistrationOptions } from "../../../src/server/toolRegistrationOptions.js";
 import { COMPACT_INPUT_SCHEMA_BUDGET_BYTES } from "../../../src/contracts/mcpSchemaPresentation.js";
 
+// The server advertises its one (compact) input presentation.
 const createServer = (): EvidenceMcpServer =>
   new EvidenceMcpServer(
     { name: "tool-input-admission-test", version: "0" },
@@ -18,6 +19,9 @@ const createServer = (): EvidenceMcpServer =>
     createToolResultDelivery(STDIO_DEFAULT_MAX_BUFFER_SIZE),
   );
 
+// These tests cover the registered SDK boundary with deterministic sentinel
+// handlers. They establish canonical rejection before dispatch; they do not
+// exercise providers, targets, or the shape of SDK-generated error text.
 describe("catalog-wide MCP input admission", () => {
   mcpTest(
     "rejects unknown root keys before dispatch with the advertised presentation",
@@ -59,6 +63,8 @@ describe("catalog-wide MCP input admission", () => {
           arguments: input,
         });
         expect(result.isError, contract.name).toBe(true);
+        // Missing required fields may also reject requests without examples.
+        // Require the unknown-key guard itself, independently of those errors.
         expect(
           parseMcpToolError(result).error.details,
           contract.name,

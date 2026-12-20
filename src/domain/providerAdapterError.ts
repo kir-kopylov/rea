@@ -3,11 +3,13 @@ import {
   type AnalysisErrorOptions,
 } from "./analysisErrorBase.js";
 
+/** A provider adapter failed outside its more precise typed variants. */
 export interface ProviderAdapterErrorOptions extends AnalysisErrorOptions {
   readonly userMessage?: string;
   readonly remediationAction?: string;
 }
 
+/** A provider adapter failed outside its more precise typed variants. */
 export class ProviderAdapterError extends AnalysisError {
   readonly _tag = "ProviderAdapterError";
   override readonly userMessage: string | undefined;
@@ -28,6 +30,7 @@ export class ProviderAdapterError extends AnalysisError {
   }
 }
 
+/** A request reached an analysis client after its session closed that client. */
 export const closedAnalysisClientError = (
   providerId: string,
   operation: string,

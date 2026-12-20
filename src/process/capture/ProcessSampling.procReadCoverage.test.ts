@@ -168,6 +168,7 @@ import { startProcessSampler } from "./ProcessSampling.js";
 import { readLinuxProcessStat } from "./LinuxProcessSampling.js";
 import type { ProcessSample } from "../../domain/process/processCapture.js";
 
+/** The sampled host; one Darwin case selects ps-only admission. */
 let platform: NodeJS.Platform = "linux";
 
 const processRows = [
@@ -616,6 +617,8 @@ it.each([0, -1])(
   async (relation) => {
     setUpFixture();
     fixture.children.set("100:100", "");
+    // Reads 1/2 establish PTY readiness; 3/4 bracket the retained root sample.
+    // The next pass sees a valid kernel record whose relations are unavailable.
     fixture.statMutations.set(100, {
       read: 5,
       processGroupId: relation,

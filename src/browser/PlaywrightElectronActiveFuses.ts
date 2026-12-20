@@ -10,7 +10,6 @@ import { basename, dirname } from "node:path";
 import {
   unsupportedTarget,
   AnalysisTargetFailureError,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import { resolveElectronFuseTarget } from "../electron/ElectronFusePath.js";
 import { readElectronFuseImage } from "../electron/ElectronFuseReader.js";
@@ -51,7 +50,7 @@ export const assertNodeCliInspectArgumentsSupported = async (
         );
         targetPath = resolved.file.path;
       } catch (cause: unknown) {
-        if (isAborted(options?.signal)) throw cause;
+        if (options?.signal?.aborted) throw cause;
         targetPath = executablePath;
       }
     }

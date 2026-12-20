@@ -24,6 +24,8 @@ it.each([
     const timeoutMs = 100;
     let reached = false;
     const holdReply = async () => {
+      // Advance the request's clock only after it reaches the selected
+      // protocol phase. The real HTTP handshake uses no fake elapsed time.
       reached = true;
       vi.advanceTimersByTime(timeoutMs);
       await gate;

@@ -129,11 +129,9 @@ export const renewedRule = (
   others: readonly JsonObject[],
 ): FieldRule | undefined => {
   const renewal = renewedUuids(change.before, change.after);
-  if (renewal === undefined) return undefined;
   const held = uuidsIn(others.map((other) => ownMember(other, field) ?? null));
-  return [...renewal.uuids.values()].every(
-    (uuid) => !held.has(uuid.toLowerCase()),
-  )
+  return renewal !== undefined &&
+    [...renewal.uuids.values()].every((uuid) => !held.has(uuid.toLowerCase()))
     ? { field, rule: "renewed", pointers: renewal.pointers }
     : undefined;
 };

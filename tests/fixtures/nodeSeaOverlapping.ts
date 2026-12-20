@@ -1,5 +1,6 @@
 import { nodeSeaMachO } from "../../src/artifacts/nodeSea/NodeSea.fixture.js";
 
+/** Eight native section declarations alias a small zero-filled payload. */
 export const nodeSeaOverlappingMachO = (exactAliases = false) => {
   const count = 8;
   const blobLength = 16 * 1024;

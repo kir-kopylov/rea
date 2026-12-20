@@ -1,3 +1,4 @@
+/** Bounded source observation; consumers own scan limits, charging and caching. */
 export type ElfStringTableObservation =
   | {
       readonly state: "outside";
@@ -14,11 +15,13 @@ export type ElfStringTableObservation =
   | {
       readonly state: "truncated";
       readonly bytes: null;
+      /** More bytes of this table remain outside the checked window. */
       readonly scanLimited: boolean;
       readonly examinedBytes: number;
       readonly contentBytes: number;
     };
 
+/** Observe one ELF string-table entry without treating a bounded missing NUL as absence. */
 export const observeElfStringTableEntry = (
   table: Buffer,
   offset: number,
@@ -32,6 +35,7 @@ export const observeElfStringTableEntry = (
   );
 };
 
+/** Observe a prefix of the bytes remaining at one admitted string offset. */
 export const observeElfStringTableWindow = (
   window: Buffer,
   remaining: number,
@@ -55,6 +59,7 @@ export const observeElfStringTableWindow = (
   };
 };
 
+/** Project admitted source bytes without inferring an original text encoding. */
 export function elfStringTableText(
   observed: Extract<ElfStringTableObservation, { state: "terminated" }>,
 ): string;

@@ -58,14 +58,7 @@ import {
   type ArtifactNode,
   type ArtifactOccurrence,
 } from "../../domain/artifactGraph.js";
-import {
-  AnalysisInputError,
-  unsupportedTarget,
-} from "../../domain/analysisErrorCore.js";
-import {
-  selectJarClassOccurrences,
-  type JarClassSelection,
-} from "../../domain/java/jarClassSelection.js";
+import { unsupportedTarget } from "../../domain/analysisErrorCore.js";
 import type { BinaryTarget } from "../../domain/binaryTargetTypes.js";
 import type { ArtifactInventorySnapshot } from "../../domain/artifactInventorySnapshot.js";
 import { scanArtifactInventoryForExtractionInScope } from "../inventory/ArtifactInventory.js";
@@ -82,7 +75,6 @@ export interface ArtifactExtractionInput {
   readonly inputFormat: BinaryTarget["format"];
   readonly outputRoot: string;
   readonly occurrenceIds?: readonly string[];
-  readonly jarClass?: JarClassSelection;
   readonly environment: Readonly<NodeJS.ProcessEnv>;
   readonly integrityPolicy: ArtifactIntegrityPolicyName;
   readonly resourceScope: ArtifactResourceScope;
@@ -104,14 +96,6 @@ const extractArtifactInScope = async (
   signal?: AbortSignal,
 ): Promise<ArtifactExtractionResult> => {
   abortIfNeeded(signal);
-  if (input.jarClass !== undefined && input.occurrenceIds !== undefined)
-    throw new AnalysisInputError("extract_artifact", undefined, [
-      {
-        path: ["jar_class"],
-        reason: "invalid_value",
-        message: "Provide jar_class or occurrence_ids",
-      },
-    ]);
   await SafeOutputTree.checkDestination(input.outputRoot);
   const sourcePath = await resolveArtifactSourcePath(input.inputPath);
   if (input.expectedRootSha256 !== undefined)
@@ -261,17 +245,11 @@ export const materializeArtifactInventoryInScope = async (
       "wxapkg",
       `wxapkg directory is ${containerMetadata.directory_status}; its complete contents cannot be extracted`,
     );
-  let selectedIds = input.occurrenceIds;
-  if (input.jarClass !== undefined) {
-    const chosen = selectJarClassOccurrences(snapshot, input.jarClass);
-    if (!chosen.ok)
-      throw new ArtifactReaderFailure("unavailable", chosen.error, {
-        userMessage: `${chosen.error}. Use inspect-artifact to check the stored paths, then retry with an exact occurrence ID when available.`,
-      });
-    selectedIds = chosen.value;
-  }
   const { available, selected: activeOccurrences } =
-    selectArtifactExtractionOccurrences(snapshot.occurrences, selectedIds);
+    selectArtifactExtractionOccurrences(
+      snapshot.occurrences,
+      input.occurrenceIds,
+    );
   const neededNodes = new Set(
     activeOccurrences.map(({ artifact_id: id }) => id),
   );
@@ -649,7 +627,7 @@ const createExtractionResult = (
         : [
             `${String(limitedFiles)} extracted file(s) carry their inventory occurrence's limitations in artifacts[].limitations.`,
           ]),
-      input.occurrenceIds !== undefined || input.jarClass !== undefined
+      input.occurrenceIds !== undefined
         ? "Only caller-selected regular occurrences exposed by the active artifact reader were materialized; unselected entries and nested archive members were not extracted. Inventory integrity checks still cover the full input."
         : traversal.status === "complete"
           ? "All regular files exposed by the active artifact reader were materialized."

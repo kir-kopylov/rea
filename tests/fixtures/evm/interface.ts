@@ -4,6 +4,7 @@ import { createAnalysisExecution } from "../../../src/ports/AnalysisProvider.js"
 import type { EvmInterfaceExecution } from "../../../src/ports/evm/EvmInterfacePort.js";
 import type { EvmInterface } from "../../../src/domain/evm/evmInterface.js";
 
+/** Source-owned transport seam, independent of real engine verification. */
 export const evmInterfaceFixture = (
   path = "/artifacts/source-owned.hex",
 ): EvmInterface => ({
@@ -28,6 +29,7 @@ export const evmInterfaceFixture = (
   limitations: ["Interface completeness remains unknown."],
 });
 
+/** Bind a fixture to its explicit producing seam and carrier identity. */
 export const evmInterfaceExecution = (
   value = evmInterfaceFixture(),
 ): EvmInterfaceExecution => {

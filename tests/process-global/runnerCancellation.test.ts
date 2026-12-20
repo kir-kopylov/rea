@@ -93,6 +93,7 @@ it.runIf(process.platform !== "win32")(
     } finally {
       if (runner.child.exitCode === null) runner.child.kill("SIGTERM");
       await runner.closed;
+      // Also clean up when this regression is run against the broken runner.
       if (descendantPid !== undefined) stopIfPresent(descendantPid);
     }
   },
@@ -150,6 +151,7 @@ async function exerciseWindowsGrandchild(
       const gate = ${JSON.stringify(gatePath)};
       process.on("exit", (code) => fs.writeFileSync(${JSON.stringify(grandchildExitedPath)}, String(code)));
       process.on("uncaughtExceptionMonitor", (error) => fs.writeFileSync(${JSON.stringify(grandchildErrorPath)}, String(error)));
+      fs.writeFileSync(${JSON.stringify(readyPath)}, "ready");
       const write = () => fs.appendFileSync(activity, "active\\n");
       write();
       const timer = setInterval(() => {
@@ -159,8 +161,6 @@ async function exerciseWindowsGrandchild(
         }
         write();
       }, 20);
-      // The supervisor reads the activity log after observing readiness.
-      fs.writeFileSync(${JSON.stringify(readyPath)}, "ready");
     `;
   const child = `
       const fs = require("node:fs");
@@ -423,6 +423,8 @@ it.runIf(process.platform !== "win32")(
   "recovers after abrupt owner death and keeps simultaneous contenders exclusive",
   async () => {
     const directory = await createTestTempDirectory("rea-runner-recover-");
+    // Killing the public runner disconnects its supervisor, which retains
+    // ownership while cancelling the group before automatic OS lock release.
     const interrupted = launch(
       directory,
       'process.on("SIGTERM", () => {}); process.stdout.write("ready"); setInterval(() => {}, 1000);',
@@ -495,6 +497,7 @@ function launch(directory: string, command: string) {
     }),
     "runner child did not start",
   );
+  // Some scenarios intentionally never print a ready marker.
   void ready.catch(() => {});
   child.stdout.on("data", (chunk) => {
     stdout += chunk.toString();

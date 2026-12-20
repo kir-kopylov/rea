@@ -12,6 +12,7 @@ export interface ChangePlanRequest {
   readonly baselineReason?: string | undefined;
 }
 
+/** The Git questions a plan asks; a failure propagates as a planning failure. */
 export interface ChangePlanRepository {
   readonly mergeBase: (base: string, head: string) => string;
   readonly isAncestor: (ancestor: string, head: string) => boolean;
@@ -39,11 +40,9 @@ export type ChangePlan = Readonly<Record<string, unknown>> & {
   readonly files: readonly string[];
   readonly reasons: readonly string[];
   readonly testSelection: TestSelectionPlan;
-  readonly advertisedSchemaChecks: boolean;
-  readonly appleTestFiles: readonly string[];
-  readonly appleSuites: readonly ("tests" | "formats" | "selected")[];
-  readonly windowsTestFiles: readonly string[];
+  readonly confirmAppleTests: boolean;
   readonly testShards: readonly string[];
+  /** null requests full typed lint when the file list exceeds the output bound. */
   readonly typedLintFiles: readonly string[] | null;
 };
 
@@ -51,3 +50,5 @@ export function planChanges(
   request: ChangePlanRequest,
   repository: ChangePlanRepository,
 ): ChangePlan;
+
+export function gitRepository(cwd?: string): ChangePlanRepository;

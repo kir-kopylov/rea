@@ -86,6 +86,7 @@ export const decodeRizinFrameBytes = (
   };
 };
 
+/** Parse the receiver's bounded bytes once for normal, startup and interrupted reads. */
 export const bufferedRizinFrame = (
   session: RizinFrameSessionState,
   truncated: boolean,
@@ -147,6 +148,9 @@ export const waitForCommandFrames = async (
     }
     return markerIndex >= 0;
   };
+  // After dispatch, queued complete frames and the unfinished frame belong to
+  // this command interval. Never publish the private completion marker or bytes
+  // following it, and apply the same decoded UTF-8 budget as normal frames.
   const interrupted = () => {
     let markerSeen = false;
     while (session.frames.size > 0) {
@@ -173,6 +177,8 @@ export const waitForCommandFrames = async (
   for (;;) {
     if (session.protocolError !== undefined) {
       const capture = interrupted();
+      // Capacity failures already have a bounded partial-result contract.
+      // Truncation still forces debugger cleanup before that result is returned.
       if (session.commandOutputDropped) return ok(capture);
       return err({
         kind: "failed",
@@ -193,6 +199,9 @@ export const waitForCommandFrames = async (
     } catch (cause) {
       let drained = true;
       if (cause instanceof RizinProcessExitError) {
+        // `exit` observes the leader, not its pipe lifetime. Keep the bounded
+        // receiver active until the supervisor observes output closure, using
+        // the same settlement interval as owned-debugger cleanup.
         drained = await session.supervisor.waitForOutputClose(
           CLEANUP_COMMAND_TIMEOUT_MS,
         );
@@ -252,7 +261,7 @@ export const waitForFrame = (
   timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<RizinFrame> => {
-  if (isAborted(signal))
+  if (signal?.aborted)
     return Promise.reject(cancelledBy("rizin_debug_command", signal));
   const queued = session.frames.shift();
   if (queued !== undefined) {
@@ -262,6 +271,7 @@ export const waitForFrame = (
   if (session.exited) return Promise.reject(new RizinProcessExitError());
   return new Promise((resolve, reject) => {
     let listener: ReturnType<typeof addAbortListener> | undefined;
+    // Settlement removes all three trigger paths before resolving or rejecting.
     const cleanup = (): void => {
       clearTimeout(timer);
       listener?.[Symbol.dispose]();
@@ -294,10 +304,11 @@ export const waitForFrame = (
       reject(cause);
       return;
     }
-    if (isAborted(signal)) onAbort();
+    if (signal?.aborted) onAbort();
   });
 };
 
+/** The caller's reason when it aborted, else the reason an earlier failure carried. */
 export const rizinCancellationReason = (
   signal: AbortSignal | undefined,
   cause: unknown,

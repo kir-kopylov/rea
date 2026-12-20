@@ -108,6 +108,7 @@ const vectorOffsetRangeError = (
   );
 };
 
+/** Portable ARM M-profile and RISC-V vector/trap table decoder over one regular file. */
 export class FirmwareVectorTableProvider implements FirmwareVectorTablePort {
   readonly identity = FIRMWARE_VECTOR_TABLE_PROVIDER;
   readonly #resources = new ArtifactResourceScope();

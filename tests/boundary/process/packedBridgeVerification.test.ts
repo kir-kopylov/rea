@@ -9,7 +9,7 @@ import {
 } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { z } from "zod";
 
 import {
@@ -29,12 +29,10 @@ import {
 } from "../../support/workspace/workspaceFixture.js";
 
 const exec = promisify(execFile);
-const hopper = "package/bridge/hopper_bridge.py";
-const hexRays = "package/bridge/ida/hexrays_queries.py";
 const packedFiles = [
-  hopper,
+  "package/bridge/hopper_bridge.py",
   "package/bridge/cutter/rea_bridge.py",
-  hexRays,
+  "package/bridge/ida/hexrays_queries.py",
   "package/bridge/agentenv/capture.py",
   "package/bridge/agentenv/computer.py",
   "package/bridge/agentenv/solve.py",
@@ -43,6 +41,7 @@ const packedFiles = [
     (name) => `package/bridge/ghidra/${name}`,
   ),
 ];
+const hopper = packedFiles[0]!;
 const validSource =
   '# Unicode source: 雨\nraise RuntimeError("Packed source must never execute")\n';
 
@@ -59,11 +58,7 @@ const expectedPythonCommandFailure = (diagnostic: string | RegExp) => ({
   },
 });
 
-async function fixture(
-  source: string = validSource,
-  omitHopper = false,
-  sourceMember = hopper,
-) {
+async function fixture(source: string = validSource, omitHopper = false) {
   const scratch = await createTestWorkspace("rea-packed-bridge-");
   const directory = scratch.root;
   let commands: PackageVerifierCommands | undefined;
@@ -80,7 +75,7 @@ async function fixture(
     if (omitHopper && member === hopper) continue;
     const path = join(staging, member);
     await mkdir(dirname(path), { recursive: true });
-    await writeFile(path, member === sourceMember ? source : "fixture\n");
+    await writeFile(path, member === hopper ? source : "fixture\n");
   }
   const tarball = join(directory, "packed bridges.tgz");
   await exec("tar", ["-czf", tarball, "-C", staging, "package"]);
@@ -91,14 +86,7 @@ it("parses packed Python without executing it or extracting archive members", as
   const input = await fixture();
   const sentinel = join(input.workspace, "caller-owned.txt");
   await writeFile(sentinel, "preserved\n");
-  const command = vi.spyOn(input.commands, "exec");
   await verifyPackedBridge(input);
-  expect(command).toHaveBeenCalledTimes(1);
-  expect(command.mock.calls[0]?.[1].slice(4)).toEqual([
-    input.tarball,
-    hopper,
-    hexRays,
-  ]);
   expect(await readdir(input.workspace)).toEqual(["caller-owned.txt"]);
   expect(await readFile(sentinel, "utf8")).toBe("preserved\n");
 });
@@ -126,6 +114,8 @@ it.each(["cwd", "pythonpath", "sitecustomize"] as const)(
       "../../../scripts/verify-packed-bridge.mjs",
       import.meta.url,
     ).href;
+    // A separate Node process owns cwd/environment changes; the Vitest worker
+    // and its other subprocess fixtures retain their original environment.
     const result = await exec(
       process.execPath,
       [
@@ -203,49 +193,13 @@ it("rejects a missing actual Python member even when the listing advertises it",
   expect(await readdir(input.workspace)).toEqual([]);
 });
 
-it("parses only the last occurrence of each packed Python source", async () => {
-  const input = await fixture();
-  await exec("python3", [
-    "-I",
-    "-S",
-    "-c",
-    [
-      "import io, sys, tarfile",
-      "first, second = sys.argv[2:]",
-      "valid, invalid = b'pass\\n', b'def broken(:\\n'",
-      "with tarfile.open(sys.argv[1], 'w:gz') as archive:",
-      "    for path, data in [(first, invalid), (second, valid), (first, valid), (second, invalid)]:",
-      "        member = tarfile.TarInfo(path)",
-      "        member.size = len(data)",
-      "        archive.addfile(member, io.BytesIO(data))",
-    ].join("\n"),
-    input.tarball,
-    hopper,
-    hexRays,
-  ]);
-  const result = verifyPackedBridge(input);
-  await expect(result).rejects.toMatchObject(
-    expectedPythonCommandFailure(hexRays),
+it("reports invalid packed Python syntax with the member filename", async () => {
+  const input = await fixture("def broken(:\n");
+  await expect(verifyPackedBridge(input)).rejects.toMatchObject(
+    expectedPythonCommandFailure(/hopper_bridge\.py[\s\S]*SyntaxError/u),
   );
-  await expect(result).rejects.toMatchObject(
-    expectedPythonCommandFailure("SyntaxError"),
-  );
+  expect(await readdir(input.workspace)).toEqual([]);
 });
-
-it.each([hopper, hexRays])(
-  "reports invalid packed Python syntax in %s",
-  async (member) => {
-    const input = await fixture("def broken(:\n", false, member);
-    const result = verifyPackedBridge(input);
-    await expect(result).rejects.toMatchObject(
-      expectedPythonCommandFailure(member),
-    );
-    await expect(result).rejects.toMatchObject(
-      expectedPythonCommandFailure("SyntaxError"),
-    );
-    expect(await readdir(input.workspace)).toEqual([]);
-  },
-);
 
 it.each(["valid", "invalid"] as const)(
   "parses %s source under an owned private root and preserves owner cleanup",

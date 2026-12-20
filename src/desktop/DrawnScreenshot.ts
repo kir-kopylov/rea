@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { isOneColourPng } from "../domain/pngVisualDiff.js";
@@ -38,7 +37,7 @@ export const drawnScreenshot = async <Shot extends Screenshot>(
     try {
       shot = await take(retry);
     } catch (cause: unknown) {
-      if (isAborted(signal) || !isAborted(retry)) throw cause;
+      if (signal.aborted || !retry.aborted) throw cause;
       break;
     }
   }

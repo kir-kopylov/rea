@@ -27,6 +27,7 @@ import {
   type SharedMcpCall,
 } from "../support/cli/cliFixture.js";
 
+/** One synthetic cargo-auditable artifact for each supported container. */
 const rustArtifact = (
   format: "elf" | "pe" | "macho" | "wasm",
   payload: Buffer,
@@ -62,6 +63,8 @@ cliTest(
         data: { summary: { normalized_result: unknown } };
         meta: { cli_controls?: unknown };
       };
+      // The summary wraps the view; the CLI still names the option for the
+      // control the complete Evidence records.
       expect(envelope.meta.cli_controls).toEqual(
         maxHashes === 64
           ? { max_rustc_hashes: "--max-rustc-hashes" }
@@ -97,6 +100,7 @@ cliTest(
   },
 );
 
+/** Both authenticated retention and portable imports query the same captured facts. */
 const assertRetainedPages = async (
   call: SharedMcpCall,
   evidenceId: string,

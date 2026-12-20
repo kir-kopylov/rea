@@ -49,6 +49,8 @@ interface NativeEncodingFixtures {
   readonly oracle: Oracle;
 }
 
+// Retain only native-produced data in this worker, never paths owned by a test.
+// Consumers copy buffers and the oracle so one case cannot alter later inputs.
 let nativeEncodingFixtures: Promise<NativeEncodingFixtures> | undefined;
 
 const produceNativeEncodingFixtures =
@@ -89,11 +91,13 @@ const produceNativeEncodingFixtures =
 const readNativeEncodingFixtures = (): Promise<NativeEncodingFixtures> =>
   (nativeEncodingFixtures ??= produceNativeEncodingFixtures().catch(
     (cause: unknown) => {
+      // A failed or partial native run cannot serve another case.
       nativeEncodingFixtures = undefined;
       throw cause;
     },
   ));
 
+/** Check actual NSView identities and links from the independent Foundation oracle. */
 const expectNativeViewHierarchy = (result: Analysis, oracle: Oracle) => {
   for (const { uid, identifier } of oracle.views) {
     expect(result.graph.nodes).toContainEqual(
@@ -127,6 +131,7 @@ const expectNativeViewHierarchy = (result: Analysis, oracle: Oracle) => {
   );
 };
 
+/** Produce and validate representations natively; archived classes are never decoded. */
 export const createInterfaceBuilderEncodingFixture = async (
   encoding: Encoding,
 ) => {
@@ -140,6 +145,7 @@ export const createInterfaceBuilderEncodingFixture = async (
   ]);
   const createBundle = async (name: string, selected: Encoding) => {
     const app = join(directory, `${name}.app`);
+    // Existing provider-selection fixture; archive bytes are produced by AppKit.
     const resources = await writeInterfaceBuilderBundle(
       app,
       "App",
@@ -200,6 +206,7 @@ const semanticShape = (result: Analysis) => ({
   truncated: result.graph.truncated,
 });
 
+/** Require complete graph parity and the original byte digest at every evidence boundary. */
 export const expectInterfaceBuilderEncoding = (
   result: Analysis,
   expected: Analysis,

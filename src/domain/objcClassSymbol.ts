@@ -1,3 +1,4 @@
+/** An Objective-C class symbol leaf, optionally qualified by a provider namespace. */
 export const objcClassSymbol = (
   name: string,
 ):
@@ -17,6 +18,7 @@ export const objcClassSymbol = (
   };
 };
 
+/** Preserve the exact runtime symbol leaf after a provider namespace. */
 export const objcSymbolLeaf = (name: string): string => {
   const namespace = name.lastIndexOf("::");
   return namespace < 0 ? name : name.slice(namespace + 2);

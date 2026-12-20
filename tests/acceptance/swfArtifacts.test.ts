@@ -30,6 +30,7 @@ cliTest(
   "inventories distinct embedded occurrences and extracts only the selected SWF through CLI and MCP",
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-swf-");
+    // Make the nested movie large enough to require the long tag header in its parent.
     const child = movie([tag(222, Buffer.alloc(64, 0x63))]);
     const tags = [
       tag(69, Buffer.from([8, 0, 0, 0])),
@@ -171,6 +172,7 @@ cliTest(
       ["short-binary-tag", invalidTag, unsupported("malformed"), []],
       [
         "tag-budget",
+        // Two ShowFrame tags and the End tag.
         movie([tag(1), tag(1)]),
         {
           code: "resource_constraint",
@@ -222,6 +224,8 @@ cliTest(
       expect(result.json, result.stdout + result.stderr).toMatchObject(
         expected,
       );
+      // Tags are counted while walking the movie, which declares no tag
+      // count, so a tag-budget refusal advises no requirement.
       if (name === "tag-budget")
         expect(result.json).not.toHaveProperty(
           "details.reader_limit.required_value",
@@ -238,6 +242,7 @@ cliTest(
           "--json",
         ],
       });
+    // One more tag than the budget is not enough for this movie.
     const stillRefused = await tagBudget(2);
     expect(stillRefused.exitCode).toBe(1);
     expect(stillRefused.json).toMatchObject({
@@ -264,6 +269,7 @@ cliTest.for([
   },
   {
     field: "symbol_bytes",
+    // Two six-byte SymbolClass payloads charge the same aggregate budget.
     tags: [
       tag(76, Buffer.from("\x01\0\x01\0A\0")),
       tag(76, Buffer.from("\x01\0\x02\0B\0")),
@@ -299,6 +305,7 @@ cliTest.for([
         },
       },
     });
+    // The walk stops at the first excess, so the movie's total is unknown.
     expect(refused.json).not.toHaveProperty(
       "details.reader_limit.required_value",
     );

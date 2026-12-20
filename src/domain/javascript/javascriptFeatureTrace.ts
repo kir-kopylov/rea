@@ -33,6 +33,7 @@ import {
 } from "./javascriptFeatureTraversal.js";
 import { buildJavaScriptNativeHandoffs } from "./javascriptNativeHandoff.js";
 
+/** Pure, authenticated inputs projected by the application service. */
 export interface ApplicationFeatureTraceProjectionInput {
   readonly sourceEvidenceId: string;
   readonly graph: JavaScriptApplicationGraph;
@@ -43,6 +44,7 @@ export interface ApplicationFeatureTraceProjectionInput {
   readonly direction: TraceApplicationFeatureInput["direction"];
 }
 
+/** Trace a literal feature through its complete reachable, authority-preserving JAG. */
 export const traceApplicationFeature = (
   input: ApplicationFeatureTraceProjectionInput,
 ): ApplicationFeatureTraceResult => {
@@ -244,6 +246,7 @@ const semanticDiscoveryPage = (
   matches,
 });
 
+/** Semantic discovery is independent of the application graph traversal. */
 const discoverSemanticLabels = (
   input: ApplicationFeatureTraceProjectionInput,
 ): ApplicationFeatureTraceResult["semantic_discovery"] => {

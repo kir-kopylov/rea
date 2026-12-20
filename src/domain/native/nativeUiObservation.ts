@@ -34,7 +34,9 @@ const scope = {
     ),
   native_ui_deadline_ms: nativeUiDeadlineField,
 };
+/** Opt-in passive observation binds one already-running process and window. */
 export const nativeUiObservationInputSchema = z.strictObject(scope);
+/** Active scenarios use explicit actions and leave application state as-is. */
 export const nativeUiScenarioInputSchema = z.strictObject({
   ...scope,
   steps: z
@@ -68,6 +70,7 @@ export const nativeUiScenarioInputSchema = z.strictObject({
     )
     .min(1),
 });
+/** Ordered captures and failures distinguish missing observation from a failed action. */
 const nativeUiScreenshotSchema = z
   .strictObject({
     mime_type: z.literal("image/png"),

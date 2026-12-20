@@ -25,6 +25,7 @@ const reader = {
   output: "json" as const,
 };
 
+/** Run the real runner, then grade the view through the same reader seam as the witness. */
 const expectUnread = async (source: string) => {
   const [python = "", ...argv] = readerCommand(reader, source);
   const { stdout } = await execute(python, argv, {

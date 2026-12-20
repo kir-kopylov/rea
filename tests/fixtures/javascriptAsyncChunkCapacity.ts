@@ -1,3 +1,4 @@
+/** Inert generated Webpack source; no fixture code is executed. */
 export const javascriptAsyncChunkCapacity = (count: number) => {
   const factory = `(m,e,r)=>{${Array.from(
     { length: count },

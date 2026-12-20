@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+/** Scalar view of CBOR; uninterpreted containers remain in original bytecode. */
 export const solidityMetadataScalarSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("text"), value: z.string().max(65535) }),
   z.strictObject({
@@ -24,6 +25,7 @@ export const solidityMetadataScalarSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+/** A trailer candidate, not authentication of Solidity origin or deployment. */
 export const solidityMetadataSchema = z
   .strictObject({
     profile: z.literal("terminal-cbor-scalars-v1"),

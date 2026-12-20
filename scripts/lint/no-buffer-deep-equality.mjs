@@ -51,6 +51,7 @@ const constInitializer = (variable) => {
   return definition.node.init;
 };
 
+/** Flag byte comparisons that make Vitest enumerate a Node Buffer. */
 const noBufferDeepEquality = {
   meta: {
     type: "suggestion",

@@ -21,6 +21,8 @@ export default defineConfig({
   rewrites,
   markdown: {
     config(md) {
+      // Repository links resolve from their physical source. Render them from
+      // the stable public route instead, including links across categories.
       md.core.ruler.after("inline", "documentation-source-links", (state) => {
         const physicalPath =
           state.env.realPath ??

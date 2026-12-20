@@ -41,6 +41,7 @@ const EXPECTED_CHECKS = [
   "multiple_dispatch_rejected_for_other_table",
 ];
 
+/** Exercise actual bridge methods on detached Ghidra objects with owned process cleanup. */
 export async function verifySwitchEvidenceControls({
   installation,
   entrypoint,
@@ -132,6 +133,8 @@ export async function verifySwitchEvidenceControls({
   }
 }
 
+// The caller may suppress SIGINT and SIGTERM. Stop this wait when that signal
+// aborts so `finally` can reach supervisor.stop() before a later SIGKILL.
 const waitForExitOrSignal = (supervisor, signal) =>
   new Promise((resolve, reject) => {
     if (signal?.aborted) {

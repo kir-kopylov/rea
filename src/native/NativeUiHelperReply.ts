@@ -2,6 +2,7 @@ import { z } from "zod";
 import { nativeUiSnapshotSchema } from "../domain/native/nativeUiObservation.js";
 import { PackagedDarwinHelperError } from "../process/packagedDarwinHelper.js";
 
+/** Carry the installed executable alongside its unvalidated reply. */
 export class PackagedNativeUiReply {
   constructor(
     readonly path: string,

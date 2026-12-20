@@ -14,6 +14,7 @@ import {
   parseXmlPlistRealLiteral,
 } from "./propertyListXmlScalar.js";
 
+/** Own source interpretation, depth, values and numeric facts together. */
 export const decodeXmlPropertyList = (
   text: string,
   maximumDepth = MAX_PLIST_DEPTH,
@@ -84,7 +85,9 @@ export const decodeXmlPropertyList = (
         if (key !== undefined)
           throw new TypeError("Missing value for key while parsing <dict/>");
         duplicates.dictionary(entries.map(([name]) => name));
+        // Dictionary names are data, including __proto__.
         const value = Object.fromEntries(entries);
+        // XML archives use Foundation's CF$UID convention; a UID key is data.
         const keys = Object.keys(value);
         markPlistDictionary(
           value,
@@ -97,6 +100,8 @@ export const decodeXmlPropertyList = (
         return value;
       }
       case "key": {
+        // The pinned decoder also accepted key elements as scalars. Keep their
+        // first-child interpretation separate from dictionary key identities.
         const value = node.firstChild === null ? "" : node.firstChild.nodeValue;
         return value;
       }
@@ -124,6 +129,7 @@ export const decodeXmlPropertyList = (
             return new UnknownPlistScalar(kind, raw.value, "invalid-literal");
           numbers.integer(exact);
           const decoded = Number(exact);
+          // Arbitrary-precision integers are a REA extension to CF's range.
           return Number.isFinite(decoded) ? decoded : exact;
         }
         const parsed =

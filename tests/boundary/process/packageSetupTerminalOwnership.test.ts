@@ -109,6 +109,8 @@ const releaseStandin = async (release: string, readyPath: string) => {
   }
 };
 
+// The executable only acknowledges terminal shape and owns a harmless child.
+// The PTY, deadline, process census, command owner and workspace removal are real.
 processTest.skipIf(process.platform === "win32")(
   "joins a redirected-stdout setup descendant before removing its verifier workspace",
   async ({ processes }) => {

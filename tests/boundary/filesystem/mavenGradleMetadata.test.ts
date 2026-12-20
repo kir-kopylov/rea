@@ -16,6 +16,7 @@ describe("Maven POM and Gradle module metadata stable filesystem boundary", () =
       return service.inspect({ path });
     };
     try {
+      // JSON object enumeration promotes numeric keys ahead of string keys.
       const minimal = await inspect(
         String.raw`{"f\u006frmatVersion":"1.1","0":null}`,
       );

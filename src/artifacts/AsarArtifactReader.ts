@@ -61,6 +61,13 @@ import { unaccountedBytes } from "../domain/unaccountedBytes.js";
 
 const SNAPSHOT_CHUNK_BYTES = 256 * 1024;
 
+/**
+ * Electron ASAR reader with strict header decoding and range-streamed member reads.
+ *
+ * An entry marked `unpacked` is metadata, not an integrity exemption: Electron
+ * stores its bytes beside the archive in `<archive>.unpacked`, and callers must
+ * hash those companion bytes against the archive's declared integrity value.
+ */
 export class AsarArtifactReader implements ArtifactReader {
   readonly format = "asar" as const;
   #extents: AsarHeaderExtents | undefined;
@@ -113,6 +120,7 @@ export class AsarArtifactReader implements ArtifactReader {
             this.options.headerAdmission?.listing,
           );
         } catch (cause: unknown) {
+          // Listing names members relative to this archive; keep which archive.
           if (!(cause instanceof ArtifactReaderFailure)) throw cause;
           if (cause.parseFailure !== undefined)
             throw artifactFormatFailure(
@@ -132,6 +140,7 @@ export class AsarArtifactReader implements ArtifactReader {
         }
       }, signal);
     } catch (cause: unknown) {
+      // A typed analysis failure already owns its public classification.
       if (cause instanceof AnalysisError) throw cause;
       throw asarFailure(this.path, "inventory", cause);
     }
@@ -277,6 +286,8 @@ export class AsarArtifactReader implements ArtifactReader {
           false,
         ),
       );
+    // An absent, negative, padded or unsafe offset declaration is malformed;
+    // only a valid range that runs past the archive is truncated.
     if (
       archiveSize === undefined ||
       start === undefined ||
@@ -354,6 +365,7 @@ export class AsarArtifactReader implements ArtifactReader {
     }
   }
 
+  /** Capture once per reader lifetime; bind all interpretation to these exact bytes. */
   async prepareContainer(
     expectedSha256?: string,
     signal?: AbortSignal,
@@ -378,6 +390,7 @@ export class AsarArtifactReader implements ArtifactReader {
     }, signal);
   }
 
+  /** Read the same captured container that supplies headers and packed members. */
   async openContainer(signal?: AbortSignal): Promise<Readable> {
     await this.prepareContainer(undefined, signal);
     return this.#withSnapshotOperation(async () => {
@@ -584,6 +597,8 @@ export class AsarArtifactReader implements ArtifactReader {
   }
 
   #snapshotPath(): string {
+    // Preparation captured a snapshot; only a close queued between preparation
+    // and this operation removes it, as `#assertInventoryActive` reports.
     if (this.#snapshot === undefined)
       throw new ArtifactReaderFailure(
         "unavailable",
@@ -596,9 +611,12 @@ export class AsarArtifactReader implements ArtifactReader {
     return [];
   }
 
+  /** A selected companion cannot silently migrate to another packed target. */
   async #validateSelectedArchive(): Promise<void> {
     const selected = this.options.selectedPath;
     if (selected === undefined) return;
+    // The packed pathname is fixed for this reader; member checks only need
+    // to re-observe the caller's independently selected alias.
     this.#selectedCanonicalSource ??= await realpath(this.path);
     await assertArtifactSelectedSource(this.#selectedCanonicalSource, selected);
   }
@@ -607,6 +625,9 @@ export class AsarArtifactReader implements ArtifactReader {
     entry: ArtifactEntry,
     signal?: AbortSignal,
   ): Promise<Readable> {
+    // Header names retain UTF-16 identity; filesystem encoding may replace
+    // unpaired surrogates and select a different companion. Packed members
+    // need no filesystem name and remain readable under their original names.
     if (!localPathStringSchema.safeParse(entry.adapterKey).success)
       throw new ArtifactEntryContentUnavailable(
         `ASAR unpacked member path cannot be represented without replacement: ${JSON.stringify(entry.path)}`,
@@ -706,6 +727,9 @@ export class AsarArtifactReader implements ArtifactReader {
     ) {
       return this.#snapshotHandle;
     }
+    // The snapshot operation queue admits one acquisition at a time. Publish
+    // the handle only after cancellation is ruled out, and close it first so
+    // a cancelled open does not leave the descriptor owned.
     const snapshotPath = this.#snapshotPath();
     const handle = await this.#openOwned(
       snapshotPath,
@@ -829,6 +853,7 @@ export class AsarArtifactReader implements ArtifactReader {
   }
 }
 
+/** Validated ASAR header extents carried from root classification. */
 export interface AsarAdmission {
   readonly kind: "asar";
   readonly source: StableRegularFileDescriptor;
@@ -838,6 +863,7 @@ export interface AsarAdmission {
 
 type AsarFileFacts = Extract<AsarListedEntry, { readonly kind: "file" }>;
 
+/** Packed member data starts after the 8-byte size pickle and the header. */
 const packedStart = (
   facts: AsarFileFacts,
   extents: AsarHeaderExtents,
@@ -846,6 +872,13 @@ const packedStart = (
     ? undefined
     : 8 + extents.headerBytes + facts.packedOffset;
 
+/**
+ * The listing names every member record the header declares, but coverage is
+ * complete only when packed members also account for every byte after the
+ * header. Electron packs members back to back, so bytes after the last member,
+ * gaps between members, and the declared bytes of a member whose range cannot
+ * be read are not exposed by any entry.
+ */
 const asarCoverage = (
   listed: readonly AsarListedEntry[],
   extents: AsarHeaderExtents | undefined,
@@ -899,9 +932,13 @@ type OwnedAsarHandle = {
   readonly streams: Set<Readable>;
 };
 export type AsarArtifactReaderOptions = {
+  /** Header/index admission resolved by the caller's composition root; default otherwise. */
   readonly headerAdmission?: AsarHeaderAdmission;
+  /** Companion selected by the caller archive spelling, independently of packed identity. */
   readonly selectedPath?: string;
+  /** Pre-opened source descriptor admitted during classification to avoid re-opening. */
   readonly admitted?: StableRegularFileDescriptor;
+  /** Pre-validated header extents from root classification when admission matches. */
   readonly admittedExtents?: {
     readonly extents: AsarHeaderExtents;
     readonly headerAdmission: AsarHeaderAdmission;

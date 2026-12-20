@@ -23,6 +23,9 @@ export const buildComparisonCoverage = ({
   right,
   scope,
 }: ComparisonCoverageInput): ManagedMemberComparisonResult["coverage"] => {
+  // An unavailable side examined nothing, and an unknown selection agreement
+  // cannot tell whether both sides cover the same types: either makes the
+  // comparison unknown, even beside a known gap.
   const joined = joinCoverageStatus([
     managedInspectionCoverage(left.coverage.state),
     managedInspectionCoverage(right.coverage.state),
@@ -42,6 +45,7 @@ export const buildComparisonCoverage = ({
   };
 };
 
+/** Full MethodDef coverage is required before inferring cross-build absence. */
 const hasCompleteMethodRows = (result: ManagedMemberInspection): boolean =>
   result.method_rows !== null &&
   result.method_rows.offset === 0 &&
@@ -58,6 +62,7 @@ const sameMethodRows = (
     left.method_rows.count === right.method_rows.count &&
     left.method_rows.total === right.method_rows.total);
 
+/** An empty recorded name also invalidates digests framed by that enclosing name. */
 const unavailableTypeNames = (
   types: ManagedMemberInspection["types"],
 ): ReadonlySet<string> => {
@@ -70,11 +75,14 @@ const unavailableTypeNames = (
     if (enclosing === null) continue;
     appendToMapList(children, enclosing, token);
   }
+  // A Set visits appended entries and prevents cyclic historical links from
+  // revisiting a row. Follow only enclosing links retained in the report.
   for (const token of unavailable)
     for (const child of children.get(token) ?? []) unavailable.add(child);
   return unavailable;
 };
 
+/** One side's nominal name availability and observed declaring-type selection. */
 const comparisonSideScope = (result: ManagedMemberInspection) => {
   const unavailable = unavailableTypeNames(result.types);
   const names = new Map(
@@ -83,6 +91,7 @@ const comparisonSideScope = (result: ManagedMemberInspection) => {
       unavailable.has(type.token) ? null : type.name_sha256,
     ]),
   );
+  // Historical Evidence may record invalid names with complete coverage.
   const hasEmptyTypeName = unavailable.size > 0;
   const emptyMemberNames = new Set<DeclaredMember>();
   for (const definitions of [result.methods, result.fields])
@@ -93,6 +102,7 @@ const comparisonSideScope = (result: ManagedMemberInspection) => {
       .filter((field) => emptyMemberNames.has(field))
       .map(({ token }) => token),
   );
+  // A selected method can reference a Field row outside the retained inventory.
   for (const access of result.field_accesses)
     if (access.field_name === "" && access.field_token.startsWith("0x04"))
       emptyFieldTokens.add(access.field_token);
@@ -126,6 +136,7 @@ type DeclaredMember =
   | ManagedMemberInspection["methods"][number]
   | ManagedMemberInspection["fields"][number];
 
+/** Resolve tokens only in their own source, then test opposite nominal scope. */
 const observedBy = (
   own: ComparisonSideScope,
   opposite: ComparisonSideScope,
@@ -136,6 +147,7 @@ const observedBy = (
   return name != null && opposite.selected.has(name);
 };
 
+/** Compare the nominal types the owner retained, independently of request spelling. */
 const compareSelectedTypes = (
   left: ComparisonSideScope,
   right: ComparisonSideScope,
@@ -151,6 +163,7 @@ const compareSelectedTypes = (
     : "different";
 };
 
+/** Share the same nominal facts across pairing, absence and scope agreement. */
 export const managedComparisonScope = (
   left: ManagedMemberInspection,
   right: ManagedMemberInspection,
@@ -168,6 +181,7 @@ export const managedComparisonScope = (
 
 export type ManagedComparisonScope = ReturnType<typeof managedComparisonScope>;
 
+/** Copy the source's typed capacity facts without retaining unrelated issue inventories. */
 const resourceLimits = (
   result: ManagedMemberInspection,
 ): NonNullable<ManagedMemberComparisonResult["left"]["resource_limits"]> =>
@@ -243,6 +257,7 @@ export const buildComparisonCounts = (
   return { summary, matching };
 };
 
+/** Carry each side's representation-budget diagnostic and its recovery. */
 const capacityLimitations = (
   left: ManagedMemberInspection,
   right: ManagedMemberInspection,

@@ -33,6 +33,7 @@ export interface PspCandidateRecord {
   readonly reason: string;
 }
 
+/** The PSP checksum covers the count, additional info and directory entries. */
 function directoryChecksum(
   reader: BinaryReader,
   start: number,
@@ -49,6 +50,7 @@ function directoryChecksum(
   return ((high << 16) | low) >>> 0;
 }
 
+/** Merge the two signature scans by source offset without retaining all hits. */
 function* directoryCandidates(
   image: Buffer,
 ): Iterable<{ offset: number; magic: (typeof PSP_MAGICS)[number] }> {
@@ -98,6 +100,8 @@ export const scanPspDirectories = (
       continue;
     }
 
+    // Only a confirmed table reserves retained entry records. The count cap
+    // also bounds the checksum work for every admitted signature candidate.
     if (
       reader.u32(offset + 4) !==
       directoryChecksum(reader, offset + 8, offset + length)
@@ -115,6 +119,7 @@ export const scanPspDirectories = (
       const location = raw & ((1n << 62n) - 1n);
       entries.push({
         type,
+        // The fuse-chain entry uses this wire field as a scalar value.
         declaredLocation:
           type !== PSP_FUSE_CHAIN && location <= BigInt(Number.MAX_SAFE_INTEGER)
             ? Number(location)

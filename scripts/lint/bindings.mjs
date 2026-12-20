@@ -1,3 +1,4 @@
+/** Resolve the lexical binding instead of treating a matching name as an API. */
 export const findBinding = (sourceCode, identifier) => {
   for (
     let scope = sourceCode.getScope(identifier);
@@ -13,6 +14,7 @@ export const findBinding = (sourceCode, identifier) => {
 export const unwrap = (node) =>
   node?.type === "ChainExpression" ? node.expression : node;
 
+/** Unwrap the expression forms a lint rule recognizes as transparent. */
 export const createExpressionUnwrapper =
   (...types) =>
   (node) => {
@@ -29,6 +31,7 @@ export const propertyName = (member) => {
   return undefined;
 };
 
+/** The `vitest` import specifier a local identifier is bound to, if any. */
 const vitestImport = (sourceCode, identifier) => {
   const definition = findBinding(sourceCode, identifier)?.defs[0];
   if (definition?.type !== "ImportBinding") return undefined;
@@ -37,6 +40,7 @@ const vitestImport = (sourceCode, identifier) => {
   return definition.node;
 };
 
+/** Whether `node` is Vitest's `name` export: `name` or `vitest.name`. */
 export const isVitestExport = (sourceCode, node, name) => {
   const target = unwrap(node);
   if (target?.type === "Identifier") {

@@ -67,6 +67,7 @@ const waitForExit = async (pid: number): Promise<void> => {
 
 const cleanupFixture = async (marker: Marker | undefined): Promise<void> => {
   if (marker === undefined) return;
+  // Teardown uses the fixture's capture run token, never a bare PID kill.
   const result = await cleanupOwnedProcessGroup({
     runId: marker.runId,
     leaderPid: marker.rootPid,
@@ -311,6 +312,7 @@ itWithCaptureCapability(
       throw new Error("Settlement fixture did not report its descendant");
     await waitForExit(marker.rootPid);
     expect(await isRunning(marker.childPid)).toBe(true);
+    // The root has exited while the descendant keeps its owned group alive.
     await delay(100);
     controller.abort(new Error("cancel settlement fixture"));
     await cancelled;

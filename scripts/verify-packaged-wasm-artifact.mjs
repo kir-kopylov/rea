@@ -13,6 +13,7 @@ const root = await VerifierFixture.open({
 });
 let commands;
 const verifiedOutput = await withVerifierCleanup(async () => {
+  // The package command owner releases the fixture after its commands close.
   commands = await createPackageVerifierCommands({
     workspace: { path: root.path, close: () => root.release() },
   });

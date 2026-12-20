@@ -160,6 +160,7 @@ const summarizeMerged = (
   }
 };
 
+// Forked tests share the CLI/MCP main-thread stack, unlike domain threads.
 it.each([
   "edges",
   "routes",

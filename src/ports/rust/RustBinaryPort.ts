@@ -9,6 +9,7 @@ import type {
 } from "../../domain/rust/rustBinary.js";
 import type { Result } from "../../domain/result.js";
 
+/** Replaceable offline dependency reader with no target-execution authority. */
 export interface RustBinaryPort {
   readonly identity: ProviderIdentity;
   close(): Promise<void>;

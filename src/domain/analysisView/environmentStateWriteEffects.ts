@@ -164,7 +164,6 @@ export interface EffectContext {
   ) => boolean;
   readonly isWrite: (record: StateRecordFacts) => boolean;
   readonly viewOf: (ordinal: number) => StateView | undefined;
-  readonly checkedCollections?: (type: string) => Iterable<string>;
   readonly idField: (type: string) => string;
   readonly volatileOf: (type: string) => ReadonlySet<string>;
   readonly observed: (ordinal: number) => void;
@@ -337,14 +336,7 @@ const updatedObservation = (
   if (!borrow) return undefined;
   const later = laterObservation(searchFrom(context, step), {
     ...itemReads(context, entity),
-    covers: (view) => {
-      let fields: Set<string> | undefined;
-      return required.every((field, index) =>
-        index < 3
-          ? view.fields.includes(field)
-          : (fields ??= new Set(view.fields)).has(field),
-      );
-    },
+    covers: (view) => required.every((field) => view.fields.includes(field)),
   });
   if (later === undefined) return own;
   const readFields = viewFields(context.viewOf(later.ordinal));

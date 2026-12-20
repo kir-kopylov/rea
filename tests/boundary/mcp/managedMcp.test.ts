@@ -106,6 +106,7 @@ it("imports out-of-order method locks from retained managed observations", async
       text: "return;",
     },
   });
+  // The import must use the exact retained observation, without reopening it.
   await rm(path);
   const request = {
     static_members: {
@@ -229,6 +230,8 @@ it("runs every managed static inspection independently of an active native targe
     category: "unsupported_target",
     details: { operation: "inspect_managed_artifact", path: nativePath },
   });
+  // An earlier explicit path is not remembered: omitting it without an open
+  // managed target is refused with the two ways to supply one.
   expect(
     parseMcpToolError(
       await client.callTool({ name: "inspect_managed_members", arguments: {} }),
@@ -648,6 +651,7 @@ const verifyImport = async (
   });
 };
 
+/** Selected type names reach the provider and unmatched names stay visible. */
 const verifyManagedTypeSelection = async (
   client: Client,
   path: string,

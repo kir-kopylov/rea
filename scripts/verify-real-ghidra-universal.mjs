@@ -26,6 +26,8 @@ import {
   createVerifierRun,
 } from "./lib/verifier-run.mjs";
 
+// Public CLI/MCP file coordinates of a universal Mach-O name the container
+// that Evidence names, while Ghidra imports only the admitted slice.
 if (process.argv.length !== 2)
   throw new Error("Usage: node scripts/verify-real-ghidra-universal.mjs");
 if (process.platform !== "darwin")
@@ -35,6 +37,7 @@ if (process.env.GHIDRA_INSTALL_DIR === undefined)
     "verify:ghidra:universal prerequisite missing: GHIDRA_INSTALL_DIR (bring your own Ghidra).",
   );
 const verifierRun = createVerifierRun();
+// Clang, lipo, nm and the CLI share one command owner; a timeout stops their process group.
 const commands = await createVerifierCommands();
 const run = (command, args, options = {}) =>
   commands.exec(command, args, { timeout: 60000, ...options });
@@ -64,6 +67,7 @@ const verifyUniversal = async () => {
     twoSlices,
     source,
   ]);
+  // A container with one declared architecture is imported whole, not thinned.
   const thin = join(workspace, "thin");
   const oneSlice = join(workspace, "universal-one-slice");
   await run(clang, ["-O0", "-arch", host, "-o", thin, source]);
@@ -116,6 +120,7 @@ const verifyUniversal = async () => {
       symbols,
     );
     assert.ok(symbol, "fixture exports rea_ghidra_inventory_entry");
+    // The linker maps __TEXT at 0x100000000 from slice offset 0.
     const local = Number(BigInt(`0x${symbol[1]}`) - 0x100000000n);
     assert.ok(local > 0 && local < slice.offset);
     const address = `0x${BigInt(`0x${symbol[1]}`).toString(16)}`;
@@ -172,6 +177,7 @@ const verifyUniversal = async () => {
     assertContainerSubject(cli);
     assert.equal(cli.normalized_result.file_offset, expected);
     if (sliceCount === 2) {
+      // A saved Program records the container digest whichever slice it holds.
       const projects = join(workspace, "projects");
       await mkdir(projects);
       const processors = {
@@ -249,6 +255,7 @@ const verifyUniversal = async () => {
     })}\n`,
   );
 };
+// Only a run whose cleanup and lineage were verified removes the workspace.
 await withVerifierFixture(fixture, () =>
   verifyUniversal().catch((cause) => {
     throw fixture.retainedError(

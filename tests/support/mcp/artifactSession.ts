@@ -5,6 +5,7 @@ import { createArtifactBinarySession } from "../../../src/composition/artifactSe
 import { createServer } from "../../../src/server/createServer.js";
 import type { TestMcp } from "./mcpFixture.js";
 
+/** Register session teardown while retaining its owner for a failed-close retry. */
 export const ownArtifactSession = (
   session: Awaited<ReturnType<typeof createArtifactBinarySession>>,
   onTestFinished: (handler: OnTestFinishedHandler) => void,
@@ -32,6 +33,7 @@ const openSessionTarget = async (
   return client;
 };
 
+/** Open a static artifact target in the production artifact-only MCP composition. */
 export const openArtifactTarget = (
   mcp: TestMcp,
   onTestFinished: (handler: OnTestFinishedHandler) => void,
@@ -39,6 +41,7 @@ export const openArtifactTarget = (
 ): Promise<Client> =>
   openSessionTarget(mcp, onTestFinished, "open_binary", path);
 
+/** Open a caller-selected bundle resource root in the production MCP session. */
 export const openBundleResourcesTarget = (
   mcp: TestMcp,
   onTestFinished: (handler: OnTestFinishedHandler) => void,

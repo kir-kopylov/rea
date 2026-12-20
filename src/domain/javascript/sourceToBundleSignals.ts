@@ -32,6 +32,7 @@ type CurrentPathKind =
 interface CurrentPath {
   readonly kind: CurrentPathKind;
   readonly value: string;
+  /** Artifact-relative map resolution identifies one path, not its suffixes. */
   readonly allowSuffix: boolean;
 }
 
@@ -43,6 +44,7 @@ interface CurrentProjection {
   readonly paths: readonly CurrentPath[];
 }
 
+/** Indexed current-node facts used by deterministic source matching. */
 export interface SourceToBundleCandidateIndex {
   readonly nodes: ReadonlyMap<string, CurrentProjection>;
   readonly byDigest: ReadonlyMap<string, ReadonlySet<string>>;
@@ -51,6 +53,8 @@ export interface SourceToBundleCandidateIndex {
 }
 
 const RELEVANT_NODE_KINDS = new Set([
+  // Non-JavaScript source files such as JSON are projected as artifacts.
+  // Their content digests and paths still identify historical source files.
   "artifact",
   "javascript-asset",
   "javascript-module",
@@ -74,6 +78,7 @@ const signalWeight = (kind: SourceToBundleSignal["kind"]): number => {
   return entry[1];
 };
 
+/** Keep source-bearing application nodes in stable identifier order. */
 export const sourceBearingNodes = (
   nodes: readonly ApplicationNode[],
 ): ApplicationNode[] =>
@@ -82,6 +87,7 @@ export const sourceBearingNodes = (
     "node_id",
   );
 
+/** Keep historical source files in stable path order. */
 export const historicalSourceFiles = (
   graph: HistoricalSourceGraph,
 ): SourceFile[] =>
@@ -93,6 +99,7 @@ export const historicalSourceFiles = (
     "path",
   );
 
+/** Build deterministic candidate indices without assigning fuzzy matches. */
 export const buildSourceToBundleCandidateIndex = (
   nodes: readonly ApplicationNode[],
 ): SourceToBundleCandidateIndex => {
@@ -121,6 +128,7 @@ export const buildSourceToBundleCandidateIndex = (
   };
 };
 
+/** Candidate identifiers ordered by strongest available signal, then ID. */
 export const candidateIdsForSource = (
   source: SourceFile,
   index: SourceToBundleCandidateIndex,
@@ -147,6 +155,7 @@ export const candidateIdsForSource = (
   return output;
 };
 
+/** Whether an indexed candidate carries any content digest to compare. */
 export const candidateHasDigest = (
   index: SourceToBundleCandidateIndex,
   candidate: SourceToBundleCandidate,
@@ -154,6 +163,7 @@ export const candidateHasDigest = (
   (index.nodes.get(sourceToBundleCandidateIdentity(candidate))?.digests.size ??
     0) > 0;
 
+/** Score one indexed candidate from explicit, caller-visible signals. */
 export const scoreSourceToBundleCandidate = (
   source: SourceFile,
   nodeId: string,
@@ -187,6 +197,7 @@ const fileOccurrenceKey = (occurrence: JavaScriptFileOccurrence): string =>
     occurrence.sha256,
   ]);
 
+/** Matching and multiplicity share the producing occurrence identity. */
 export const sourceToBundleCandidateIdentity = (
   candidate: SourceToBundleCandidate,
 ): string =>
@@ -260,6 +271,7 @@ const projectCurrentNode = (
       if (typeof sourceDigest === "string" && isDigest(sourceDigest))
         digests.add(sourceDigest);
       for (const key of PATH_PROPERTIES) {
+        // A resolved declaration already has an owning artifact-path fact.
         if (
           key === "declared_path" &&
           typeof properties.resolved_path === "string"

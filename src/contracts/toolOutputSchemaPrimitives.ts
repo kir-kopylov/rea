@@ -25,7 +25,6 @@ import {
 import {
   objcClassDiscoveryCoverageSchema,
   objcClassImportIdentitySchema,
-  objcClassListCoverageSchema,
 } from "../domain/native/objcSwiftMetadata.js";
 import { BINARY_SESSION_SUMMARY_OMITTED_FIELDS } from "./sessionStatusContract.js";
 
@@ -734,15 +733,5 @@ export const objcClassDiscoveryOutput = evidenceResultOf(
       }),
     ),
     identity_coverage: objcClassDiscoveryCoverageSchema,
-    class_list_coverage: objcClassListCoverageSchema,
-    file_declared_classes: z
-      .array(
-        z.strictObject({
-          name: z.string().min(1),
-          file_declared_address: z.string().min(1),
-        }),
-      )
-      .min(1)
-      .optional(),
   }),
 );

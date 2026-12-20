@@ -21,6 +21,7 @@ const isWithinSourceMapLeafStop = (
   );
 };
 
+/** Decode leaf mappings and validate producer indices before any consumer publishes them. */
 export const decodeValidatedSourceMapLeaves = (
   leaves: readonly SourceMapLeaf[],
   mapUrl: string,

@@ -129,6 +129,7 @@ try {
           cli_mcp_parity: true,
         });
       }
+      // A repaired component must compare equal even while another region differs.
       await page.setContent(html);
       await page.locator("header").evaluate((element) => {
         element.style.background = "#223344";

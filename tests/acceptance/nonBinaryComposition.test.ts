@@ -174,6 +174,8 @@ cliTest.skipIf(process.platform !== "linux")(
       cwd: root,
       environment: { REA_LOG_LEVEL: "silent" },
     });
+    // A relative path must pass input validation and reach the provider,
+    // which reports the missing firmware engine — not a validation error.
     expect(cliResult.exitCode).toBe(1);
     expect(cliResult.json).toMatchObject({ code: "capability_unavailable" });
   },
@@ -321,6 +323,8 @@ cliTest.skipIf(process.platform === "win32")(
         },
       ],
     });
+    // The same provider/request now passes timeout validation and reaches the
+    // deliberately absent JAR prerequisite. No engine launch is simulated.
     expect(await inspect()).toMatchObject({
       code: "capability_unavailable",
       details: {

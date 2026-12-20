@@ -11,6 +11,8 @@ import { createFridaInstrumentationProvider } from "../../src/composition/frida.
 import { createTestTempDirectory } from "../fixtures/temporaryDirectory.js";
 
 it("keeps Frida binding acquisition lazy and one owner's shutdown local", async () => {
+  // Only the binding boundary is simulated; neither native Frida nor a target
+  // is acquired in this factory/lifetime test.
   const load = vi.fn(async () => {
     throw new Error("Authored fixture has no native Frida binding");
   });
@@ -44,6 +46,8 @@ it("gives Cutter compositions independent descriptor ownership without startup w
   try {
     expect(await readdir(directory)).toEqual([]);
     await first.close();
+    // Closing one descriptor owner must not close another server/CLI owner's
+    // read admission. The empty private directory requires no live bridge.
     expect((await first.listSessions()).ok).toBe(false);
     expect(await second.listSessions()).toMatchObject({
       ok: true,

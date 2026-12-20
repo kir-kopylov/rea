@@ -63,7 +63,7 @@ it("retains exact address spellings and separates unusable candidates from mappe
 
 it("keeps a bind with an invalid encoded ordinal visible as a coverage gap", () => {
   const fixture = nativeObjcClassImportMachO();
-  fixture.bytes.writeUInt8(0x14, fixture.bindOffset);
+  fixture.bytes.writeUInt8(0x14, fixture.bindOffset); // The image declares one dylib.
   expect(scan(fixture, [fixture.address], true)).toMatchObject({
     bindings: [],
     coverage: {
@@ -80,6 +80,7 @@ it("keeps a bind with an invalid encoded ordinal visible as a coverage gap", () 
 it("reports a selected raw slot as unknown when rebase applicability is incomplete", () => {
   const fixture = nativeObjcClassImportMachO();
   const { bytes, dyldCommandOffset, unboundAddress } = fixture;
+  // A segment operand with a continuation byte but no terminating byte.
   Buffer.from([0x20, 0x80]).copy(bytes, 0x280);
   bytes.writeUInt32LE(0x280, dyldCommandOffset + 8);
   bytes.writeUInt32LE(2, dyldCommandOffset + 12);

@@ -18,6 +18,7 @@ export const isFetchCall = (
   (t.isCallExpression(node) || t.isOptionalCallExpression(node)) &&
   isUnmodifiedGlobalReference(node.callee, bindings, "fetch");
 
+/** Read a `new Request(literal)` input's source literal without constructing it. */
 export const literalRequestConstructorUrl = (
   input: t.Node,
   bindings: JavaScriptSemanticAnalysisState,
@@ -31,6 +32,7 @@ export const literalRequestConstructorUrl = (
   return undefined;
 };
 
+/** Read a proven Fetch Request input's source literal without constructing it. */
 export const literalFetchRequestConstructorUrl = (
   call: t.Node,
   input: t.Node,
@@ -40,6 +42,7 @@ export const literalFetchRequestConstructorUrl = (
     ? literalRequestConstructorUrl(input, bindings)
     : undefined;
 
+/** Browser request identity requires an intact intrinsic, not a method spelling. */
 export const isBrowserNetworkRequest = (
   node: t.CallExpression | t.OptionalCallExpression | t.NewExpression,
   bindings: JavaScriptSemanticAnalysisState,
@@ -67,6 +70,7 @@ const isXhrOpenRequest = (
     index,
   );
 
+/** Resolve once through the shared mutation index when lexical proof needs it. */
 export const createXhrOpenRequestQuery =
   (index: JavaScriptBindingIndex): ((node: t.Node) => boolean) =>
   (node) => {

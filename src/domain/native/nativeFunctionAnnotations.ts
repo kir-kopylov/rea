@@ -13,6 +13,7 @@ import {
   droppedCQualifiersDescription,
 } from "./nativeDataType.js";
 
+/** One explicit function's analyst-authored metadata changes. */
 export const nativeFunctionAnnotationsInputSchema = z
   .strictObject({
     procedure: z
@@ -82,41 +83,12 @@ export const nativeFunctionAnnotationsInputSchema = z
     },
   );
 
-const annotationIdentity = z.object({
-  address: z.string().min(1),
-  name: z.string().min(1),
-});
-
-const annotationMetadata = z.object({
-  annotations: annotationIdentity,
-  dossier: z.object({
-    procedure: annotationIdentity,
-    native_value_flow: z.unknown().optional(),
-  }),
-});
-
-const checkAnnotationIdentity = (
-  value: z.infer<typeof annotationMetadata>,
-  context: z.RefinementCtx,
-) => {
-  if (
-    value.annotations.address !== value.dossier.procedure.address ||
-    value.annotations.name !== value.dossier.procedure.name
-  )
-    context.addIssue({
-      code: "custom",
-      message: "Annotation readback disagrees with refreshed function identity",
-    });
-};
-
-export const annotatedDossierMetadataSchema = annotationMetadata
-  .superRefine(checkAnnotationIdentity)
-  .transform(({ dossier }) => dossier);
-
+/** Readback and refreshed analysis after one atomic metadata edit. */
 export const nativeFunctionAnnotationsSchema = z
   .strictObject({
     annotations: z.strictObject({
-      ...annotationIdentity.shape,
+      address: z.string().min(1),
+      name: z.string().min(1),
       comment: z.string().nullable(),
       inline_comment: z.string().nullable(),
       signature: z
@@ -158,4 +130,14 @@ export const nativeFunctionAnnotationsSchema = z
       persists_after_close: z.literal(false),
     }),
   })
-  .superRefine(checkAnnotationIdentity);
+  .superRefine((value, context) => {
+    if (
+      value.annotations.address !== value.dossier.procedure.address ||
+      value.annotations.name !== value.dossier.procedure.name
+    )
+      context.addIssue({
+        code: "custom",
+        message:
+          "Annotation readback disagrees with refreshed function identity",
+      });
+  });

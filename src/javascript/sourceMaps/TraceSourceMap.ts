@@ -32,6 +32,7 @@ const traceMappingVersion = z
     createRequire(import.meta.url)("@jridgewell/trace-mapping/package.json"),
   ).version;
 
+/** Decode with the pinned upstream codec; preserve every equal-position candidate. */
 export const traceSourceMap = (
   text: string,
   url: string,
@@ -84,6 +85,8 @@ export const traceSourceMap = (
     source_map_sha256: sha256Hex(text),
     url_context: url,
     engine: { id: "jridgewell-trace-mapping", version: traceMappingVersion },
+    // Bun reports V8-shaped heap statistics but ignores the codec's heap flags.
+    // Its launcher applies the same runtime policy, and the parent verifies it.
     runtime:
       runtime.id === "node"
         ? {
@@ -114,6 +117,7 @@ export const traceSourceMap = (
   });
 };
 
+/** Compare validated leaf positions without a second, clipping flatten operation. */
 const greatestPosition = (
   leaves: ReturnType<typeof decodeValidatedSourceMapLeaves>,
   position: WebSourcePosition,
@@ -127,6 +131,7 @@ const greatestPosition = (
       const lineOffset = line === 0 ? leaf.offset.column : 0;
       let column: number | undefined;
       if (line < localLine) {
+        // Rows from @jridgewell/trace-mapping are sorted by column; the last entry is greatest.
         column = row[row.length - 1]![0] + lineOffset;
       } else {
         const target = position.column - lineOffset;
@@ -149,6 +154,7 @@ const greatestPosition = (
   return matched;
 };
 
+/** First index whose generated column is at least the target, or row length. */
 const lowerBoundSegmentIndex = (
   row: readonly SourceMapSegment[],
   target: number,

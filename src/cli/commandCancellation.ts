@@ -1,9 +1,4 @@
-import {
-  AnalysisCancelledError,
-  CallerAbort,
-} from "../domain/analysisErrorCore.js";
-
-type CommandCancellationExitStatus = 130 | 143;
+import { CallerAbort } from "../domain/analysisErrorCore.js";
 
 export interface CommandCancellationHost {
   on(signal: "SIGINT" | "SIGTERM", listener: () => void): unknown;
@@ -13,7 +8,7 @@ export interface CommandCancellationHost {
 
 export class CommandCancellationScope {
   readonly #controller = new AbortController();
-  #exitStatus: CommandCancellationExitStatus | undefined;
+  #exitStatus: 130 | 143 | undefined;
   #finished = false;
   #closed = false;
 
@@ -26,17 +21,14 @@ export class CommandCancellationScope {
     return this.#controller.signal;
   }
 
-  get exitStatus(): CommandCancellationExitStatus | undefined {
+  get exitStatus(): 130 | 143 | undefined {
     return this.#exitStatus;
   }
 
   readonly #interrupt = () => this.#abort("SIGINT", 130);
   readonly #terminate = () => this.#abort("SIGTERM", 143);
 
-  #abort(
-    signal: "SIGINT" | "SIGTERM",
-    status: CommandCancellationExitStatus,
-  ): void {
+  #abort(signal: "SIGINT" | "SIGTERM", status: 130 | 143): void {
     this.#exitStatus ??= status;
     this.#controller.abort(CallerAbort.forProcessSignal(signal));
     if (this.#finished) this.finish();
@@ -56,42 +48,13 @@ export class CommandCancellationScope {
   }
 }
 
-const cancellationStatuses = new WeakMap<
-  object,
-  CommandCancellationExitStatus
->();
-
-export const commandCancellationStatus = (
-  outcome: unknown,
-): CommandCancellationExitStatus | undefined =>
-  typeof outcome === "object" && outcome !== null
-    ? cancellationStatuses.get(outcome)
-    : undefined;
-
 export const withCommandCancellation = async <Value>(
   operation: (signal: AbortSignal) => Promise<Value>,
   host: CommandCancellationHost = process,
 ): Promise<Value> => {
   const scope = new CommandCancellationScope(host);
   try {
-    const value = await operation(scope.signal);
-    if (
-      scope.exitStatus !== undefined &&
-      typeof value === "object" &&
-      value !== null
-    )
-      cancellationStatuses.set(value, scope.exitStatus);
-    return value;
-  } catch (cause: unknown) {
-    if (
-      scope.exitStatus !== undefined &&
-      cause instanceof Error &&
-      (cause === scope.signal.reason ||
-        (cause instanceof AnalysisCancelledError &&
-          cause.cause === scope.signal.reason))
-    )
-      cancellationStatuses.set(cause, scope.exitStatus);
-    throw cause;
+    return await operation(scope.signal);
   } finally {
     scope.close();
   }

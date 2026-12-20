@@ -8,11 +8,6 @@ export type OutputFilterSegment =
 
 export type OutputFilterPath = readonly OutputFilterSegment[];
 
-export interface OutputFilterSelection {
-  readonly literal: OutputFilterPath;
-  readonly afterSeparator?: OutputFilterPath;
-}
-
 export interface OutputFilterError {
   readonly kind:
     | "unclosed_slice"
@@ -102,50 +97,13 @@ const parsePath = (
 
 export const parseOutputFilter = (
   expression: string,
-): Result<OutputFilterSelection[], OutputFilterError> => {
+): Result<OutputFilterPath[], OutputFilterError> => {
   const { paths: texts, unexpectedClose } = splitPaths(expression);
-  const selections: OutputFilterSelection[] = [];
-  for (const [index, text] of texts.entries()) {
+  const paths: OutputFilterPath[] = [];
+  for (const text of texts) {
     const path = parsePath(text);
     if (!path.ok) return path;
-    const literal = path.value;
-    const first = literal[0];
-    if (
-      index > 0 &&
-      /^[ \t]/u.test(text) &&
-      first !== undefined &&
-      "key" in first
-    ) {
-      const key = first.key.replace(/^[ \t]+/u, "");
-      const afterSeparator =
-        key === "" ? literal.slice(1) : [{ key }, ...literal.slice(1)];
-      if (afterSeparator.length > 0) {
-        selections.push({ literal, afterSeparator });
-        continue;
-      }
-    }
-    selections.push({ literal });
+    paths.push(path.value);
   }
-  return unexpectedClose
-    ? err({ kind: "unexpected_slice_close" })
-    : ok(selections);
+  return unexpectedClose ? err({ kind: "unexpected_slice_close" }) : ok(paths);
 };
-
-const hasRootKey = (value: unknown, key: string): boolean =>
-  Array.isArray(value)
-    ? value.some((item) => hasRootKey(item, key))
-    : typeof value === "object" && value !== null && Object.hasOwn(value, key);
-
-export const resolveOutputFilter = (
-  value: unknown,
-  selections: readonly OutputFilterSelection[],
-): OutputFilterPath[] =>
-  selections.map(({ literal, afterSeparator }) => {
-    const first = literal[0];
-    return afterSeparator !== undefined &&
-      first !== undefined &&
-      "key" in first &&
-      !hasRootKey(value, first.key)
-      ? afterSeparator
-      : literal;
-  });

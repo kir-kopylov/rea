@@ -3,7 +3,6 @@ import {
   AnalysisResourceConstraintError,
   AnalysisTimeoutError,
   cancelledBy,
-  isAborted,
   unsupportedTarget,
 } from "../domain/analysisErrorCore.js";
 import {
@@ -101,7 +100,7 @@ export const runAdbCapture = async (
   classifyExit: (run: AdbExitedRun) => AnalysisError | undefined = (run) =>
     run.exitCode === 0 ? undefined : adbExitFailure(operation, target, run),
 ): Promise<Result<{ stdout: Buffer; stderr: string }, AnalysisError>> => {
-  if (isAborted(signal)) return err(cancelledBy(operation, signal));
+  if (signal?.aborted === true) return err(cancelledBy(operation, signal));
   const started = await host.startServer?.();
   if (started !== undefined && !started.ok) return started;
   const outcome = await runAdbProcess(host, arguments_, limits, signal);

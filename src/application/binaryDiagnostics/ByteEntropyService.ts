@@ -76,10 +76,7 @@ export class ByteEntropyService {
             );
           const blocks: ByteEntropy["blocks"] = [];
           const counts = wholeFileByteCounts();
-          const computeBlockEntropy = createBlockEntropyCalculator(
-            counts,
-            selectedBlocks > 1 ? input.block_size : undefined,
-          );
+          const computeBlockEntropy = createBlockEntropyCalculator(counts);
           return {
             chunk: (bytes, position, selected) => {
               if (!selected) {

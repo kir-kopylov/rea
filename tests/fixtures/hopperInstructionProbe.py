@@ -72,6 +72,7 @@ class Procedure:
     def getBasicBlockAtAddress(self, address):
         for block in self.blocks:
             if address in block.members:
+                # Hopper returns fresh wrappers whose native handles compare equal.
                 return Block(block.key, block.start, block.end, block.members)
         return None
 

@@ -1,5 +1,3 @@
-import { addAbortListener } from "node:events";
-import { isAborted } from "../domain/analysisErrorCore.js";
 import { Readable, Transform } from "node:stream";
 import { setImmediate } from "node:timers/promises";
 import { inflateSync } from "node:zlib";
@@ -16,7 +14,6 @@ import {
   MACOS_PKG_MAX_TOC_UNCOMPRESSED_BYTES,
   XAR_HEADER_MIN_BYTES,
   XAR_MAGIC_TEXT,
-  hasTruncatedXarMagicPrefix,
   XAR_VERSION,
   macosPkgCpioBudget,
   macosPkgLimitFailure,
@@ -230,7 +227,6 @@ const refusalFromParse = (
   else if (error.kind === "unsupported")
     code =
       field === "encoding" ? "unsupported-encoding" : "unsupported-compression";
-  else if (field === "gzip") code = "gzip-inflate";
   else if (error.kind === "truncated") {
     if (field === "header") code = "truncated-header";
     else if (field === "toc" || field === "toc_length_compressed")
@@ -238,6 +234,7 @@ const refusalFromParse = (
     else if (cpioField) code = "cpio-malformed";
     else code = "heap-out-of-bounds";
   } else if (field === "extracted-size") code = "extracted-size-mismatch";
+  else if (field === "gzip") code = "gzip-inflate";
   else if (cpioField) code = "cpio-malformed";
   else if (field === "toc") code = "toc-xml";
   else code = "cpio-malformed";
@@ -466,16 +463,13 @@ export class MacosPkgArtifactReader implements ArtifactReader {
       initial.size,
       signal,
     );
-    if (
-      !hasXarMagic(prefix) &&
-      !hasTruncatedXarMagicPrefix(prefix, initial.size)
-    )
+    if (!hasXarMagic(prefix))
       throw malformedArtifact(
         MACOS_PKG_FORMAT,
         "Installer package magic is not xar!",
         { field: "magic" },
       );
-    metadata.xar.magic = prefix.toString("latin1", 0, XAR_MAGIC_TEXT.length);
+    metadata.xar.magic = XAR_MAGIC_TEXT;
     if (prefix.length < XAR_HEADER_MIN_BYTES) {
       metadata.refusals.push({
         code: "truncated-header",
@@ -674,11 +668,6 @@ export class MacosPkgArtifactReader implements ArtifactReader {
       signal,
     });
     metadata.stapled_ticket = heap.stapledTicket;
-    limitations.push(
-      heap.stapledTicket === null
-        ? "No stapled notarization ticket was found; an absent staple does not prove the package was not notarized."
-        : "Stapled notarization ticket cryptographic validity and revocation are not checked against Apple online services.",
-    );
     limitations.push(...unexposedExtents, ...heap.limitations);
     const skipped = await this.#decodeInstallerDocuments(
       handle,
@@ -687,6 +676,9 @@ export class MacosPkgArtifactReader implements ArtifactReader {
       signal,
     );
     this.#metadata = metadata;
+    // Completeness comes from examined coverage: a budget skip, unaccounted
+    // header, TOC or heap bytes, a non-file record's unexposed heap extent,
+    // or any refusal that left content unread keeps coverage unknown.
     const unexamined =
       extentLimitations.length > 0 ||
       unexposedExtents.length > 0 ||
@@ -1335,11 +1327,9 @@ export class MacosPkgArtifactReader implements ArtifactReader {
         if (!validating && !output.destroyed)
           output.destroy(cancellationFailure(signal.reason));
       };
-      if (isAborted(signal)) onAbort();
-      else {
-        const subscription = addAbortListener(signal, onAbort);
-        output.once("close", () => subscription[Symbol.dispose]());
-      }
+      signal.addEventListener("abort", onAbort, { once: true });
+      output.once("close", () => signal.removeEventListener("abort", onAbort));
+      if (signal.aborted) onAbort();
     }
     return output;
   }

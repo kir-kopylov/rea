@@ -16,15 +16,18 @@ interface ModuleRangeTreeNode {
   best?: IndexedModuleRange;
 }
 
+/** Incremental point lookup preserving insertion-order precedence for overlaps. */
 export class JavaScriptModuleRangeIndex {
   private readonly root: ModuleRangeTreeNode = {};
   private readonly end: number;
   private nextOrder = 0;
 
+  /** Create an empty offset index bounded by the analyzed source length. */
   constructor(sourceLength: number) {
     this.end = Math.max(1, sourceLength + 1);
   }
 
+  /** Add a module range in the same discovery order used by the analysis pass. */
   add(range: JavaScriptModuleRange): void {
     const indexed = { order: this.nextOrder, range };
     this.nextOrder += 1;
@@ -33,6 +36,7 @@ export class JavaScriptModuleRangeIndex {
     if (start < end) this.insert(this.root, 0, this.end, start, end, indexed);
   }
 
+  /** Return the first discovered inclusive range containing an offset. */
   find(offset: number | null | undefined): JavaScriptModuleRange | undefined {
     if (
       offset === null ||
@@ -90,6 +94,7 @@ export class JavaScriptModuleRangeIndex {
   }
 }
 
+/** Add one module-attributable finding once per source location. */
 export const addLocatedFinding = <
   Value extends { readonly module_key: string | null },
 >(
@@ -106,6 +111,7 @@ export const addLocatedFinding = <
       }),
   );
 
+/** Reserve one deterministic finding key before mutating an accumulator. */
 export const addFindingOnce = (
   accumulator: { readonly seen: Set<string> },
   key: string,
@@ -116,6 +122,7 @@ export const addFindingOnce = (
   add();
 };
 
+/** Attach recovered bundle-module ownership to findings after traversal. */
 export const finalizeLocatedFindings = <
   Value extends { readonly module_key: string | null },
 >(

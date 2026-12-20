@@ -30,11 +30,13 @@ import {
 } from "../providers/NativeCommandRunner.js";
 import { NATIVE_COMMAND_OUTPUT_BUDGET_BYTES } from "../domain/native/nativeCommandOutput.js";
 
+/** Operation-owned text for a command deadline or unavailable requirement. */
 export interface NativeCommandFailurePresentation {
   readonly unavailableMessage?: string;
   readonly timeoutRecovery?: AnalysisTimeoutRecovery;
 }
 
+/** Translate the command owner's facts once, preserving capture and cleanup authority. */
 export const translateNativeCommandFailure = (
   operation: string,
   failure: NativeCommandFailure,
@@ -120,7 +122,9 @@ export const translateNativeCommandFailure = (
           })
         : cancellationPrimary && cancelled !== undefined
           ? cancelled
-          : darwin?.compileTimeout !== undefined
+          : // The ownership helper's compiler deadline is a retryable timeout
+            // with its own setting, not a provider failure.
+            darwin?.compileTimeout !== undefined
             ? new AnalysisTimeoutError(
                 operation,
                 darwin.compileTimeout.timeoutMs,

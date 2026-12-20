@@ -12,6 +12,7 @@ const configurationSchema = z.looseObject({
     .optional(),
 });
 
+/** Preserve repository lint policy while resolving local plugins at their owner. */
 export const writeRepositoryOxlintConfiguration = async (
   project: string,
 ): Promise<string> => {

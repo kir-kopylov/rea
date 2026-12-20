@@ -203,6 +203,8 @@ it.each(scenarios)(
       cleanup: { reason: closeFailure.message, resources: [path] },
       cleanupLeases: [release.lease],
     });
+    // Native close invalidated the fd before rejecting. Retrying the same owner
+    // must remain failed without another syscall or a false successful release.
     expect(closeAttempts).toBe(1);
   },
 );

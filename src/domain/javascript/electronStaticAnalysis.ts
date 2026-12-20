@@ -13,6 +13,7 @@ import {
 import { addLocatedFinding } from "./javascriptStaticAnalysisFindings.js";
 import { range } from "./javascriptStaticAnalysisHelpers.js";
 
+/** Collect Electron-specific syntax during the shared inert AST traversal. */
 export const inspectElectronStaticNode = (
   node: t.Node,
   context: JavaScriptFindingContext,
@@ -41,6 +42,8 @@ export const inspectElectronStaticNode = (
     provenAppPathChange ||
     candidateAppPathChange
   )
+    // A bound or exported setter may escape this source before it changes the
+    // shared app path. Keep that possibility without claiming an invocation.
     addLocatedFinding(context, {
       collection: context.accumulator.appPathChanges,
       key: "electron:app-path-change",

@@ -1,8 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 
-import { bufferView } from "../../domain/binaryContainer.js";
 import { Budget } from "../../domain/budget.js";
-import { malformedInput, truncatedInput } from "../../domain/parseFailure.js";
+import { malformedInput } from "../../domain/parseFailure.js";
 import { isStrictUtf8 } from "../../domain/strictUtf8.js";
 import {
   isTarDirectoryHeader,
@@ -10,7 +9,6 @@ import {
   parseTarHeaderBlock,
   TAR_BLOCK_BYTES,
   TAR_TYPEFLAGS,
-  tarHeaderDialect,
   tarPaddedSize,
   tarStoredDataBytes,
   type TarHeaderDialect,
@@ -29,7 +27,6 @@ import {
   withoutCurrentDirectoryPrefix,
 } from "../../resources/index.js";
 import {
-  countNonZeroBytes,
   TarStreamEnded,
   type TarByteStream,
   type TrailingCarrierBytes,
@@ -80,12 +77,11 @@ const decodeName = (
   field: string,
   limitations: string[],
 ): string => {
-  const view = bufferView(bytes);
-  if (isStrictUtf8(view)) return view.toString("utf8");
+  if (isStrictUtf8(bytes)) return Buffer.from(bytes).toString("utf8");
   limitations.push(
-    `tar ${field} is not UTF-8; decoded as Latin-1; raw hex: ${view.toString("hex")}.`,
+    `tar ${field} is not UTF-8; decoded as Latin-1; raw hex: ${Buffer.from(bytes).toString("hex")}.`,
   );
-  return view.toString("latin1");
+  return Buffer.from(bytes).toString("latin1");
 };
 
 const safeNumber = (value: bigint): number | null =>
@@ -195,19 +191,6 @@ const typeflagText = (typeflag: number): string =>
 const tarFormatFailure = (detail: string, offset: number): unknown =>
   artifactParseFailure(malformedInput("tar", detail, { offset }), undefined);
 
-const tarTruncatedHeaderFailure = (
-  detail: string,
-  availableBytes: number,
-): unknown =>
-  artifactParseFailure(
-    truncatedInput("tar", detail, {
-      offset: 0,
-      field: "header",
-      extent: { availableBytes, requiredBytes: TAR_BLOCK_BYTES },
-    }),
-    undefined,
-  );
-
 const extendedHeaderLimit = (limits: TarReaderLimits, size: bigint): Error =>
   artifactReaderLimitFailure(
     "artifact_limits.tar.extended_header_bytes",
@@ -242,7 +225,7 @@ const countTrailingNonZero = async (
     if (chunks % 64 === 63) await setImmediate();
     const chunk = await stream.read(SCAN_CHUNK_BYTES, signal);
     if (chunk.length === 0) return nonZero;
-    nonZero += countNonZeroBytes(chunk);
+    for (const byte of chunk) if (byte !== 0) nonZero++;
   }
 };
 
@@ -306,14 +289,8 @@ export const walkTar = async (
         break;
       }
       if (block.length < TAR_BLOCK_BYTES) {
-        if (headerOffset === 0) {
-          if (tarHeaderDialect(block) !== undefined)
-            throw tarTruncatedHeaderFailure(
-              `Tar header at offset 0 is cut off after ${String(block.length)} byte(s); the archive is truncated.`,
-              block.length,
-            );
+        if (headerOffset === 0)
           throw tarFormatFailure("first header block is incomplete", 0);
-        }
         stop(
           "truncated",
           headerOffset,
@@ -324,7 +301,10 @@ export const walkTar = async (
       const parsed = parseTarHeaderBlock(block);
       if (parsed.state === "zero") {
         const secondBlock = await stream.read(TAR_BLOCK_BYTES, signal);
-        const secondBlockNonZero = countNonZeroBytes(secondBlock);
+        const secondBlockNonZero = secondBlock.reduce(
+          (count, byte) => count + Number(byte !== 0),
+          0,
+        );
         if (secondBlock.length < TAR_BLOCK_BYTES) {
           stop(
             "truncated",

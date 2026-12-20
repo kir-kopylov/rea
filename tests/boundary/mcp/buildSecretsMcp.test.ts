@@ -39,8 +39,10 @@ import { phaseGate } from "../../support/lifecycleHarness.js";
 import { AgentEnvComputer } from "../../../src/desktop/AgentEnvComputer.js";
 import { DesktopBuildSecrets } from "../../../src/application/desktop/DesktopBuildSecrets.js";
 
+// Made-up values, never real credentials.
 const VALUE = "e-Plum7-Kite-Throwaway-42";
 
+/** A deflate member whose stored bytes hide the secret and stay within the zip ratio of 100. */
 const secretZip = (value: string): Buffer => {
   const filler = "0123456789".repeat(200);
   return zipArchive([
@@ -48,6 +50,7 @@ const secretZip = (value: string): Buffer => {
   ]);
 };
 
+/** An XDG config folder whose REA secrets folder holds `files` by handle, each with its mode. */
 const secretsConfig = async (
   files: Readonly<Record<string, { text: string; mode?: number }>>,
 ) => {
@@ -117,10 +120,12 @@ it("types a secret from its handle's file, showing neither its value nor an imag
     join(config, "rea", "build-secrets", "absent"),
   );
 
+  // The driver's refusal could quote what it was given, so REA shows none of it.
   computer.refuseNext("computer_type", `cannot type ${VALUE} here`);
   const refused = await act("type_secret", { secret: "master" });
   results.push(refused);
   expect(errorMessage(refused)).toContain("master");
+  // Any later result quoting a typed value shows its handle instead.
   computer.refuseNext("computer_click", `the field reads ${VALUE}`);
   const quoted = await act("click", { x: 1, y: 2 });
   results.push(quoted);
@@ -143,6 +148,7 @@ const lines = (...text: string[]) => ({
   },
 });
 
+/** A bundle folder holding TASK as the export writes it for the app. */
 const taskBundle = async (app: string) => {
   const parsed = parseDesktopTask(TASK);
   if (!parsed.ok) throw new Error(parsed.error);
@@ -197,6 +203,7 @@ it("records a typed secret in witness.json by its handle, and no typed value any
   await act("type_secret", { secret: "master" });
   app.state = lines("milk", "eggs");
   await check({ stage: "after_edit" });
+  // Typed as text, as an agent told the value in chat would type it.
   await act("type", { text: `x ${VALUE}` });
   app.state = lines("milk", "egg");
   await check({ stage: "near_miss" });
@@ -220,6 +227,7 @@ it("records a typed secret in witness.json by its handle, and no typed value any
 });
 
 it("refuses to write a bundle that holds a handle's value, naming the files but not the value", async () => {
+  // The secret's value is the task's name, which the exported bundle holds.
   const config = await secretsConfig({ "task-name": { text: TASK.name } });
   const { client } = await buildCaptureFakes({
     serverEnv: { XDG_CONFIG_HOME: config },
@@ -384,6 +392,7 @@ it("refuses a gzip file that expands past what REA checks for known secrets", as
   await callOk(client, "stop_build_capture", { computer_id: id });
   const seed = join(outputs.bundle, "envs/notes/seed/Documents");
   await mkdir(seed, { recursive: true });
+  // An unsigned JWT, built from its parts so secret scanners do not flag the file.
   const token = [
     JSON.stringify({ alg: "none" }),
     JSON.stringify({ sub: "rea-test" }),

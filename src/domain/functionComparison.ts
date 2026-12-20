@@ -18,6 +18,7 @@ import {
 import { overallStatus, summarize } from "./functionComparisonResults.js";
 import { compareDimensions } from "./functionComparisonDimensions.js";
 
+/** Compare two authenticated function snapshots without fuzzy matching. */
 export const compareFunctions = (
   left: FunctionSnapshot,
   right: FunctionSnapshot,
@@ -58,6 +59,7 @@ export const compareFunctions = (
   });
 };
 
+/** Publish the typed comparison and its ordered source Evidence links together. */
 export const compareFunctionSnapshotsWithEvidence = (
   left: FunctionSnapshot,
   right: FunctionSnapshot,

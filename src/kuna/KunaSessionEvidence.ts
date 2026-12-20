@@ -34,6 +34,7 @@ import { KUNA_PROVIDER_ID, KUNA_VERIFIED_VERSION } from "./KunaRelease.js";
 import type { KunaProject } from "./KunaCacheManifest.js";
 import type { KunaProjectFileSpan } from "./KunaProjectReader.js";
 
+/** Where one answer's text came from, recorded in its raw result. */
 export type KunaAnswerSource =
   | { readonly kind: "project-export"; readonly project: KunaProject }
   | { readonly kind: "single-function" };
@@ -56,6 +57,10 @@ export interface KunaAnswer {
   readonly siblingUnavailability?: AnalysisCapabilityUnavailableError;
 }
 
+/**
+ * Wait for work this session owns, stopping only this caller's wait when its
+ * signal aborts; the work itself continues for other callers.
+ */
 export const waitForKunaWork = async <T>(
   work: Promise<Result<T, AnalysisError>>,
   signal: AbortSignal | undefined,
@@ -67,6 +72,7 @@ export const waitForKunaWork = async <T>(
     : result;
 };
 
+/** An adopted export file disappeared or changed since its digest was verified. */
 export const isUnavailableProject = (cause: unknown): boolean =>
   cause instanceof Error &&
   "code" in cause &&
@@ -74,11 +80,14 @@ export const isUnavailableProject = (cause: unknown): boolean =>
     cause.code === "ENOTDIR" ||
     cause.code === "ESTALE");
 
+/** How one Kuna session operation reports a failure nothing typed it as. */
 export const kunaSessionDialect = (
   operation: string,
 ): ProviderFailureDialect => ({
   providerId: KUNA_PROVIDER_ID,
   operation,
+  // A read that left its descriptor open reports its outcome, such as the
+  // caller's cancellation, with the cleanup this session still owns.
   readCleanup: (read, primary) =>
     sourceReadCleanupFailure(KUNA_PROVIDER_ID, read, primary, operation),
   unclassified: (cause, details) =>
@@ -89,6 +98,7 @@ export const kunaSessionDialect = (
     }),
 });
 
+/** Bind a refused descriptor retry to the leases that still own those handles. */
 export const descriptorCleanupError = (
   cause: ArtifactReaderFailure,
   operation: string,
@@ -110,6 +120,11 @@ export const descriptorCleanupError = (
 export const FAILED_PROJECT_RECORDS_GUIDANCE =
   "REA does not expose per-function records from a failed project export.";
 
+/**
+ * Operations that unconditionally require Kuna's shared project export and
+ * cannot answer from the quick function inventory, reference walk, or a
+ * standalone single-function decompile run.
+ */
 const KUNA_PROJECT_DEPENDENT_OPERATIONS = Object.freeze([
   "procedure_assembly",
   "analyze_function",
@@ -122,6 +137,14 @@ const exportUnavailableMessage = (
 ): string =>
   `Kuna's project export failed, so ${operation} is unavailable in this session: ${reason.replace(/\.?$/u, ".")} ${FAILED_PROJECT_RECORDS_GUIDANCE} Inspect any captured diagnostics. ${next}`;
 
+/**
+ * How a request that needs the export reports the export's failure. A session
+ * never rebuilds a failed export, so repeating the request cannot succeed; the
+ * error says what to change before reopening the target. A failed export is
+ * not rebuilt in the same session. The project deadline can change at runtime
+ * for the next export. Cancellation and unproven cleanup keep their own
+ * errors, which callers must still observe.
+ */
 export const exportUnavailable = (
   operation: string,
   failure: AnalysisError,
@@ -160,6 +183,9 @@ export const exportUnavailable = (
       siblingOperations: KUNA_PROJECT_DEPENDENT_OPERATIONS,
       siblingReasons,
       remediationAction: next,
+      // Callers see only the top-level projection, so the export failure's
+      // own projected code and details (its limits, target path, captured
+      // output and diagnostics) travel whole rather than field by field.
       diagnostics: {
         export_error: failure._tag,
         export_code: exported.code,
@@ -173,6 +199,7 @@ export const exportUnavailable = (
   );
 };
 
+/** Version verification is observation context, not an analysis input. */
 export const kunaVerificationLimitations = (
   installation: KunaInstallation,
 ): readonly string[] =>
@@ -182,6 +209,7 @@ export const kunaVerificationLimitations = (
         `Kuna ${installation.version} is not REA's verified ${KUNA_VERIFIED_VERSION} release; its project layout is unverified. Version matching does not authenticate the executable.`,
       ];
 
+/** Project one Kuna session answer into a full {@link AnalysisExecution}. */
 export const buildKunaExecution = (
   operationLimitations: readonly string[],
   installation: KunaInstallation,
@@ -204,6 +232,8 @@ export const buildKunaExecution = (
           byte_offset: file.byteOffset,
           byte_length: file.byteLength,
         }));
+  // Preserve the direct text source shape; combined answers retain every
+  // component once, including its producing file digest and byte range.
   const recordedFiles =
     files.length === 1 ? files[0] : files.length === 0 ? {} : { files };
   const rawSource =
@@ -245,6 +275,8 @@ export const buildKunaExecution = (
       ...(answer.pseudocodeRepresentation === undefined
         ? {}
         : { pseudocodeRepresentation: answer.pseudocodeRepresentation }),
+      // Kuna's identity is in the analysis profile; the raw result records
+      // only where file-backed text came from.
       ...(source === null &&
       answer.pseudocodeAbsence === undefined &&
       answer.pseudocodeRepresentation === undefined &&

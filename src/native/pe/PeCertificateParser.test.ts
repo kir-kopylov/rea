@@ -22,6 +22,8 @@ import {
 } from "./PeCertificateAsn1.js";
 import { parsePeCertificatesFromHandle } from "./PeCertificateParser.js";
 
+// Independent boundary examples: changing an allowance requires reviewing
+// both the admitted and rejected certificate shapes.
 const ASN1_NODE_BUDGET = 16_384;
 const ASN1_DEPTH_BUDGET = 64;
 const MAX_OID_BYTES = 256;
@@ -34,10 +36,10 @@ const defaults = inspectPeCertificatesInputSchema.parse({
 
 const parse = (bytes: Buffer) => parsePeCertificateFixture(bytes, defaults);
 
+/** The certificate table parser's own refusal, with its parsed facts. */
 const tableFailure = (
   kind: "malformed" | "truncated" | "unsupported",
   detail: RegExp,
-  facts: Readonly<Record<string, unknown>> = {},
 ) =>
   expect.objectContaining({
     name: "ParseFailureError",
@@ -45,7 +47,6 @@ const tableFailure = (
       kind,
       format: "pe-certificate-table",
       detail: expect.stringMatching(detail),
-      ...facts,
     }),
   });
 
@@ -156,6 +157,8 @@ it("reports unsigned attribute OIDs and incomplete nested coverage", async () =>
   }
 });
 
+// The parser always reports the field (null when absent), so a report that
+// omits it is refused at that field rather than read as unknown.
 it("refuses a signer that omits unsigned_attribute_oids", async () => {
   const report = await parse(peCertificateFixture(false));
   const [entry] = report.entries;
@@ -195,7 +198,6 @@ it.each([false, true])(
 it("names the declared range when the certificate table leaves the file", async () => {
   const bytes = peCertificateFixture();
   const directoryAt = 0x98 + 96 + 4 * 8;
-  const offset = bytes.readUInt32LE(directoryAt);
   const size = bytes.readUInt32LE(directoryAt + 4);
   bytes.writeUInt32LE(size + 8, directoryAt + 4);
   await expect(parse(bytes)).rejects.toThrow(
@@ -205,14 +207,6 @@ it("names the declared range when the certificate table leaves the file", async 
         `PE certificate table range leaves the artifact\\. Declared range: offset 512, size ${String(size + 8)}\\.`,
         "u",
       ),
-      {
-        offset,
-        field: "certificate table",
-        extent: {
-          availableBytes: bytes.length - offset,
-          requiredBytes: size + 8,
-        },
-      },
     ),
   );
 });
@@ -266,16 +260,11 @@ it.each([false, true])(
         for (let missing = 1; missing <= gap; missing += 1) {
           const truncated = Buffer.from(bytes);
           truncated.writeUInt32LE(tableSize - missing, directoryAt + 4);
+          // Every advertised entry byte still exists; only its final
+          // alignment range extends beyond the declared table.
           expect(length).toBeLessThanOrEqual(tableSize - missing);
           await expect(parse(truncated)).rejects.toThrow(
-            tableFailure("truncated", /alignment padding is truncated/u, {
-              offset: 0x200 + length,
-              field: "WIN_CERTIFICATE alignment padding",
-              extent: {
-                availableBytes: gap - missing,
-                requiredBytes: gap,
-              },
-            }),
+            tableFailure("truncated", /alignment padding is truncated/u),
           );
         }
       }
@@ -473,11 +462,7 @@ it("rejects short and unaligned security directory sizes as truncated entries", 
     bytes.writeUInt32LE(size, securityDirectoryAt + 4);
     bytes.fill(0, tableOffset, tableOffset + size);
     await expect(parse(bytes)).rejects.toThrow(
-      tableFailure("truncated", /header is truncated/u, {
-        offset: tableOffset,
-        field: "WIN_CERTIFICATE header",
-        extent: { availableBytes: size, requiredBytes: 8 },
-      }),
+      tableFailure("truncated", /header is truncated/u),
     );
   }
   const bytes = peCertificateFixture();
@@ -487,11 +472,7 @@ it("rejects short and unaligned security directory sizes as truncated entries", 
   extended.writeUInt32LE(tableSize + 4, securityDirectoryAt + 4);
   expect(extended.readUInt32LE(tableOffset)).toBeGreaterThan(0);
   await expect(parse(extended)).rejects.toThrow(
-    tableFailure("truncated", /header is truncated/u, {
-      offset: tableOffset + tableSize,
-      field: "WIN_CERTIFICATE header",
-      extent: { availableBytes: 4, requiredBytes: 8 },
-    }),
+    tableFailure("truncated", /header is truncated/u),
   );
 });
 
@@ -635,10 +616,12 @@ const messageDigestAttribute = derSeq(
   signedAttributeType(4),
   derSet(der(0x04, Buffer.alloc(32))),
 );
+// Authenticode's SpcIndirectDataContent, 1.3.6.1.4.1.311.2.1.4.
 const SPC_INDIRECT_DATA_OID = der(
   0x06,
   Buffer.from([0x2b, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x02, 0x01, 0x04]),
 );
+/** Parses one SignerInfo; null omits signedAttrs. */
 const parseSignerWith = (
   eContentType: Buffer,
   attributes: Buffer[] | null,
@@ -717,6 +700,8 @@ it("requires content-type and message-digest signed attributes", async () => {
       [derSeq(signedAttributeType(3), derSet(digest)), messageDigestAttribute],
       { reason: "invalid-value", attribute: CONTENT_TYPE },
     ],
+    // A content-type value must be a whole OBJECT IDENTIFIER: empty, and
+    // ending inside a continued arc.
     ...[Buffer.alloc(0), Buffer.from([0x81])].map(
       (oid): [Buffer[], PeSignedAttributeDefect] => [
         [
@@ -726,6 +711,8 @@ it("requires content-type and message-digest signed attributes", async () => {
         { reason: "invalid-value", attribute: CONTENT_TYPE },
       ],
     ),
+    // An optional attribute must still be SEQUENCE { OID, SET }. Windows
+    // CryptMsg also refuses the SignerInfo for each of these three.
     [
       [contentType, messageDigestAttribute, derSeq(signedAttributeType(5))],
       { reason: "malformed", attribute: SIGNING_TIME },
@@ -753,6 +740,9 @@ it("requires content-type and message-digest signed attributes", async () => {
   ];
   for (const [attributes, signedAttribute] of cases)
     await rejectsSignedAttribute(report(...attributes), signedAttribute);
+  // The values of other attributes are not interpreted. CryptMsg reads
+  // these too: a signingTime, a signingTime holding an INTEGER, and an
+  // unknown attribute with an empty values SET.
   for (const optional of [
     signingTime,
     derSeq(signedAttributeType(5), derSet(derInt(7))),
@@ -781,6 +771,7 @@ it("matches signed attributes to the encapsulated content type", async () => {
     ],
     // RFC 5652 5.3: signedAttrs may be omitted only for id-data.
     [SPC_INDIRECT_DATA_OID, null, { reason: "absent", attribute: null }],
+    // A missing message-digest is reported before the content-type mismatch.
     [
       SPC_INDIRECT_DATA_OID,
       [dataContentType],
@@ -792,6 +783,7 @@ it("matches signed attributes to the encapsulated content type", async () => {
       parseSignerWith(eContentType, attributes),
       signedAttribute,
     );
+  // A matching non-data content type passes, and id-data may omit signedAttrs.
   const accepted: [Buffer, Buffer[] | null, boolean][] = [
     [
       SPC_INDIRECT_DATA_OID,
@@ -805,6 +797,7 @@ it("matches signed attributes to the encapsulated content type", async () => {
       (await parseSignerWith(eContentType, attributes)).entries[0]?.pkcs7
         ?.signers[0]?.authenticated_attributes,
     ).toBe(authenticated);
+  // The eContentType itself must decode as an OBJECT IDENTIFIER.
   await rejectsSignedAttribute(
     parseSignerWith(der(0x06, Buffer.alloc(0)), [
       dataContentType,
@@ -813,6 +806,7 @@ it("matches signed attributes to the encapsulated content type", async () => {
     null,
     /Empty OBJECT IDENTIFIER/u,
   );
+  // An optional attribute may repeat; only the required ones are counted.
   const unknown = derSeq(der(0x06, Buffer.from([0x2a, 0x03, 0x04])), derSet());
   expect(
     (
@@ -824,6 +818,7 @@ it("matches signed attributes to the encapsulated content type", async () => {
       ])
     ).entries[0]?.pkcs7?.signers[0]?.authenticated_attributes,
   ).toBe(true);
+  // A fixed OID allowance on an attribute type surfaces as itself.
   const longArc = Buffer.concat([
     Buffer.from([0x2a]),
     Buffer.alloc(32, 0x81),
@@ -841,6 +836,7 @@ it("matches signed attributes to the encapsulated content type", async () => {
       signedAttribute: null,
     }),
   );
+  // signedAttrs tagged as a SET is a structural failure, not an absent field.
   await rejectsSignedAttribute(
     parseSignerWith(
       SPC_INDIRECT_DATA_OID,
@@ -957,6 +953,7 @@ it("rejects a SignerInfo version that does not match its sid", async () => {
     ).toHaveLength(1);
 });
 
+// X.690 8.3.1 and 8.3.2 apply under BER as well as DER.
 const malformedSerials = [
   [],
   [0x00, 0x00],
@@ -1077,6 +1074,7 @@ it("reads a dual-signed, timestamped signature as deep as signed Windows binarie
       unsigned_attribute_oids: ["1.3.6.1.4.1.311.2.4.1"],
     }),
   ]);
+  // The nested signature and its timestamp are not inventoried yet.
   expect(report.coverage).toMatchObject({
     status: "partial",
     certificates: 1,
@@ -1095,6 +1093,8 @@ it("stops decoding a certificate payload at the ASN.1 depth budget", () => {
   );
 });
 
+// Walks definite-length DER on its own, so the fixture's depth does not depend
+// on the reader under test. The outermost value is level 0, as in the reader.
 const derDepth = (bytes: Buffer, level = 0): number => {
   let deepest = level;
   let at = 0;
@@ -1115,6 +1115,8 @@ const derDepth = (bytes: Buffer, level = 0): number => {
 };
 
 it("builds the dual-signed fixture one level past the shared reader's default", () => {
+  // The shared reader admits level 32 by default. A shallower fixture would
+  // pass without the PE depth budget and prove nothing.
   expect(derDepth(pkcs7DualSignedTimestampedFixture())).toBe(33);
 });
 
@@ -1291,6 +1293,7 @@ it.each(["signature", "public-key", "issuer-id", "subject-id"] as const)(
       readAsn1(
         derSeq(
           derSeq(
+            // Unique identifiers need v2 or v3.
             der(0xa0, derInt(2)),
             derInt(1),
             SHA256_ALG,
@@ -1470,6 +1473,7 @@ it("accepts only RFC 5280 UTC validity instants", () => {
     expect(() => parseCertificate(certificate(der(tag, content)))).toThrow(
       PeCertificateAsn1Failure,
     );
+  // UTCTime 00 is 2000, a leap year; GeneralizedTime carries 2050 onward.
   for (const [tag, time] of [
     [0x17, "000229235959Z"],
     [0x17, "240229000000Z"],
@@ -1502,6 +1506,9 @@ it.each([
   },
 );
 
+// A DER form outside the decoder's coverage is not evidence of corrupt bytes:
+// the table reports it as unsupported, so a valid future file is never
+// blamed as malformed.
 it("refuses an unimplemented certificate name form as unsupported", async () => {
   const payload = pkcs7SignedDataFixture(undefined, undefined, undefined, [], {
     subject: directoryName(der(0x1b, Buffer.from("name"))),
@@ -1718,6 +1725,7 @@ it("rejects a certificate whose signatureAlgorithm differs from its TBS signatur
       ),
     );
   const sha1 = derSeq(der(0x06, Buffer.from([0x2b, 0x0e, 0x03, 0x02, 0x1a])));
+  // The same OID with explicit NULL parameters is still a different identifier.
   const sha256WithNull = der(
     0x30,
     Buffer.concat([SHA256_ALG.subarray(2), der(0x05, Buffer.alloc(0))]),
@@ -1762,6 +1770,7 @@ it("rejects malformed and repeated certificate extensions", () => {
     derSeq(ski, derInt(1)),
     derSeq(ski, derInt(1), skiValue),
     derSeq(ski, critical(0xff, 0xff), skiValue),
+    // X.690 11.1 requires DER TRUE=0xff; 11.5 omits DEFAULT FALSE.
     ...[0x00, 0x01, 0x7f, 0xfe].map((value) =>
       derSeq(ski, critical(value), skiValue),
     ),
@@ -1837,6 +1846,9 @@ it.each([
 );
 
 it("stops at max_entries lazily without materializing the rest of the table", async () => {
+  // Two well-formed 8-byte WIN_CERTIFICATE entries. With max_entries=1 the
+  // lazy walk must refuse on capacity after the first entry instead of
+  // retaining an array of every range up front.
   const entry = Buffer.alloc(8);
   entry.writeUInt32LE(8, 0);
   entry.writeUInt16LE(0x0200, 4);

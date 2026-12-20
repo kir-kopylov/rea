@@ -30,6 +30,7 @@ import type {
   JavaScriptFindingContext,
 } from "./javascriptStaticAnalysisState.js";
 
+/** Inspect Electron IPC operations and validation candidates. */
 export const inspectElectronIpcNode = (
   node: t.Node,
   context: JavaScriptFindingContext,
@@ -128,6 +129,11 @@ const inspectIpcCall = (
   });
 };
 
+/**
+ * Resolve lexical values for direct sites left to the syntax pass. Wrapper
+ * reconciliation owns replacements, guarded channels and per-invocation
+ * registrations, so a known channel never absorbs one of those registrations.
+ */
 export const finishElectronIpcChannels = (
   accumulator: JavaScriptAnalysisAccumulator,
   state: JavaScriptSemanticAnalysisState,

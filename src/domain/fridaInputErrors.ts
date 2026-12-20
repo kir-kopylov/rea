@@ -3,6 +3,11 @@ import {
   AnalysisInputError,
 } from "./analysisErrorCore.js";
 
+/**
+ * A session ID that names no Frida session this server holds. The ID
+ * satisfies the input contract, so the refusal names the lifecycle tools
+ * rather than schema guidance.
+ */
 export const unknownFridaSession = (
   operation: string,
   sessionId: string,
@@ -24,6 +29,10 @@ export const unknownFridaSession = (
     ],
   );
 
+/**
+ * A retained session whose target detached. It accepts no more scripts or
+ * resumes, but still holds captured messages and needs an explicit close.
+ */
 export const detachedFridaSession = (
   operation: string,
   sessionId: string,
@@ -36,6 +45,7 @@ export const detachedFridaSession = (
   });
 };
 
+/** A script ID that names no loaded script in the selected session. */
 export const unknownFridaScript = (
   operation: string,
   scriptId: string,

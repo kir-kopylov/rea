@@ -30,7 +30,7 @@ import {
 } from "../domain/uimageFormat.js";
 
 const PAYLOAD_PATH = "payload.bin";
-const CRC_READ_BYTES = 256 * 1024;
+const READ_CHUNK_BYTES = 64 * 1024;
 type UImageEntry = PositionalArtifactEntry & {
   readonly formatMetadata: UImageEntryMetadata;
 };
@@ -103,16 +103,11 @@ export class UImageArtifactReader extends PositionalArtifactReader<UImageMetadat
       dataCrc32 = crc32(tablePrefix);
       read = tablePrefix.length;
     }
-    const scratch = Buffer.allocUnsafe(
-      Math.min(CRC_READ_BYTES, header.payloadSize - read),
-    );
     while (read < header.payloadSize) {
       this.assertOpen(signal);
-      const length = Math.min(scratch.length, header.payloadSize - read);
       const chunk = await readBytes(
         UIMAGE_HEADER_SIZE + read,
-        length,
-        length === scratch.length ? scratch : scratch.subarray(0, length),
+        Math.min(READ_CHUNK_BYTES, header.payloadSize - read),
       );
       dataCrc32 = crc32(chunk, dataCrc32);
       read += chunk.length;
@@ -166,21 +161,13 @@ const uImageCoverage = (
 
 const formatFailure = malformedArtifactFor("uimage", "uImage");
 
-const parseFailure = (failure: UImageParseError): ArtifactReaderFailure => {
-  if (failure._tag === "UImageCapacityFailure")
-    return new ArtifactReaderFailure("limit", failure.message, {
-      boundary: "capacity",
-      cause: failure,
-    });
-  if (failure._tag === "UImageTruncatedFailure")
-    return truncatedArtifact("uimage", failure.message, {
-      offset: 0,
-      field: "header",
-      availableBytes: failure.availableBytes,
-      requiredBytes: failure.requiredBytes,
-    });
-  return formatFailure(failure.message, { cause: failure });
-};
+const parseFailure = (failure: UImageParseError): ArtifactReaderFailure =>
+  failure._tag === "UImageCapacityFailure"
+    ? new ArtifactReaderFailure("limit", failure.message, {
+        boundary: "capacity",
+        cause: failure,
+      })
+    : formatFailure(failure.message, { cause: failure });
 
 const entryFor = (
   role: "payload" | "sub-image",

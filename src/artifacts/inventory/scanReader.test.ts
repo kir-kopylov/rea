@@ -6,9 +6,7 @@ import {
   type ArtifactEntry,
   type ArtifactReader,
 } from "../../resources/ArtifactReader.js";
-import type { ArtifactOccurrence } from "../../domain/artifactGraph.js";
 import { scanReader } from "./scanReader.js";
-import type { ArtifactInventoryBoundEntry } from "./types.js";
 
 it.each(["entries", "declared bytes", "unknown bytes", "understated bytes"])(
   "bounds inventory acquisition by %s and retains completed members",
@@ -52,10 +50,6 @@ it.each(["entries", "declared bytes", "unknown bytes", "understated bytes"])(
       provenance: () => [],
       async close() {},
     };
-    const boundEntries = new Map<
-      ArtifactOccurrence,
-      ArtifactInventoryBoundEntry
-    >();
     const result = await scanReader(
       reader,
       [reader],
@@ -66,12 +60,8 @@ it.each(["entries", "declared bytes", "unknown bytes", "understated bytes"])(
         maximumEntries: scenario === "entries" ? 1 : 10,
         maximumBytes: 2,
       },
-      boundEntries,
     );
     expect(result.occurrences).toHaveLength(1);
-    expect(boundEntries).toEqual(
-      new Map([[result.occurrences[0]!, { reader, entry }]]),
-    );
     expect(result.occurrences[0]?.hash_status).toBe("verified");
     expect(result.traversal.status).toBe("unknown");
     expect(opened).toBe(

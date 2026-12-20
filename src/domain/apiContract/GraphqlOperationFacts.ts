@@ -149,7 +149,6 @@ export function* collectGraphqlOperationFacts(
         "operations",
         graphqlSource(input.artifact, "operations", definition),
       );
-      yield;
       continue;
     }
     const source = graphqlSource(input.artifact, "operations", definition);

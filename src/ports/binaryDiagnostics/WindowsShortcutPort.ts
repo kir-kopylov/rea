@@ -9,6 +9,7 @@ import type {
 } from "../../domain/native/windowsShortcut.js";
 import type { Result } from "../../domain/result.js";
 
+/** Stable read and Shell Link decoding, independent of a disassembler session. */
 export interface WindowsShortcutPort {
   readonly identity: ProviderIdentity;
   close?(): Promise<void>;

@@ -137,32 +137,14 @@ const MAX_OBJECT_TABLE_ENTRIES = 200_000;
 const MAX_VALUES_PER_SCAN = 200_000;
 const MAX_REFERENCE_EDGES = 200_000;
 
-const countNestedValues = (
-  pending: JsonValue[],
-  selects: (value: object) => boolean,
-): number => {
-  let count = 0;
-  for (let item = pending.pop(); item !== undefined; item = pending.pop()) {
-    if (item === null || typeof item !== "object") continue;
-    if (selects(item)) count += 1;
-    else
-      for (const child of Array.isArray(item) ? item : Object.values(item))
-        pending.push(child);
-  }
-  return count;
-};
-
 export const projectKeyedArchive = (
   value: unknown,
   selection: { root?: string | undefined; offset: number; limit: number },
 ) => {
   const wrappedScalars = new WeakSet<object>();
-  const decodedIntegers = new Map<object, string>();
-  const projected = projectPlistValue(value, (scalar) => {
-    wrappedScalars.add(scalar);
-    if (scalar.$plist_type === "integer" && typeof scalar.decimal === "string")
-      decodedIntegers.set(scalar, scalar.decimal);
-  });
+  const projected = projectPlistValue(value, (scalar) =>
+    wrappedScalars.add(scalar),
+  );
   const archive = record(projected.value, wrappedScalars);
   const archiver = keyedArchiver(archive, wrappedScalars);
   if (archive === undefined || archiver === undefined)
@@ -322,14 +304,6 @@ export const projectKeyedArchive = (
     negativeZeroRealCount: projected.negativeZeroRealCount,
     unknownDateCount: projected.unknownDateCount,
     unknownScalarCount: projected.unknownScalarCount,
-    decodedIntegerDecimals: [...decodedIntegers.values()],
-    emittedDecodedIntegerCount:
-      decodedIntegers.size === 0
-        ? 0
-        : countNestedValues(
-            [...Object.values(roots), ...page.map((object) => object.value)],
-            (item) => decodedIntegers.has(item),
-          ),
     archiver,
     roots,
     objects: page,

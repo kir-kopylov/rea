@@ -1,3 +1,4 @@
+/** An immutable persistent binary trie over one state's binding identities. */
 export type SemanticDependencyProof =
   | true
   | {
@@ -12,7 +13,15 @@ interface SemanticDependencyLayout {
   readonly height: number;
 }
 
+/**
+ * Identity layout belongs to the indexed state, not to a query or its effects.
+ * Every proof has the same height. Union shares unchanged branches, so aliases
+ * add a path rather than copying their dependency's transitive membership set.
+ */
 export class SemanticDependencyProofs {
+  // Proofs are immutable; the same pair always produces the same union.
+  // This cache belongs to one query, while its immutable identity layout is
+  // shared across queries. Weak keys also release unused pairs within a query.
   private readonly unions = new WeakMap<
     Exclude<SemanticDependencyProof, boolean | undefined>,
     WeakMap<
@@ -32,6 +41,7 @@ export class SemanticDependencyProofs {
     });
   }
 
+  /** Share identity proofs while retaining unions for only one query. */
   forQuery(): SemanticDependencyProofs {
     return new SemanticDependencyProofs(this.layout);
   }

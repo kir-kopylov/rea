@@ -16,6 +16,7 @@ const swiftStringLiteralFields = {
   ),
 };
 
+/** A Swift String literal decoded from the two words of its ABI value, not a data reference. */
 export const swiftSmallStringLiteralSchema = z.strictObject({
   ...swiftStringLiteralFields,
   representation: z
@@ -49,6 +50,7 @@ const swiftStringLiteralOmissionFields = {
   words: swiftStringLiteralFields.words,
 };
 
+/** A Swift literal candidate omitted because decoding capacity or control flow left it unknown. */
 export const swiftSmallStringLiteralOmissionSchema = z.strictObject({
   ...swiftStringLiteralOmissionFields,
   representation: z.literal("small"),

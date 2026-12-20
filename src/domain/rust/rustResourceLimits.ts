@@ -4,6 +4,7 @@ import {
   resolveProducerLimits,
 } from "../producerResourceLimits.js";
 
+/** Defaults for complete offline Rust input and report admission. */
 export const RUST_PRODUCER_DEFAULTS = {
   input_bytes: 2 * 1024 * 1024 * 1024,
   output_bytes: 8 * 1024 * 1024,

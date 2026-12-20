@@ -12,6 +12,7 @@ import type {
   OmittedFieldAccessReason,
 } from "./managedApplicationGraphCoverage.js";
 
+/** Opcodes that transfer control to their method operand. */
 const CALL_OPCODES = new Set(["call", "callvirt", "newobj", "jmp"]);
 
 const FIELD_ACCESS_KINDS = new Map([
@@ -27,6 +28,7 @@ const FIELD_ACCESS_KINDS = new Map([
 const isMemberReference = (token: string): boolean =>
   token.toLowerCase().startsWith("0x0a");
 
+/** Sites of one source-target relationship, counted by opcode. */
 interface AggregatedRelation {
   readonly source: ApplicationNode;
   readonly target: ApplicationNode;
@@ -58,6 +60,10 @@ const siteProperties = (opcodes: ReadonlyMap<string, number>) => {
   };
 };
 
+/**
+ * Project in-module call and field-access sites from member Evidence as one
+ * edge per source and target, counting every other site by reason.
+ */
 export const addMemberRelations = (
   state: GraphBuildState,
   parsed: ParsedManagedGraphInput,
@@ -95,6 +101,7 @@ export const addMemberRelations = (
       callSites["absent-node"]++;
       continue;
     }
+    // Graph edges cannot be self-loops, so recursion is counted instead.
     if (caller === target) {
       callSites["self-call"]++;
       continue;
@@ -171,6 +178,7 @@ const describeOmissions = (counts: Readonly<Record<string, number>>): string =>
     )
     .join(", ");
 
+/** Name each omitted site class so the graph never reads as complete. */
 export const relationOmissionLimitations = (
   omissions: ManagedRelationOmissions | null,
 ): string[] => {

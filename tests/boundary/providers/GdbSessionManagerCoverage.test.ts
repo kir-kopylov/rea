@@ -152,6 +152,8 @@ it.each([
   expect(commandMayChangeInferiorOutput(command)).toBe(expected);
 });
 
+// GDB's built-in aliases are full commands, not abbreviations of python,
+// source or define (#5098); ambiguous and true abbreviations stay refused.
 it.each([
   ["p 1", false],
   ["print 1", false],
@@ -677,6 +679,7 @@ it("rejects GDB commands queued behind a session close", async () => {
       );
   });
   const manager = managerWithFakeSpawner(fake.spawnProcess, {
+    // The child exit event can arrive after stop reports success.
     stopProcess: async () => ({
       status: "stopped",
       inferior: { state: "none_observed" },
@@ -752,6 +755,7 @@ it.each(["close", "retryCleanupFailures"] as const)(
         diagnostics: { session_stop: "close-requested" },
       },
     };
+    // Finish the barrier before assertions so a regression cannot strand teardown.
     const duringStop = manager.execute(id, "run");
     finishStop();
     const closed = await closing;
@@ -990,6 +994,7 @@ it.each(["error", "close"] as const)(
         debugger_cleanup: "inferior-state-unknown",
         session_stop: "input-stream-failure",
       });
+      // The stream's own error stays in the diagnosis.
       if (event === "error")
         expect(failed.error.message).toContain("simulated stdin failure");
     }
@@ -1057,6 +1062,8 @@ it("reports process exit rather than protocol failure when stdin closes afterwar
       },
     },
   });
+  // Process-exit Evidence is returned only after the owned debugger stop is
+  // confirmed; stdin closing afterward must not bypass cleanup settlement.
   expect(stopCalls).toBe(1);
 });
 
@@ -1733,6 +1740,8 @@ it.each([
       } else {
         child.stdout.write(`${token}^done\n`);
       }
+      // The MI response is complete, but the startup continuation has not yet
+      // observed it. This exercises cancellation between, not during, requests.
       if (failure === "cancel" && command.includes("auto-load off"))
         controller.abort();
     });
@@ -1768,6 +1777,7 @@ it.each([
     expect(started.error.cleanup).toMatchObject({
       reason: "simulated startup stop uncertainty",
     });
+    // The returned startup failure itself names why cleanup is incomplete.
     expect(started.error.diagnostics).toMatchObject({
       debugger_cleanup: "stop-failed",
     });
@@ -1828,6 +1838,7 @@ it.each([
   {
     code: "E2BIG",
     tag: "AnalysisResourceConstraintError",
+    // GDB's arguments are fixed, so the repair names the environment.
     projected: { code: "resource_constraint", retryable: false },
     boundary: "provider-launch",
     facts: { oversized_launch_input: "environment" },
@@ -2294,6 +2305,7 @@ it("rejects the command queued behind a timed-out GDB request", async () => {
   const queued = manager.execute(started.value.session_id, "after-timeout");
   const firstResult = await first;
   expect(firstResult.ok).toBe(false);
+  // The timed-out command's own failure names why the session stopped.
   if (!firstResult.ok)
     expect(firstResult.error).toMatchObject({
       _tag: "AnalysisCapabilityUnavailableError",
@@ -2378,6 +2390,7 @@ it("retains a multi-run console command through its completion query before disp
   expect(result.value.evidence.normalized_result).toMatchObject({
     console: result.value.result.console,
   });
+  // The session launches no file, so its target stays unknown.
   expect(result.value.evidence.subject.identity).toEqual({
     kind: "session",
     session_kind: "gdb",
@@ -2860,6 +2873,9 @@ it("keeps the verified sink across the read-only show inferior-tty inspection", 
   });
   expect(commands).toContain('-interpreter-exec console "show inferior-tty"');
 
+  // The MI form is a defensive exemption: REA's own MI calls do not route
+  // through this user-command gate, and the console interpreter may reject
+  // the text outright. The gate must still leave the verified flag alone.
   const inspectedMi = await manager.execute(
     started.value.session_id,
     "-inferior-tty-show",
@@ -3068,6 +3084,8 @@ it("retains ownership when manual close receives a truncated empty inferior list
     if (command.includes("list-thread-groups")) {
       const child = fake.children[0];
       if (child === undefined) return;
+      // Keep each MI record below the per-line ceiling while exceeding the
+      // per-command byte budget before the apparently empty result arrives.
       for (let index = 0; index < 17; index += 1)
         child.stdout.write(`~"${"x".repeat(1_000_000)}"\n`);
       child.stdout.write(`${token}^done,groups=[]\n`);
@@ -3438,6 +3456,7 @@ it.each(["tagged", "unexpected"] as const)(
             inferior: { state: "none_observed" },
           });
         }
+        // Include synchronous throws at this injected provider boundary.
         throw failureKind === "tagged"
           ? new AnalysisTimeoutError("foreign_cleanup", 17)
           : new Error("unexpected cleanup failure");
@@ -4082,9 +4101,11 @@ it.each(["incomplete", "rejected"] as const)(
           };
         }
         if (stopCalls === 3) {
+          // Simulate later owner verification after recovery completed.
           fake.children[0]?.exit(0, null);
           return { status: "stopped", inferior: { state: "none_observed" } };
         }
+        // That simulated verification stands for later stops of the session.
         if (stopCalls > 3)
           return {
             status: "already_exited",
@@ -4155,6 +4176,8 @@ it.each(["incomplete", "rejected"] as const)(
     expect((await manager.retryCleanupFailures()).ok).toBe(true);
     expect(stopCalls).toBe(3);
     if (!failed.ok) expect(failed.error.cleanupIncomplete).toBe(false);
+    // The caller still holds the published ID, so the diagnosis outlives
+    // cleanup until close_gdb_session releases it.
     expect(manager.status(started.value.session_id)).toMatchObject({
       state: "closed",
       closed_reason_code: "input-stream-failure",

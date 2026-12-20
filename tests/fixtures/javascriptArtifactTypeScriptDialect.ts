@@ -49,6 +49,7 @@ export const typeScriptDialectCases = [
   { path: "component.jsx", ...jsxImport },
 ] as const;
 
+/** Establish syntax and emitted bytes with the actual locked native compiler. */
 export const expectValidTypeScriptInput = async (
   path: string,
   source: string,
@@ -61,6 +62,8 @@ export const expectValidTypeScriptInput = async (
     writeFile(join(directory, "dep.js"), "export const dependency = true;"),
   ]);
   const output = join(directory, "emitted");
+  // --noCheck isolates syntax/emit from ambient React/Node/module type facts.
+  // This supplemental oracle does not claim complete TypeScript type validity.
   const commands = await createVerifierCommands();
   onTestFinished(() => commands.close());
   await withVerifierCleanup(
@@ -102,6 +105,7 @@ export const expectValidTypeScriptInput = async (
   ).toEqual([]);
 };
 
+/** Build actual directory or ASAR input without evaluating any source. */
 export const createTypeScriptDialectArtifact = async (
   format: "directory" | "asar",
   cases: readonly (typeof typeScriptDialectCases)[number][],
@@ -121,6 +125,7 @@ export const createTypeScriptDialectArtifact = async (
   return archive;
 };
 
+/** Compare digest-bound graph evidence with the producer's actual reference. */
 export const expectTypeScriptDialectReference = (
   graph: JavaScriptApplicationGraph,
   fixture: (typeof typeScriptDialectCases)[number],

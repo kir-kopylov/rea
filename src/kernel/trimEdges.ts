@@ -1,3 +1,8 @@
+/**
+ * Find the inner slice bounds after skipping leading and trailing runs matching
+ * `predicate` in a single linear pass from each edge, avoiding quadratic `$`
+ * regex backtracking on long interior runs.
+ */
 export const edgeSpan = (
   value: string,
   predicate: (character: string) => boolean,
@@ -9,6 +14,7 @@ export const edgeSpan = (
   return { start, end };
 };
 
+/** Remove a trailing run of characters matching `predicate` in one backward scan. */
 export const trimTrailing = (
   value: string,
   predicate: (character: string) => boolean,
@@ -18,6 +24,7 @@ export const trimTrailing = (
   return end === value.length ? value : value.slice(0, end);
 };
 
+/** Remove leading and trailing runs of characters matching `predicate` in linear time. */
 export const trimEdges = (
   value: string,
   predicate: (character: string) => boolean,

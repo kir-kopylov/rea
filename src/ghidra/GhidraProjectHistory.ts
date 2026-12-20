@@ -3,6 +3,7 @@ import type { AnalysisProfileCommitment } from "../domain/analysisProfile.js";
 import { createEvidence, type Evidence } from "../domain/evidence.js";
 import type { GhidraSessionInfo } from "./GhidraSessionValues.js";
 
+/** Preserve saved Program reports once as historical facts, not fresh overrides. */
 export const ghidraProjectHistoryEvidence = (
   target: BinaryTarget,
   profile: AnalysisProfileCommitment,

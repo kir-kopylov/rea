@@ -2,6 +2,7 @@ import { err, ok, type Result } from "../../domain/result.js";
 import { errorMessage } from "../../kernel/errorMessage.js";
 import { reportedSystemCode } from "../../kernel/reportedSystemCode.js";
 
+/** Parsed listener failure facts for recovery guidance. */
 export type StreamableHttpListenFailure =
   | {
       readonly kind: "host_allowlist";
@@ -34,6 +35,7 @@ export type StreamableHttpListenClassification = Result<
   UnclassifiedStreamableHttpListenFailure
 >;
 
+/** Classify configuration and native listener failures once, at their owning boundary. */
 const classify = (cause: unknown): StreamableHttpListenClassification => {
   if (cause instanceof StreamableHttpHostAllowlistError)
     return ok(cause.failure);
@@ -61,6 +63,7 @@ const classify = (cause: unknown): StreamableHttpListenClassification => {
   }
 };
 
+/** A declaration failure, distinct from an operating-system bind failure. */
 export class StreamableHttpHostAllowlistError extends Error {
   readonly failure: Extract<
     StreamableHttpListenFailure,
@@ -75,6 +78,7 @@ export class StreamableHttpHostAllowlistError extends Error {
   }
 }
 
+/** Recovery belongs to the parsed failure owner, shared by CLI and MCP. */
 const listenerRemediation = (
   classification: StreamableHttpListenClassification,
 ): string => {
@@ -96,6 +100,7 @@ const listenerRemediation = (
 
 export type StreamableHttpListenPhase = "startup" | "serving";
 
+/** Listener failure retaining its native cause, phase, and parsed recovery facts. */
 export class StreamableHttpListenError extends Error {
   override readonly name = "StreamableHttpListenError";
   readonly classification: StreamableHttpListenClassification;

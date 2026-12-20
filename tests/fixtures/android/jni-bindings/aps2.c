@@ -1,3 +1,4 @@
+/* Freestanding static-layout witness: never loaded, registered or invoked. */
 struct NativeMethod { const char *name; const char *signature; void (*function)(void); };
 static void first(void) {}
 static void second(void) {}

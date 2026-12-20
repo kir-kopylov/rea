@@ -330,6 +330,7 @@ it("retains the independent run slot until an unproven stop is resolved", async 
     await queued;
     restoreAcquire();
     restoreAcquire = undefined;
+    // Close refuses because of the held decompile, and names what it retains.
     expect(
       parseMcpToolError(await call("close_binary", {})).error,
     ).toMatchObject({

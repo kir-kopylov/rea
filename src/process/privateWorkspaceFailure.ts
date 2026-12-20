@@ -5,6 +5,7 @@ import { ProviderAdapterError } from "../domain/providerAdapterError.js";
 import { errorMessage } from "../kernel/errorMessage.js";
 import { hostDescriptorPressure } from "./hostDescriptorPressure.js";
 
+/** Host storage exhaustion; only these errors establish a storage constraint. */
 const STORAGE_EXHAUSTION_CODES: ReadonlySet<string> = new Set([
   "ENOSPC",
   "EDQUOT",
@@ -15,6 +16,15 @@ const systemPath = (cause: unknown): string | null =>
     ? cause.path
     : null;
 
+/**
+ * Project a filesystem failure while allocating or writing a provider-owned
+ * private analysis workspace.
+ *
+ * Storage exhaustion and file-size refusal are resource constraints. Every
+ * other failure, such as a denied, read-only, missing or non-directory
+ * temporary parent, is an unusable workspace location: it keeps its system
+ * code and failing path instead of being reported as an exceeded allowance.
+ */
 export const privateWorkspaceFailure = (
   providerId: string,
   operation: string,
@@ -23,6 +33,7 @@ export const privateWorkspaceFailure = (
 ): AnalysisError => {
   const code = systemCodeFromError(cause) ?? null;
   const path = systemPath(cause) ?? workspacePath;
+  // Descriptor exhaustion leaves the workspace location usable.
   const pressure = hostDescriptorPressure(operation, cause, {
     workspace_path: workspacePath,
     path,
@@ -37,6 +48,7 @@ export const privateWorkspaceFailure = (
       { workspace_path: workspacePath, path, system_code: code },
       {
         cause,
+        // EFBIG is a file-size refusal, so the worker file-size recovery applies.
         ...(STORAGE_EXHAUSTION_CODES.has(code)
           ? {
               remediationAction:

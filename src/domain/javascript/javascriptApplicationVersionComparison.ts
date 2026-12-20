@@ -12,6 +12,7 @@ import type { ApplicationGraphComparisonSource } from "./javascriptApplicationGr
 import { classifyJavaScriptApplicationVersions } from "./javascriptApplicationVersionItems.js";
 import { matchJavaScriptApplicationVersions } from "./javascriptApplicationVersionKeys.js";
 
+/** Pure inputs after application-layer Evidence authentication. */
 export interface ApplicationVersionComparisonProjectionInput {
   readonly left: ApplicationGraphComparisonSource;
   readonly right: ApplicationGraphComparisonSource;
@@ -19,6 +20,7 @@ export interface ApplicationVersionComparisonProjectionInput {
   readonly rightNativeEvidence: readonly Evidence[];
 }
 
+/** Compare application entities with ordered unique-only identity tiers. */
 export const compareJavaScriptApplicationVersions = (
   input: ApplicationVersionComparisonProjectionInput,
 ): ApplicationVersionComparisonResult => {

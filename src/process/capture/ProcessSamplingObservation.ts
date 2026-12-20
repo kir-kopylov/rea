@@ -11,6 +11,7 @@ import {
 import { ProcessRunTokenReadError } from "../ProcessRunTokenObservations.js";
 import { err, ok, type Result } from "../../domain/result.js";
 
+/** Settled sampling facts are neutral; each consumer owns its error presentation and cleanup. */
 export class SamplingReadBatchFailure extends AggregateError {
   readonly #outcomes: readonly PromiseSettledResult<unknown>[];
   readonly #inspectionFailures: readonly ProcessInspectionFailure[];
@@ -48,6 +49,7 @@ export class SamplingReadBatchFailure extends AggregateError {
   }
 }
 
+/** Only the direct lower fact or this owner's explicit settled vector transfers inspection facts. */
 export const samplingInspectionFailures = (
   cause: unknown,
 ): readonly ProcessInspectionFailure[] =>
@@ -71,6 +73,7 @@ export async function settleSamplingReads(
   );
 }
 
+/** Retain a count, first failure and interruption fact with their observations. */
 export interface SamplingDiagnostics {
   readonly count: number;
   readonly first: string | null;
@@ -113,12 +116,14 @@ export const samplingFailure = (diagnostic: string): SamplingDiagnostics => ({
   interrupted: false,
 });
 
+/** An interrupted attempt left an observation or declared traversal unfinished. */
 export const samplingInterrupted = (): SamplingDiagnostics => ({
   count: 0,
   first: null,
   interrupted: true,
 });
 
+/** Settle each issued read, including peers still completing after shutdown. */
 export const readSamplingSource = async <T>(
   source: string,
   signal: AbortSignal,
@@ -175,6 +180,7 @@ export const samplingReadObservation = <T>(
             : samplingFailure(result.error.diagnostic),
       );
 
+/** Missing procfs entries are expected exit races; denied reads stay unknown. */
 export const readProcSamplingSource = async <T>(
   path: string,
   signal: AbortSignal,

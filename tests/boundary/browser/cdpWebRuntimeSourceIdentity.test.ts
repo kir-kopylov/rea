@@ -137,6 +137,8 @@ it.each(
       const result = await provider.observeExecution(
         observeWebExecutionInputSchema.parse({
           ...scope,
+          // This fixture sends a real WebSocket event after the armed receipt.
+          // Leave room for transport delivery on a shared CI runner.
           observation_ms: 100,
         }),
         {

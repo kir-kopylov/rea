@@ -1,3 +1,4 @@
+/** Identities of the captured-source interpretation workflows. */
 export const WEB_SOURCE_LOCATION_PROVIDER = {
   id: "rea-web-source-location",
   name: "REA captured source-map point trace",

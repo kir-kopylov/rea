@@ -35,6 +35,7 @@ describe("HopperClient restart", () => {
 
     const restarted = await client.start();
     expect(launcher.processes).toHaveLength(2);
+    // The restart reports the new bridge process, not the closed one.
     expect(restarted).toEqual({
       ok: true,
       value: {

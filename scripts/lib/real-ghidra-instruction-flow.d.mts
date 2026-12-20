@@ -1,5 +1,6 @@
 import type { BinaryTarget } from "../../src/domain/binaryTargetTypes.js";
 
+/** Check source-owned inventory controls using independently parsed target facts. */
 export function verifyGhidraInstructionFlow(
   call: (
     operation: string,

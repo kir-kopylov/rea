@@ -20,10 +20,7 @@ import {
 
 const table = (parts: readonly EspPartitionFixture[]): EspPartitionTable => {
   const decoded = decodeEspPartitionTable(partitionTable(parts));
-  if (!decoded.ok)
-    throw typeof decoded.error === "string"
-      ? new Error(decoded.error)
-      : decoded.error;
+  if (!decoded.ok) throw new Error(decoded.error);
   return decoded.value;
 };
 
@@ -77,6 +74,7 @@ describe("ESP flash layout plans", () => {
       { label: "dup", type: 1, subtype: 2, offset: 0xa000, size: 0x1000 },
       { label: "dup", type: 1, subtype: 2, offset: 0xb000, size: 0x1000 },
       { label: "7", type: 1, subtype: 2, offset: 0xc000, size: 0x1000 },
+      // Case-insensitive file systems would extract these to one file.
       { label: "Data", type: 1, subtype: 2, offset: 0xd000, size: 0x1000 },
       { label: "data", type: 1, subtype: 2, offset: 0xe000, size: 0x1000 },
     ];
@@ -163,6 +161,7 @@ describe("ESP flash layout plans", () => {
       ["partition-table.bin", 0x7000, 0x1000],
       ["partitions/app.bin", 0xf000, 0x1_0000],
       ["partitions/cut.bin", 0x2_f000, 0x9000],
+      // Past the end of the file: an entry holding none of its bytes.
       ["partitions/gone.bin", 0xf_f000, 0],
     ]);
     expect(plan.limitations).toEqual([
@@ -267,6 +266,7 @@ describe("ESP flash layout partition paths", () => {
       "lpt9",
       "aux.cfg",
       "prn.",
+      // Names that only begin like a device name stay names.
       "console",
       "com10",
       "nul_data",
@@ -301,6 +301,7 @@ describe("ESP flash layout coverage", () => {
       otadataRecords: [],
       gapFirstUnerased: erasedGaps(plan.gaps.length),
     });
+    // ota_0 is cut short and ota_1 lies past the end; both are entries.
     expect(
       cut.regions.slice(-2).map(({ path, available }) => [path, available]),
     ).toEqual([
@@ -308,6 +309,8 @@ describe("ESP flash layout coverage", () => {
       ["partitions/ota_1.bin", 0],
     ]);
     expect(finishEspFlashLayout(cut, reads(cut)).coverage).toBe("complete");
+    // A partition before the dump's first byte has no entry, so coverage is
+    // unknown even with the bootloader located.
     const later = fixturePlan({
       fileSize: 0x3_f000,
       origin: { value: 0x1000, source: "caller" },
@@ -417,10 +420,7 @@ describe("ESP flash layout otadata", () => {
     const decoded = decodeEspPartitionTable(
       partitionTable(TWO_OTA_PARTITIONS, { md5: "corrupt" }),
     );
-    if (!decoded.ok)
-      throw typeof decoded.error === "string"
-        ? new Error(decoded.error)
-        : decoded.error;
+    if (!decoded.ok) throw new Error(decoded.error);
     expect(decoded.value.limitations).toEqual([
       expect.stringMatching(/MD5.*0xc0.*does not match.*bootloader rejects/iu),
     ]);
@@ -506,6 +506,7 @@ describe("ESP flash layout facts", () => {
       running_partition: "unknown",
     });
     expect(facts.coverage).toBe("complete");
+    // A factory-only table selects its factory app without otadata.
     const withoutOtadata = fixturePlan({
       table: table(
         TWO_OTA_PARTITIONS.filter(({ label }) =>
@@ -526,6 +527,7 @@ describe("ESP flash layout facts", () => {
 
   it("projects a partition's declaration with ESP-IDF names and where it is written", () => {
     const [nvs] = table(TWO_OTA_PARTITIONS).partitions;
+    // A partition the dump holds none of has no observed bytes.
     expect(espFlashPartitionFacts(nvs!)).toEqual({
       kind: "esp-flash-partition",
       index: 0,

@@ -127,6 +127,8 @@ const readDevice = (
   const first = fields.word(0, 64);
   const bytes = fields.word(16, 64);
   const sectors = bytes / SECTOR;
+  // `first == sectors` names the sector just past the device. A linear
+  // extent has a non-zero length, so that sector is not a usable start.
   if (
     bytes === 0n ||
     bytes % SECTOR !== 0n ||
@@ -222,6 +224,8 @@ const readExtent = (
       offset + 12,
     );
   const physical = physicalSector * SECTOR;
+  // A short capture affects byte availability, while the checked device
+  // bounds above determine whether this mapping is valid metadata.
   const imageRangeStatus =
     rawFileSize === null || deviceIndex !== 0
       ? "not-in-image"
@@ -265,10 +269,7 @@ export const readSuperPartitions = (
     readonly logicalBlockSize: number;
   },
   minorVersion: number,
-): {
-  readonly partitions: SuperPartition[];
-  readonly superDeviceBytes: bigint;
-} => {
+): SuperPartition[] => {
   const records = <T>(
     name: TableName,
     parse: (record: Buffer, offset: number, index: number) => T,
@@ -352,6 +353,7 @@ export const readSuperPartitions = (
           logical_offset: String(logical),
         });
         logical += extent.length;
+        // AOSP accounts only for extents backed by storage in group capacity.
         if (extent.facts.kind === "linear")
           group.allocatedBytes += extent.length;
         if (logical > MAX_SECTORS * SECTOR)
@@ -416,5 +418,5 @@ export const readSuperPartitions = (
       );
     previous = extent;
   }
-  return { partitions, superDeviceBytes: devices[0]!.sectors * SECTOR };
+  return partitions;
 };

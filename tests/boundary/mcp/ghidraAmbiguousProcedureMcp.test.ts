@@ -48,7 +48,10 @@ it.each(["compact"] as const)(
         },
       });
       expect(error.recovery).toBeUndefined();
+      // The bridge's candidates survive as the typed ambiguity refusal.
       expect(JSON.stringify(error)).toContain("0x2000");
+      // find_xrefs_to_name keeps the provider's ambiguity instead of reporting
+      // the name as not found.
       const lookup = parseMcpToolError(
         await harness.mcp.callTool({
           name: "find_xrefs_to_name",
@@ -187,6 +190,7 @@ it("answers a leaf name Ghidra finds ambiguous by its unique exact name", async 
       arguments: { procedure: "work" },
     });
     expect(response.isError).not.toBe(true);
+    // The exact name wins before Ghidra's leaf lookup can match ns::work.
     expect(asked).toEqual(["0x401000"]);
   } finally {
     await harness.close();
@@ -225,6 +229,7 @@ it("answers procedure_callers for the exact data label, not a function sharing i
           }),
         );
       if (operation === "procedure_callers")
+        // Ghidra's leaf lookup would answer "work" with ns::work's callers.
         return Promise.resolve(
           ok({
             value: input.procedure === "0x403000" ? ["0x401100"] : ["0x409900"],

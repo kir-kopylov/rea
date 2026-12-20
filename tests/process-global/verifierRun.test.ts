@@ -107,6 +107,7 @@ try {
         const run = createVerifierRun();
         for (const owned of [true, false]) {
           const ready = phaseArrival<string>();
+          // Linux must handle a newline in the launcher-reported process name.
           const displayName =
             owned && process.platform === "linux" ? "fixture\nworker" : "";
           const child = processes.spawn(

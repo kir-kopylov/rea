@@ -27,6 +27,7 @@ const readerModule = (): Promise<LinkedSessionLimitations> =>
     ).href
   ) as Promise<LinkedSessionLimitations>;
 
+/** A reference-mode result and the session record it links. */
 const referencedResult = (sha256 = "a".repeat(64)) => {
   const delivered = deliverSessionLimitations(
     createAnalysisExecution(
@@ -52,14 +53,12 @@ const referencedResult = (sha256 = "a".repeat(64)) => {
   };
 };
 
+/** A session that answers get_evidence_bundle record reads from `records`. */
 const session = (records: readonly Evidence[]) => {
   const calls: unknown[] = [];
   const reply: Reply = async (name, args) => {
     calls.push([name, args]);
-    const selection = selectEvidenceRecords(
-      { records, unknownRevisions: 0 },
-      args.filters,
-    );
+    const selection = selectEvidenceRecords({ records }, args.filters);
     return {
       content: [{ type: "text", text: JSON.stringify({ result: selection }) }],
       structuredContent: { result: selection },

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { FIXTURE_TOOLS, fixtureCommand } from "./fixture-toolchain.mjs";
 
+// The lane binds this language; Ghidra's ELF loader alone selects e500.
 const LANGUAGE = "PowerPC:BE:32:default";
+// The 64-bit lane binds Ghidra's Power ISA 3.0 languages; its G2-era 64-bit
+// `default` languages stop at the probe's VSX instruction.
 const LANGUAGE64 = Object.freeze({
   little: "PowerPC:LE:64:A2ALT",
   big: "PowerPC:BE:64:A2ALT",
@@ -14,6 +17,7 @@ const wordHex = (value, byteOrder = "big") => {
 };
 const hex = (value) => `0x${BigInt(value).toString(16)}`;
 
+/** One field the fixture's GNU readelf output must state exactly once. */
 const readelfMatch = (text, expression, label) => {
   const matches = [...text.matchAll(expression)];
   assert.equal(matches.length, 1, `Missing or ambiguous readelf ${label}`);
@@ -22,6 +26,7 @@ const readelfMatch = (text, expression, label) => {
 const readelfField = (text, expression, label) =>
   readelfMatch(text, expression, label)[1].trim();
 
+/** Header fields shared by both classes, checked against the build intent. */
 const readelfHeader = (text, { elfClass, byteOrder, machine }) => {
   assert.equal(
     readelfField(text, /^\s*Class:\s*(.+)$/gmu, "class"),
@@ -40,11 +45,13 @@ const readelfHeader = (text, { elfClass, byteOrder, machine }) => {
     readelfField(text, /^\s*Machine:\s*(.+)$/gmu, "machine"),
     machine,
   );
+  // GNU readelf appends the decoded PPC64 ABI, for example "0x2, abiv2".
   return Number(
     readelfField(text, /^\s*Flags:\s*(0x[\da-f]+)(?:,.*)?\s*$/gmu, "flags"),
   );
 };
 
+/** A defined global symbol and, for ELFv2 functions, its local entry offset. */
 const readelfSymbol = (text, name) => {
   const match = readelfMatch(
     text,
@@ -60,6 +67,7 @@ const readelfSymbol = (text, name) => {
   };
 };
 
+/** Parse only the documented GNU readelf fields needed by our tiny fixture. */
 export function parsePowerPcReadelf(text) {
   const flags = readelfHeader(text, {
     elfClass: 32,
@@ -85,6 +93,11 @@ export function parsePowerPcReadelf(text) {
   };
 }
 
+/**
+ * Parse the ELFv2 PPC64 fixture. Each C function reads a global through the
+ * TOC, so its global entry sets up r2 and its local entry starts 8 bytes in;
+ * the assembly probe has a single entry.
+ */
 export function parsePowerPc64Readelf(text, byteOrder) {
   const flags = readelfHeader(text, {
     elfClass: 64,
@@ -148,20 +161,24 @@ const readelfReport = async (commands, path) => {
   };
 };
 
+/** Independent reader is a bounded test prerequisite, never an REA provider. */
 export async function inspectPowerPcReadelf(commands, path) {
   const report = await readelfReport(commands, path);
   return { ...parsePowerPcReadelf(report.raw), ...report };
 }
 
+/** The same independent reader for one 64-bit fixture. */
 export async function inspectPowerPc64Readelf(commands, path, byteOrder) {
   const report = await readelfReport(commands, path);
   return { ...parsePowerPc64Readelf(report.raw, byteOrder), ...report };
 }
 
+/** Check effective Ghidra observations, not the requested analysis profile. */
 export function assertPowerPcLoadedImage(observations, sha256) {
   assertLoadedImage(observations, sha256, LANGUAGE);
 }
 
+/** The 64-bit lane's effective language follows the fixture's byte order. */
 export function assertPowerPc64LoadedImage(observations, sha256, byteOrder) {
   assertLoadedImage(observations, sha256, LANGUAGE64[byteOrder]);
 }
@@ -178,6 +195,7 @@ function assertLoadedImage(observations, sha256, language) {
   );
 }
 
+/** One decoded probe word at its fixed offset, in the file's byte order. */
 function assertProbeWord(instruction, start, [offset, word], decoding) {
   assert.equal(instruction.status, "decoded");
   assert.equal(BigInt(instruction.address), start + offset);
@@ -186,6 +204,7 @@ function assertProbeWord(instruction, start, [offset, word], decoding) {
   assert.equal(instruction.bytes, wordHex(word, decoding.order));
 }
 
+/** The probe's ADDI immediate and conditional branch, shared by both lanes. */
 function assertProbeFlow(move, branch, start, destination) {
   assert.match(move.mnemonic, /^ADDI$/iu);
   assert.ok(
@@ -211,6 +230,7 @@ function assertProbeFlow(move, branch, start, destination) {
 
 const BIG32 = Object.freeze({ language: LANGUAGE, order: "big" });
 
+/** Verify the exact constant/conditional destination in ppc-probe.S. */
 export function assertPowerPcProbe(move, branch, address) {
   const start = BigInt(address);
   assertProbeWord(move, start, [0n, 0x38641234], BIG32);
@@ -218,6 +238,10 @@ export function assertPowerPcProbe(move, branch, address) {
   assertProbeFlow(move, branch, start, 16n);
 }
 
+/**
+ * Verify ppc64-probe.S: the same ADDI and BEQ checks, and the VSX XXLOR that
+ * only a Power ISA language decodes.
+ */
 export function assertPowerPc64Probe({ move, branch, vector }, address, order) {
   const start = BigInt(address);
   const decoding = { language: LANGUAGE64[order], order };
@@ -228,16 +252,23 @@ export function assertPowerPc64Probe({ move, branch, vector }, address, order) {
   assert.match(vector.mnemonic, /^XXLOR$/iu);
 }
 
+/** Four bytes must encode the known source-owned global in big-endian order. */
 export function assertPowerPcGlobal(bytes) {
   assert.equal(bytes, wordHex(7));
 }
 
+/** The 64-bit global's eight bytes in the fixture's byte order. */
 export function assertPowerPc64Global(bytes, byteOrder) {
   const expected = Buffer.from("0102030405060708", "hex");
   if (byteOrder === "little") expected.reverse();
   assert.equal(bytes, expected.toString("hex"));
 }
 
+/**
+ * An ELFv2 function with a TOC prologue keeps its symbol on the global entry,
+ * which Ghidra models as a thunk to the body at the local entry. Callers that
+ * share the TOC branch to the local entry, so call recovery names the body.
+ */
 export function assertPowerPc64EntryPair(globalDossier, localDossier, pair) {
   assert.equal(BigInt(globalDossier.procedure.address), BigInt(pair.global));
   assert.equal(globalDossier.procedure.classification.thunk, true);

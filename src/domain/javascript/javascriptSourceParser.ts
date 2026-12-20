@@ -26,6 +26,7 @@ import {
   semanticImportEqualsSpecifier,
 } from "./javascriptModuleDeclaration.js";
 
+/** Babel AST with diagnostics from both syntax and REA's loader grammar owner. */
 export type ParsedJavaScriptSource = t.File & {
   errors: (
     | ReturnType<typeof parse>["errors"][number]
@@ -33,6 +34,7 @@ export type ParsedJavaScriptSource = t.File & {
   )[];
 };
 
+/** An early error for Node's implicit wrapper, which Babel does not seed. */
 export class JavaScriptLoaderSyntaxError extends ParseFailureError<"malformed"> {
   override readonly name = "JavaScriptLoaderSyntaxError";
   readonly reasonCode = "CommonJsWrapperLexicalDeclaration";
@@ -58,7 +60,10 @@ export class JavaScriptLoaderSyntaxError extends ParseFailureError<"malformed"> 
   }
 }
 
+// Babel's module classification includes erased TypeScript syntax. Keep the
+// runtime proof separate, including explicit filename mode, for every parser entry.
 type JavaScriptRuntimeContext = "module" | "commonjs" | "unknown";
+/** Package scope observed inside a source inventory; missing scope is unknown. */
 export type JavaScriptPackageType =
   | "module"
   | "commonjs"
@@ -73,20 +78,24 @@ const contextByProgram = new WeakMap<
   }
 >();
 
+/** Only parser-owned facts establish module or CommonJS wrapper isolation. */
 export const javaScriptRuntimeContext = (
   program: t.Program,
 ): JavaScriptRuntimeContext =>
   contextByProgram.get(program)?.runtime ?? "unknown";
 
+/** A recovered grammar does not prove which loader applies to the source. */
 export const javaScriptSourceLoaderCondition = (
   program: t.Program,
 ): string | undefined => contextByProgram.get(program)?.loaderCondition;
 
+/** A suffix-only source name has no extension in Node's module-import dispatch. */
 const isSuffixOnlySourcePath = (path: string | undefined): boolean =>
   path !== undefined &&
   posix.extname(path) === "" &&
   isJavaScriptSourcePath(path);
 
+/** Runtime strictness follows parser-owned mode, not erased TypeScript syntax. */
 export const javaScriptProgramStrictness = (
   program: t.Program,
 ): "strict" | "sloppy" | "unknown" => {
@@ -100,6 +109,7 @@ export const javaScriptProgramStrictness = (
       : "unknown";
 };
 
+/** Runtime strictness of the code at `node`: classes, directives, then the program. */
 export const javaScriptStrictnessAt = (
   node: t.Node,
   parents: WeakMap<t.Node, t.Node>,
@@ -143,6 +153,7 @@ const hasRuntimeModuleDeclaration = (program: t.Program): boolean =>
     );
   });
 
+/** A declaration file has no executing wrapper, even when its suffix is .cts. */
 const hasCommonJsRuntime = (
   sourcePath: string | undefined,
   packageContext: JavaScriptPackageType | undefined,
@@ -153,6 +164,7 @@ const hasCommonJsRuntime = (
     : filenameMode === undefined && packageContext === "commonjs";
 };
 
+/** TypeScript's own syntax phase does not admit JavaScript wrapper-only syntax. */
 const hasCommonJsWrapper = (
   sourcePath: string | undefined,
   packageContext: JavaScriptPackageType | undefined,
@@ -160,6 +172,7 @@ const hasCommonJsWrapper = (
   hasCommonJsRuntime(sourcePath, packageContext) &&
   [".cjs", ".js"].includes(posix.extname(sourcePath ?? ""));
 
+/** Node detects the loader of ordinary .js files in an observed untyped package. */
 const detectsJavaScriptLoader = (
   sourcePath: string | undefined,
   packageContext: JavaScriptPackageType | undefined,
@@ -174,17 +187,20 @@ const COMMONJS_WRAPPER_PARAMETERS = new Set([
   "__dirname",
 ]);
 
+/** Token recovery drops syntax. A wrapper redeclaration does not. */
 export const recoveredJavaScriptSyntaxErrorCount = (
   errors: readonly ParsedJavaScriptSource["errors"][number][],
 ): number =>
   errors.filter((error) => !(error instanceof JavaScriptLoaderSyntaxError))
     .length;
 
+/** Top-level lexical names that collide with Node's CommonJS parameters. */
 export const commonJsWrapperRedeclarationCount = (
   errors: readonly ParsedJavaScriptSource["errors"][number][],
 ): number =>
   errors.filter((error) => error instanceof JavaScriptLoaderSyntaxError).length;
 
+/** Only top-level lexical bindings conflict with the wrapper's parameters. */
 const lexicalWrapperBindings = (program: t.Program): t.Identifier[] => {
   const bindings = new Map<string, t.Identifier>();
   for (const statement of program.body) {
@@ -203,6 +219,7 @@ const lexicalWrapperBindings = (program: t.Program): t.Identifier[] => {
   return [...bindings.values()];
 };
 
+/** Own filename/package grammar and Babel's mode-specific option restrictions. */
 const parserOptionsForLoader = (
   sourcePath: string | undefined,
   options: ParserOptions,
@@ -238,6 +255,7 @@ const parserOptionsForLoader = (
           : {}),
   };
   if (parserOptions.sourceType === "commonjs") {
+    // Babel owns wrapper semantics in this mode and rejects explicit overrides.
     delete parserOptions.allowAwaitOutsideFunction;
     delete parserOptions.allowReturnOutsideFunction;
     delete parserOptions.allowNewTargetOutsideFunction;
@@ -245,6 +263,7 @@ const parserOptionsForLoader = (
   return parserOptions;
 };
 
+/** Babel drops omitted arguments from recovered calls but diagnoses their commas. */
 const restoreOmittedArguments = (
   program: t.Program,
   errors: readonly { reasonCode: string; details: unknown; pos: number }[],
@@ -260,6 +279,7 @@ const restoreOmittedArguments = (
     .sort((a, b) => a - b);
   if (commas.length === 0) return;
 
+  // Recovery in Babel 8.1.2 represented each omission with an explicit null.
   const appendOmissions = (slots: (t.Node | null)[], count: number): void => {
     for (let i = 0; i < count; i++) slots.push(null);
   };
@@ -277,6 +297,8 @@ const restoreOmittedArguments = (
       const end = lowerBoundNumber(commas, node.end);
       if (cursor === end) return;
 
+      // Only gaps between argument spans belong to this list. A diagnostic
+      // inside an argument belongs to a nested expression.
       const slots: typeof node.arguments = [];
       for (const argument of node.arguments) {
         if (argument.start == null || argument.end == null) return;
@@ -293,6 +315,7 @@ const restoreOmittedArguments = (
   });
 };
 
+/** Keep optional Babel metadata omitted in the parser-owned File representation. */
 const parseBabelFile = (
   source: string,
   options: ParserOptions,
@@ -301,6 +324,8 @@ const parseBabelFile = (
   if (errors.length > 0) restoreOmittedArguments(file.program, errors);
   return {
     ...file,
+    // Babel couples the ambiguous generic-arrow diagnostic with a legacy
+    // assertion restriction. Modern TypeScript accepts the recovered assertion.
     errors:
       errors.length === 0
         ? errors
@@ -331,6 +356,8 @@ const parseWithLoaderGrammar = (
     file.program.sourceType === "script" &&
     wrapperBindings.length > 0
   ) {
+    // Babel's unambiguous mode detects import/export but not Node's lexical
+    // wrapper-parameter criterion. Such a source needs module grammar first.
     file = parseBabelFile(
       source,
       parserOptionsForLoader(
@@ -345,6 +372,8 @@ const parseWithLoaderGrammar = (
   }
   if (wrapper && file.program.sourceType === "script")
     for (const identifier of wrapperBindings) {
+      // Babel's CommonJS mode admits wrapper-only syntax but does not seed
+      // the wrapper parameters, so retain their early error in the same AST.
       file.errors.push(new JavaScriptLoaderSyntaxError(identifier));
     }
   return file;
@@ -366,6 +395,9 @@ const parseWithRuntimeContext = (
   const signaturePackageContext = ambiguousHashbangPath
     ? observedPackageType
     : packageContext;
+  // ESM and TypeScript file loading remove the UTF-8 signature before a
+  // hashbang; JavaScript CommonJS loading does not. Preserve original indexes
+  // through Babel's origin options rather than repairing downstream ranges.
   const compilerSource =
     /\.jsx$/iu.test(sourcePath ?? "") || isTypeScriptSourcePath(sourcePath);
   const signedHashbang = source.startsWith("\uFEFF#!");
@@ -446,7 +478,8 @@ const parseWithRuntimeContext = (
                   : file.program.body.some((node) =>
                         t.isTSExportAssignment(node),
                       )
-                    ? "commonjs"
+                    ? // CommonJS isolation does not establish strict ESM semantics.
+                      "commonjs"
                     : file.program.sourceType === "module" &&
                         hasRuntimeModuleDeclaration(file.program)
                       ? "module"
@@ -466,6 +499,7 @@ const javaScriptPlugins = (): ParserPlugin[] => [...sourceSyntaxPlugins, "jsx"];
 const typeScriptSourceSuffix =
   /\.(?:(?<declaration>d)\.)?(?:(?<module>[cm])ts|ts(?<jsx>x)?)$/iu;
 
+/** Whether the filename supplies TypeScript grammar, independent of loader mode. */
 export const isTypeScriptSourcePath = (sourcePath?: string): boolean =>
   typeScriptSourceSuffix.test(sourcePath ?? "");
 
@@ -518,6 +552,10 @@ const runtimeSourceTypeForPath = (
       ? "module"
       : "unambiguous";
 
+/**
+ * Node package facts apply to .js/.ts sources, not explicit suffixes,
+ * declaration wrappers, or an unknown JSX compilation pipeline.
+ */
 const packageContextForPath = (
   sourcePath: string | undefined,
   observedPackageType: JavaScriptPackageType | undefined,
@@ -529,9 +567,16 @@ const packageContextForPath = (
 
 export interface RecoveredJavaScriptParse {
   readonly file: ParsedJavaScriptSource;
+  /** Errors that apply only if a source of unknown mode is an ES module. */
   readonly moduleOnlyErrors: readonly string[];
 }
 
+/**
+ * Parse a module or script with recovery. Babel tries module mode first and
+ * keeps its strict-mode errors after falling back to a script, so a script
+ * with errors is parsed again as a script. Strict errors that only the module
+ * parse reports stay visible because the source may still be a module.
+ */
 export const parseRecoveredJavaScript = (
   source: string,
   sourcePath: string | undefined,
@@ -540,6 +585,7 @@ export const parseRecoveredJavaScript = (
 ): RecoveredJavaScriptParse => {
   const filenameType = runtimeSourceTypeForPath(sourcePath);
   const packageContext = packageContextForPath(sourcePath, observedPackageType);
+  // Retain TypeScript import syntax for later CommonJS compilation.
   const sourceType =
     filenameType !== "unambiguous"
       ? filenameType
@@ -625,10 +671,14 @@ const parseStaticJavaScriptSource = (
       sourcePath,
       {
         ...options,
+        // Inert artifact analysis retains module declarations even in .cjs assets.
+        // Infer their syntax here; reference imports keep filename-mode diagnostics.
         sourceType: commonjs ? "unambiguous" : runtimeSourceType,
       },
       observedPackageType,
     );
+    // Unambiguous mode retains module-only diagnostics after choosing a script.
+    // The .cjs extension establishes wrapper mode, so obtain its own diagnostics.
     let result: ParsedJavaScriptSource = file;
     if (
       !commonjs &&
@@ -668,11 +718,17 @@ const parseStaticJavaScriptSource = (
       ).ambientDeclarationFile = true;
     return result;
   } catch (cause: unknown) {
+    // Unparseable source is represented by the null return.
     void cause;
     return null;
   }
 };
 
+/**
+ * Parse inert JavaScript or TypeScript facts without attaching comments to AST
+ * nodes. An observed package type selects the runtime context of .js/.ts
+ * sources as it does for reference imports, including their wrapper grammar.
+ */
 export const parseJavaScriptSource = (
   source: string,
   sourcePath?: string,
@@ -680,6 +736,7 @@ export const parseJavaScriptSource = (
 ): ParsedJavaScriptSource | null =>
   parseStaticJavaScriptSource(source, sourcePath, observedPackageType);
 
+/** An observed browser language selects syntax without implying a Node loader. */
 export const parseCapturedJavaScriptSource = (
   source: string,
   observedLanguage: string | null,
@@ -691,6 +748,7 @@ export const parseCapturedJavaScriptSource = (
     observedLanguage === "JavaScript" ? javaScriptPlugins() : undefined,
   );
 
+/** A script's top-level lexical this may be its ambient global; wrappers and modules isolate it. */
 export const javaScriptThisOwner = (
   node: t.ThisExpression,
   program: t.Program,

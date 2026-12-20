@@ -13,6 +13,7 @@ it.each([
   ["win32", "\\\\?\\C:\\tools\\adb.exe", true],
   ["win32", "//server//share/adb.exe", true],
   ["win32", "\\tools\\adb.exe", false],
+  // Repeated separators without a share still resolve on the current drive.
   ["win32", "///tools/adb.exe", false],
   ["win32", "\\\\\\tools\\adb.exe", false],
   ["win32", "\\\\server", false],
@@ -60,6 +61,7 @@ it("removes only POSIX spellings that cannot change the named file", () => {
   expect(absoluteCallerPath("/x/./y", posix)).toBe("/x/y");
   expect(absoluteCallerPath("sample", { ...posix, cwd: "/" })).toBe("/sample");
   expect(absoluteCallerPath("/", posix)).toBe("/");
+  // A trailing separator or `.` still requires a directory.
   expect(absoluteCallerPath("sample/", posix)).toBe("/work/sample/");
   expect(absoluteCallerPath("sample/.", posix)).toBe("/work/sample/");
   expect(absoluteCallerPath("a//b//", posix)).toBe("/work/a/b/");
@@ -111,6 +113,7 @@ it("keeps unselected Windows share paths lexical", () => {
 it("refuses POSIX resolution from a Windows working directory instead of recursing", () => {
   const cwd = vi.spyOn(process, "cwd").mockReturnValue("C:\\work");
   try {
+    // A POSIX PATH search on a Windows host reached this with a relative entry.
     expect(() => absoluteCallerPath("bin/uv", { platform: "linux" })).toThrow(
       TypeError,
     );

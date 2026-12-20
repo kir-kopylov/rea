@@ -4,6 +4,7 @@ import { TextReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js";
 
 import type { ArtifactInventoryResult } from "../../src/domain/artifactGraph.js";
 
+/** Write real ZIP entries in the supplied central-directory order. */
 export const writeOrderedZip = async (
   path: string,
   entries: readonly string[],
@@ -23,6 +24,7 @@ export const writeOrderedZip = async (
   await writeFile(path, await writer.close());
 };
 
+/** Express occurrence parents by logical path for structural assertions. */
 export const artifactParentPaths = (
   inventory: ArtifactInventoryResult,
 ): Record<string, string | null> => {

@@ -14,6 +14,7 @@ const fault = vi.hoisted(() => ({
   abortAtStat: undefined as
     | { controller: AbortController; reason: unknown }
     | undefined,
+  /** Holds the next stat of the faulted file. */
   pauseAtStat: undefined as (() => Promise<void>) | undefined,
 }));
 

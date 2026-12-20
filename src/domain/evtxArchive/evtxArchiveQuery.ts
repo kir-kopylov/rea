@@ -11,6 +11,7 @@ import {
   EVTX_ARCHIVE_MAX_RECORDS,
 } from "./evtxArchive.js";
 
+/** Per-call read and record budgets shared by the input schema and refusal limits. */
 export const EVTX_ARCHIVE_BUDGETS = {
   max_file_bytes: {
     minimum: 1,
@@ -27,6 +28,7 @@ export const EVTX_ARCHIVE_BUDGETS = {
 } as const satisfies Record<string, ParameterBudget>;
 export type EvtxArchiveBudget = keyof typeof EVTX_ARCHIVE_BUDGETS;
 
+/** The per-call control that stopped an event-log inventory. */
 export const evtxArchiveBudgetLimit = (
   parameter: EvtxArchiveBudget,
   effectiveValue: number,

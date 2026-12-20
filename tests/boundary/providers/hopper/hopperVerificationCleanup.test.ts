@@ -134,6 +134,8 @@ it("requires the selected run identity before treating a session as identified",
 });
 
 const createLeaseWorkspace = async (): Promise<string> => {
+  // Unix socket paths must fit the host sockaddr_un limit, independently of
+  // the test runner's potentially long redirected temporary directory.
   const parent = await mkdtemp("/tmp/rhv-");
   onTestFinished(() => rm(parent, { recursive: true, force: true }));
   return parent;

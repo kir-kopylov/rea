@@ -1,3 +1,4 @@
+/** Require fixture verifiers on Windows to use the caller's ordinary-user token. */
 export const assertOrdinaryWindowsVerifierCaller = (token) => {
   if (
     typeof token !== "object" ||
@@ -21,6 +22,7 @@ export const assertOrdinaryWindowsVerifierCaller = (token) => {
   }
 };
 
+/** Observe the native caller token before a Windows browser fixture allocates resources. */
 export const requireOrdinaryWindowsVerifierCaller = async () => {
   if (process.platform !== "win32") return;
   let token;

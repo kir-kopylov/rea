@@ -19,6 +19,8 @@ import { parseEvidenceBundle } from "../../../src/domain/evidenceBundle.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { cliTest, type TestCli } from "../../support/cli/cliFixture.js";
 
+// Both commands reach the same staged writer. Select rows for distinct
+// publication outcomes and exercise each compiled command.
 const families = [
   {
     command: "inspect-model-artifact",
@@ -156,6 +158,7 @@ cliTest.for([model])(
     await expect(readFile(destination)).rejects.toMatchObject({
       code: "ENOENT",
     });
+    // The complete Evidence remains available when nothing was published.
     expect(parseEvidence(error.details?.partial_observation).operation).toBe(
       family.operation,
     );

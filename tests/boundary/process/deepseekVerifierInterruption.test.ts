@@ -105,6 +105,7 @@ if (process.argv.includes("--version")) {
         await readFile(join(receipt.artifacts, "client.stdout"), "utf8"),
       ).toBe(finalLine);
     } finally {
+      // Give the fixture an independent way to exit on the broken baseline.
       await writeFile(stop, "");
     }
   },

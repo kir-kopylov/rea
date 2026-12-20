@@ -14,6 +14,7 @@ interface AdmissionInspection {
   ): Promise<Result<Evidence, AnalysisError>>;
 }
 
+/** Exercise an already-cancelled inspection through its real service. */
 export const opaqueAdmissionCancellationCases = (
   createService: (read: () => Promise<never>) => AdmissionInspection,
 ): void => {

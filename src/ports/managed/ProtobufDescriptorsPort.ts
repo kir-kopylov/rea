@@ -9,6 +9,7 @@ import type {
 } from "../../domain/managed/protobufDescriptors.js";
 import type { Result } from "../../domain/result.js";
 
+/** Stable read and descriptor recovery, without loading or running the assembly. */
 export interface ProtobufDescriptorsPort {
   readonly identity: ProviderIdentity;
   close(): Promise<void>;

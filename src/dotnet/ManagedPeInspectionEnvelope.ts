@@ -9,6 +9,7 @@ import {
 
 import { managedModuleRow } from "../domain/managed/managedModuleIdentity.js";
 
+/** Shared artifact and token identity facts for successful managed PE projections. */
 export const managedPeInspectionEnvelope = (
   target: BinaryTarget,
   byteLength: number,

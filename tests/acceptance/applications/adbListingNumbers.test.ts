@@ -33,6 +33,7 @@ const processRow = (
   ppid,
   rss,
   state: "S",
+  // The final NAME column retains the exact suffix emitted by processLine.
   name: `${name}  \t`,
 });
 
@@ -75,6 +76,7 @@ const processListing = (variant: Variant) => {
       row: processRow("overflow-both", 45, null, null),
       bad: true,
     },
+    // Leading whitespace remains outside the existing process-row grammar.
     { line: " \tunexpected process row  \t", row: null, bad: true },
     {
       line: processLine("adjacent", 46, 1, 3),

@@ -11,7 +11,6 @@ import {
   artifactFixedLimitFailure,
   type ArtifactFixedLimit,
   malformedArtifactFor,
-  truncatedArtifactFor,
   type ArtifactEntry,
   type ArtifactTraversalOptions,
   yieldArtifactRead,
@@ -101,11 +100,6 @@ export abstract class AuditLogArtifactReader<
   }
 
   #failure(failure: RegionDecodeFailure): ArtifactReaderFailure {
-    if (failure.kind === "truncated")
-      return truncatedArtifactFor(this.format, this.#decoding.label)(
-        failure.message,
-        failure.extent ?? {},
-      );
     if (failure.kind === "limit")
       return artifactFixedLimitFailure(
         { ...this.#decoding.fixedAllowance },

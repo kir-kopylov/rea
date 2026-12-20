@@ -55,6 +55,8 @@ const retainedEntryViews = async (
       parent_evidence_id: view.parent_evidence_id,
     });
   }
+  // Exercise the advertised summary recipe separately. A known refusal
+  // is recorded as such; it does not validate a nonexistent capability.
   try {
     const summary = await call("inspect_analysis_view", {
       source: { kind: "retained-evidence", evidence_id: info.evidence_id },
@@ -84,6 +86,8 @@ const retainedEntryViews = async (
 };
 
 const retainedJqMain = async (call, ToolFailure) => {
+  // This exact application entry is materialized in the pinned jq entry's
+  // observed MOV RDI, 0x401f00 instruction, not an original-source claim.
   let main;
   const mainEvidenceIds = [];
   let sourceId;
@@ -152,6 +156,8 @@ export const measureNativeEntry = async ({
 }) => {
   await call("open_binary", { path: values.path, provider_id: "ghidra" });
   try {
+    // DOS addresses follow the actual admitted load image. A file header
+    // offset is not a provider address or proof of runtime execution.
     let loadImage, loadImageEvidenceId;
     if (seed === undefined) {
       const imageEvidence = await call("inspect_native_load_image", {});

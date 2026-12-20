@@ -14,6 +14,7 @@ const sideParametersSchema = z.object({
   right_evidence_ids: z.array(evidenceIdSchema).min(1).optional(),
 });
 
+/** Resolve each selected side and validate aliases and duplicates within that role. */
 export const comparisonSourceEvidenceSides = (
   evidence: Evidence,
 ): { left: string[]; right: string[] } => {
@@ -61,6 +62,7 @@ export const comparisonSourceEvidenceSides = (
   };
 };
 
+/** Resolve the source closure without counting observations shared by both roles twice. */
 export const comparisonSourceEvidenceIds = (evidence: Evidence): string[] => {
   const sides = comparisonSourceEvidenceSides(evidence);
   return uniqueSorted([...sides.left, ...sides.right]);

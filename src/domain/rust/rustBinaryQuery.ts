@@ -33,6 +33,7 @@ const edges = z.strictObject({
   fields: z.array(edgeSchema.keyof()).optional(),
 });
 
+/** Filters intersect; empty arrays select none and offsets count matching rows. */
 export const rustBinarySelectionSchema = z.discriminatedUnion("collection", [
   packages,
   edges,
@@ -57,6 +58,7 @@ export const rustBinaryViewPageSchema = z.discriminatedUnion("collection", [
   }),
 ]);
 
+/** Delivery choices never enter the file-reader port or change original Evidence identity. */
 export const inspectRustBinaryRequestSchema = inspectRustBinaryInputSchema
   .extend({
     detail: z.enum(["complete", "summary"]).optional(),

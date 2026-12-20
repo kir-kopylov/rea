@@ -37,6 +37,7 @@ class ExecutedResult(unittest.TextTestResult):
         self.active_test = None
 
     def addSuccess(self, test):
+        # A parent with only skipped subtests also receives addSuccess.
         if not self.has_subtests:
             self.record(test)
         super().addSuccess(test)
@@ -58,6 +59,7 @@ class ExecutedResult(unittest.TextTestResult):
 
 
 def run_bridge(modules):
+    # The script directory is sys.path[0]; imports must resolve from the checkout.
     sys.path.insert(0, str(root))
     suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
     result = unittest.TextTestRunner(verbosity=2, resultclass=ExecutedResult).run(suite)
@@ -78,6 +80,7 @@ def run_bridge(modules):
 
 
 def run_analysis_efficiency():
+    # Match the checkout-root import path of `python -m unittest discover`.
     sys.path.insert(0, str(root))
     suite = unittest.defaultTestLoader.discover(
         str(root / "tests/support/analysis-efficiency"), pattern="test_*.py"

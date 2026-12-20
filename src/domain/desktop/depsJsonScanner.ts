@@ -48,12 +48,12 @@ export const malformedJson = (detail: string): DotnetDepsParseError => ({
   message: `Invalid .deps.json JSON: ${detail}`,
 });
 
-interface BudgetState {
+export interface BudgetState {
   readonly maxRetainedBytes: number | undefined;
   readonly retainedBytes: number;
 }
 
-const remainingBudgetForDepth = (
+export const remainingBudgetForDepth = (
   state: BudgetState,
   depth: number,
 ): number | undefined => {
@@ -160,6 +160,7 @@ export class DepsJsonScanner {
   }
 
   #scanStringToken(
+    depth: number,
     maxCodeUnits: number | undefined,
     materialize: boolean,
   ): Result<string, DotnetDepsParseError> {
@@ -217,14 +218,13 @@ export class DepsJsonScanner {
 
   readString(
     depth: number,
-    replacedBytes = 0,
+    maxBytesForText = this.state.maxRetainedBytes,
   ): Result<string, DotnetDepsParseError> {
-    const remaining = remainingBudgetForDepth(this.state, depth);
     const maxUnits =
-      remaining === undefined
+      maxBytesForText === undefined
         ? undefined
-        : Math.floor((remaining + replacedBytes) / 2);
-    return this.#scanStringToken(maxUnits, true);
+        : Math.floor(maxBytesForText / 2);
+    return this.#scanStringToken(depth, maxUnits, true);
   }
 
   /** Read property key only up to `maxLen` chars; longer keys skip without allocating. */
@@ -234,11 +234,11 @@ export class DepsJsonScanner {
     if (this.#pos >= this.#len || this.#code(this.#pos) !== 0x22)
       return err(malformedJson("Expected JSON object property key"));
     const saved = this.#pos;
-    const skipped = this.#scanStringToken(undefined, false);
+    const skipped = this.#scanStringToken(0, undefined, false);
     if (!skipped.ok) return skipped;
     if (this.#pos - saved - 2 > maxLen * 6) return ok(null);
     this.#pos = saved;
-    const keyRes = this.#scanStringToken(undefined, true);
+    const keyRes = this.#scanStringToken(0, undefined, true);
     if (!keyRes.ok) return keyRes;
     return ok(keyRes.value.length <= maxLen ? keyRes.value : null);
   }
@@ -287,7 +287,7 @@ export class DepsJsonScanner {
       return undefined;
     }
     if (ch === 0x22) {
-      const s = this.#scanStringToken(undefined, false);
+      const s = this.#scanStringToken(0, undefined, false);
       return s.ok ? undefined : s.error;
     }
     if (ch === 0x74)
@@ -334,7 +334,7 @@ export class DepsJsonScanner {
         stack[stack.length - 1] = isArray ? 1 : 3;
       }
       if (!isArray) {
-        const k = this.#scanStringToken(undefined, false);
+        const k = this.#scanStringToken(0, undefined, false);
         if (!k.ok) return k.error;
         const cErr = this.expectColon();
         if (cErr !== undefined) return cErr;

@@ -5,6 +5,7 @@ import {
   unresolvedCallSchema,
 } from "./nativeReference.js";
 
+/** Complete provider-observed references and unresolved calls for one procedure. */
 export const procedureReferencesSchema = z.object({
   procedure: procedureIdentitySchema,
   direction: z.enum(["incoming", "outgoing"]),

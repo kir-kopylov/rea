@@ -103,6 +103,7 @@ type ArtifactReplay = Pick<
   "status" | "left_manifest_id" | "right_manifest_id"
 >;
 
+/** Verify only explicitly declared claims; no global equivalence is inferred. */
 export const verifyReconstruction = (
   specificationInput: unknown,
   bundleInput: unknown,
@@ -143,6 +144,7 @@ export const verifyReconstruction = (
       screenshots,
     );
     if (claim.kind === "visual") {
+      // An inferred capture pair can resolve to the same selector as an explicit pair.
       const selector = reconstructionClaimSelector(claim, [
         result.left_evidence_ids[0]!,
         result.right_evidence_ids[0]!,
@@ -412,6 +414,8 @@ const assessScreenshotComparison = (
         `Source ${evidenceId}: Screenshot coverage is incomplete (${uniqueSorted([status, ...conditions]).join(", ")}).`,
       );
   }
+  // The comparison fixes both artifact digests and the threshold. Coverage
+  // stays specific to the selected captures, while the pixel replay is reusable.
   let replayBlocker = replayBlockers.get(comparison.evidence_id);
   if (
     replayBlocker === undefined &&
@@ -477,6 +481,7 @@ const assessScreenshotComparison = (
           expectedImage !== undefined &&
           recordedImage.sha256 !== expectedImage.sha256
         ) {
+          // PNG encodings can differ across zlib versions; compare their pixels.
           const imageReplay = comparePngScreenshots({
             before: expectedImage,
             after: recordedImage,
@@ -734,6 +739,9 @@ const comparisonObservation = (
         limitations: result.dimensions.flatMap(
           ({ limitations }) => limitations,
         ),
+        // Historical overall changes can be caused only by incomplete call
+        // sets. Ignore that aggregate change when independently checking the
+        // source call-coverage limitations.
         hasIndependentFunctionChange:
           result.function_match.status === "mismatched" ||
           (result.function_match.status === "matched" &&
@@ -798,6 +806,8 @@ const authorityLimitations = (
     limitations.push(
       `Source Evidence lacks qualifying ${requiredAuthority} authority.`,
     );
+  // A function lives in one file's bytes; an artifact may also be a
+  // directory named by its complete tree digest.
   if (
     (claim.kind === "structural-function" &&
       sources.some((source) => evidenceFileTarget(source) === undefined)) ||

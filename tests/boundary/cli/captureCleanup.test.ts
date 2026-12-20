@@ -189,6 +189,7 @@ it("closes the service and retains an unexpected producer rejection", async () =
   });
 });
 
+/** Serve one inspection request whose service must never be reached. */
 const rejectBeforeService = async (
   name: string,
   args: string[],

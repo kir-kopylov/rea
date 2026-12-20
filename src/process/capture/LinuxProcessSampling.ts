@@ -21,6 +21,7 @@ export interface SampledProcessRow {
   readonly session_id: number | null;
   readonly command: string;
   readonly startTime: string | undefined;
+  /** Native lifecycle from the stat record; undefined when ps supplied the row. */
   readonly lifecycle: ProcessLifecycle | undefined;
 }
 
@@ -49,6 +50,8 @@ export const readLinuxProcessStat = async (
       read.diagnostics,
       samplingFailure(`${path}: malformed process identity`),
     );
+  // A valid stat record can outlive its group/session relation during teardown.
+  // It cannot supply an attributable sample, but is not a parser failure.
   if (parsed.processGroupId <= 0 || parsed.sessionId <= 0)
     return samplingObservation(undefined, read.diagnostics);
   return samplingObservation(
@@ -65,6 +68,7 @@ export const readLinuxProcessStat = async (
   );
 };
 
+/** Procfs operations remain injectable below error classification and composition. */
 export interface LinuxChildrenHost {
   taskIds(pid: number, signal: AbortSignal): Promise<readonly number[]>;
   children(pid: number, taskId: number, signal: AbortSignal): Promise<string>;
@@ -87,6 +91,7 @@ const systemLinuxChildrenHost: LinuxChildrenHost = {
   },
 };
 
+/** Keep the child union and diagnostics from independently readable process threads. */
 export const readLinuxChildren = async (
   pid: number,
   signal: AbortSignal,
@@ -140,6 +145,7 @@ export const readLinuxChildren = async (
   );
 };
 
+/** Attribute details to an initial Linux process observation only while its identity and parent agree. */
 export const readStableLinuxProcessDetails = async <T>(
   before: SamplingObservation<LinuxProcessStatRow | undefined>,
   readStat: () => Promise<SamplingObservation<LinuxProcessStatRow | undefined>>,
@@ -171,6 +177,7 @@ export const readStableLinuxProcessDetails = async <T>(
   );
 };
 
+/** Admit the first stat row against the capture's already-established lineage. */
 const inspectStableLinuxProcess = async <T>(
   pid: number,
   signal: AbortSignal,
@@ -207,6 +214,7 @@ export const readLinuxCommand = async (
   );
 };
 
+/** Procfs file-descriptor operations remain injectable below error classification and composition. */
 export interface LinuxOpenFilesHost {
   descriptors(pid: number, signal: AbortSignal): Promise<readonly string[]>;
   readlink(
@@ -225,6 +233,7 @@ const systemLinuxOpenFilesHost: LinuxOpenFilesHost = {
   },
 };
 
+/** Read named file targets from procfs. Callers attribute them through the process identity bracket. */
 export const readLinuxOpenFiles = async (
   pid: number,
   signal: AbortSignal,
@@ -267,6 +276,7 @@ export const readLinuxOpenFiles = async (
   return samplingObservation(paths, diagnostics);
 };
 
+/** Inspect a ps-discovered PID without trusting ps for Linux identity or command. */
 export const inspectLinuxProcessMetadata = async (
   pid: number,
   expectedParent: number,
@@ -290,6 +300,7 @@ export const inspectLinuxProcessMetadata = async (
   );
 };
 
+/** Failed optional reads qualify a stable row instead of erasing it or its peers. */
 export const inspectLinuxProcess = async (
   pid: number,
   expectedParent: number | undefined,

@@ -6,6 +6,7 @@ import type {
 } from "../domain/webScriptArtifacts.js";
 import type { ExecutionOptions } from "./AnalysisProvider.js";
 
+/** Read the caller-selected capture export and verify the selected source identity. */
 export interface WebScriptArtifactPort {
   close?(): Promise<void>;
   load(

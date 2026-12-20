@@ -1,43 +1,31 @@
 import { godotPckHeaderEnd } from "../domain/godotPckFormat.js";
 import type { GodotPckMetadata } from "../domain/formatMetadata/packageAndGameMetadata.js";
 
-type PckExtent = {
-  readonly byteOffset: number;
-  readonly declaredSize: number;
-};
-
 export const godotPckByteAccountLimitations = async (
   header: GodotPckMetadata,
   directoryEnd: number,
-  entries: readonly (PckExtent & { readonly encrypted: boolean })[],
+  entries: readonly {
+    readonly byteOffset: number;
+    readonly declaredSize: number;
+    readonly encrypted: boolean;
+  }[],
   readDirectoryTail: (length: number) => Promise<Uint8Array>,
 ): Promise<string[]> => {
   if (entries.some((entry) => entry.encrypted))
     return [
       "Godot PCK byte coverage is unknown because encrypted member records do not declare their stored sizes.",
     ];
-  const seen = new Map<number, number | Set<number>>();
-  const regions: PckExtent[] = [
-    {
-      byteOffset: header.directory_start,
-      declaredSize: directoryEnd - header.directory_start,
-    },
-  ];
+  const memberExtents = new Map<string, { start: number; end: number }>();
   for (const entry of entries) {
-    const { byteOffset, declaredSize } = entry;
-    if (declaredSize <= 0) continue;
-    const sizes = seen.get(byteOffset);
-    if (sizes === undefined) seen.set(byteOffset, declaredSize);
-    else if (typeof sizes === "number") {
-      if (sizes === declaredSize) continue;
-      seen.set(byteOffset, new Set([sizes, declaredSize]));
-    } else {
-      if (sizes.has(declaredSize)) continue;
-      sizes.add(declaredSize);
-    }
-    regions.push(entry);
+    if (entry.declaredSize <= 0) continue;
+    const start = entry.byteOffset;
+    const end = start + entry.declaredSize;
+    memberExtents.set(`${String(start)}:${String(end)}`, { start, end });
   }
-  regions.sort((left, right) => left.byteOffset - right.byteOffset);
+  const regions = [
+    { start: header.directory_start, end: directoryEnd },
+    ...memberExtents.values(),
+  ].sort((left, right) => left.start - right.start);
   let unaccountedBytes = 0;
   let unaccountedRanges = 0;
   let firstUnaccountedOffset: number | undefined;
@@ -50,11 +38,14 @@ export const godotPckByteAccountLimitations = async (
     unaccountedRanges += 1;
     firstUnaccountedOffset ??= from;
   };
-  for (const { byteOffset, declaredSize } of regions) {
-    if (byteOffset > scanCursor && !isAlignedPadding(scanCursor, byteOffset))
-      addGap(scanCursor, byteOffset);
-    else if (byteOffset < scanCursor) overlappingExtents += 1;
-    scanCursor = Math.max(scanCursor, byteOffset + declaredSize);
+  for (const region of regions) {
+    if (
+      region.start > scanCursor &&
+      !isAlignedPadding(scanCursor, region.start)
+    )
+      addGap(scanCursor, region.start);
+    else if (region.start < scanCursor) overlappingExtents += 1;
+    scanCursor = Math.max(scanCursor, region.end);
   }
   if (scanCursor < header.pack_end) {
     const length = header.pack_end - scanCursor;

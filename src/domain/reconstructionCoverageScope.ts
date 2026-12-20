@@ -4,6 +4,7 @@ import type {
   ReconstructionCoverageData,
 } from "./reconstructionCoverage.js";
 
+/** One completion scope shared by ownership, proof, risk and summary checks. */
 export interface ReconstructionCoverageScope {
   readonly surfaceIds: ReadonlySet<string>;
   readonly claimIds: ReadonlySet<string>;

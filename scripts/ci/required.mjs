@@ -3,7 +3,6 @@ import { win32 } from "node:path";
 
 import { CI_FLAGS, CI_LANES, testShardJob } from "./scopes.mjs";
 import { recordQualification } from "./qualification.mjs";
-import { isGitHubId } from "./workflow-run.mjs";
 
 const jobs = JSON.parse(process.env.CI_JOBS);
 const outputs = jobs?.changes?.outputs;
@@ -33,10 +32,8 @@ if (
 if (
   reused &&
   (process.env.GITHUB_EVENT_NAME !== "schedule" ||
-    !isGitHubId(process.env.GITHUB_RUN_ID) ||
-    typeof outputs.qualification_run_id !== "string" ||
-    outputs.qualification_run_id === process.env.GITHUB_RUN_ID ||
-    !isGitHubId(outputs.qualification_run_id) ||
+    !/^[1-9]\d*$/.test(outputs.qualification_run_id ?? "") ||
+    !Number.isSafeInteger(Number(outputs.qualification_run_id)) ||
     selectedScopes.length !== 0)
 )
   throw new Error(
@@ -52,6 +49,7 @@ if (
   );
 if (outputs.tier === "full" && selectedScopes.length !== CI_FLAGS.length)
   throw new Error("Full qualification requires every canonical CI scope");
+// Only a fast pull-request plan may run a selected test subset.
 const testMode = outputs.test_mode;
 if (
   !["full", "selected"].includes(testMode) ||
@@ -73,8 +71,7 @@ if (!warm)
   for (const scope of selectedScopes) {
     if (
       scope === "apple" &&
-      outputs.tier === "fast" &&
-      process.env.GITHUB_EVENT_NAME === "pull_request" &&
+      testMode === "selected" &&
       outputs.confirm_apple_tests === "true" &&
       jobs.build?.result === "success" &&
       jobs.build.outputs?.apple_test_gate === "false"
@@ -103,7 +100,7 @@ const pendingWindowsTests = jobs.test?.outputs?.windows_test_files;
 if (pendingWindowsTests) {
   if (
     testMode !== "selected" ||
-    jobs.build?.outputs?.windows_curated !== "true" ||
+    outputs.package !== "true" ||
     jobs["windows-curated"]?.result !== "success"
   )
     throw new Error(
@@ -132,23 +129,18 @@ if (pendingWindowsTests) {
   )
     throw new Error("Invalid Windows test coverage report");
   const statesByPath = new Map();
-  const seenPaths = new Set();
   for (const { name, state } of report.files) {
     const path = win32
       .relative(report.root, win32.resolve(report.root, name))
       .replaceAll("\\", "/");
-    const identity = path.toLowerCase();
-    if (seenPaths.has(identity))
+    if (statesByPath.has(path))
       throw new Error(
         "Duplicate Windows test coverage for " + JSON.stringify(path),
       );
-    seenPaths.add(identity);
-    statesByPath.set(identity, state);
+    statesByPath.set(path, state);
   }
   const missing = expected.filter(
-    (file) =>
-      typeof file !== "string" ||
-      statesByPath.get(file.toLowerCase()) !== "passed",
+    (file) => statesByPath.get(file) !== "passed",
   );
   if (missing.length)
     throw new Error(

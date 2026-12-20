@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-// distinct-adapter: CLI checks apktool launcher configuration refusals, locale option validation and per-invocation exit status. MCP boundary checks advertised schemas, locale bounds, provider pass-through and batched string-table requests.
 import { toolSetupRemediation } from "../../../src/domain/toolSetupRemediation.js";
 
 import {
@@ -18,6 +17,12 @@ const apktoolMissingRepair = toolSetupRemediation(
 );
 
 it.each([
+  [
+    ["inspect-apktool-client", "--json"],
+    MISSING_APKTOOL,
+    `The selected apktool launcher was not found: ${MISSING_APKTOOL}`,
+    apktoolMissingRepair,
+  ],
   [
     ["decode-android-resources", "/targets/app.apk", "--json"],
     MISSING_APKTOOL,
@@ -38,6 +43,26 @@ it.each([
   },
 );
 
+it("validates the locale option before launching apktool", async () => {
+  const result = await serve([
+    "decode-android-resources",
+    "/targets/app.apk",
+    "--locale",
+    "not a locale",
+    "--json",
+  ]);
+  expect(result.exitCode).toBe(1);
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    code: "VALIDATION_ERROR",
+    fieldErrors: [
+      {
+        code: "invalid_format",
+        path: "locale",
+      },
+    ],
+  });
+});
+
 it("reports each invocation's effective exit status and restores the host status", async () => {
   const originalExitCode = process.exitCode;
   process.exitCode = 23;
@@ -47,9 +72,10 @@ it("reports each invocation's effective exit status and restores the host status
       ["inspect-apktool-client", "--json"],
       environment,
     );
+    expect(failed.exitCode).toBe(1);
     expectConfigurationRefusal(
       failed,
-      `The selected apktool launcher was not found: ${MISSING_APKTOOL}`,
+      "The selected apktool launcher was not found",
       apktoolMissingRepair,
     );
     expect(process.exitCode).toBe(23);
@@ -77,12 +103,6 @@ it("reports each invocation's effective exit status and restores the host status
     expect(parserFailure.exitCode).toBe(1);
     expect(JSON.parse(parserFailure.stdout)).toMatchObject({
       code: "VALIDATION_ERROR",
-      fieldErrors: [
-        {
-          code: "invalid_format",
-          path: "locale",
-        },
-      ],
     });
     expect(process.exitCode).toBe(23);
   } finally {

@@ -17,6 +17,7 @@ const infoPlist = (executable?: string) =>
       : `<key>CFBundleExecutable</key><string>${executable}</string>`
   }</dict></plist>`;
 
+/** A bundle with Contents/Info.plist and Contents/MacOS/<name>. */
 const contentsBundle = async (
   root: string,
   name: string,
@@ -33,6 +34,7 @@ const contentsBundle = async (
   return { bundle, program: join(programs, executable) };
 };
 
+/** The documented macOS framework layout, with its root symbolic links. */
 const versionedFramework = async (
   root: string,
   options: { readonly declared?: string; readonly file?: string } = {},
@@ -54,6 +56,7 @@ const versionedFramework = async (
 const open = (path: string, cwd: string) =>
   parseBinaryTarget(path, { cwd, hostArchitecture: "arm64" });
 
+// Throw the typed admission error so a failed open reports its cause.
 const opened = async (path: string, cwd: string) => {
   const result = await open(path, cwd);
   if (!result.ok) throw result.error;
@@ -120,6 +123,7 @@ describe("Apple bundle directory admission", () => {
         ),
       }),
     });
+    // A root Info.plist as well leaves two declarations to choose between.
     await writeFile(
       join(framework, "Info.plist"),
       infoPlist("Electron Framework"),
@@ -189,10 +193,13 @@ describe("Apple bundle directories that fail closed", () => {
         probed_paths: [
           join(canonical, "Contents", "Info.plist"),
           join(canonical, "Info.plist"),
+          // Without Versions/, a framework is read as flattened.
           join(canonical, "Resources", "Info.plist"),
         ],
       },
     });
+    // A bundle type without Info.plist must reach this typed native failure
+    // instead of a route for application directories.
     expect(await findAppBundleResourceRoot(framework)).toMatchObject({
       ok: false,
       error: { constraint: "bundle_info_plist_missing" },

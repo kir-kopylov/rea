@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import { addAbortListener } from "node:events";
 import { pipeline, Readable, Transform } from "node:stream";
 
@@ -23,7 +22,7 @@ export class ArtifactStreamLifecycle {
   constructor(private readonly label: string) {}
 
   get closed(): boolean {
-    return isAborted(this.#shutdown.signal);
+    return this.#shutdown.signal.aborted;
   }
 
   close(): void {
@@ -60,7 +59,7 @@ export class ArtifactStreamLifecycle {
             throw cancellationFailure(READER_CLOSED);
           throw cause;
         }
-        if (isAborted(signal)) throw cancellationFailure(signal.reason);
+        if (signal.aborted) throw cancellationFailure(signal.reason);
       },
     };
   }
@@ -87,7 +86,7 @@ export const decodedArtifactMemberSource = (
   };
   const listener = addAbortListener(signal, onAbort);
   source.once("close", () => listener[Symbol.dispose]());
-  if (isAborted(signal)) onAbort();
+  if (signal.aborted) onAbort();
   return source;
 };
 
@@ -122,7 +121,7 @@ export const checkedArtifactMemberStream = (
 };
 
 export const ownArtifactStream = (
-  source: Readable | undefined,
+  source: Readable,
   output: Transform,
   {
     scope,
@@ -148,12 +147,12 @@ export const ownArtifactStream = (
   }
   let producerComplete = false;
   let sourceRetired = false;
-  const upstream = decode ?? source;
+  const upstream: Readable = decode ?? source;
   const cancelRetiredSourceDecode = (): boolean => {
     if (
       decode === undefined ||
       !sourceRetired ||
-      !isAborted(signal) ||
+      signal?.aborted !== true ||
       decode.destroyed ||
       decode.readableEnded
     )
@@ -163,55 +162,48 @@ export const ownArtifactStream = (
   };
   const canRetireOnAbort = (): boolean =>
     producerComplete ||
-    (upstream?.readableEnded === true &&
-      !upstream.errored &&
-      output.writableLength > 0);
+    (upstream.readableEnded && !upstream.errored && output.writableLength > 0);
   const onAbort = (): void => {
     if (cancelRetiredSourceDecode()) return;
     if (!canRetireOnAbort() || output.destroyed) return;
     output.destroy(cancellationFailure(signal?.reason));
   };
   const onUpstreamEnd = (): void => {
-    if (isAborted(signal)) onAbort();
+    if (signal?.aborted) onAbort();
   };
   const retired = new Promise<void>((resolve) => {
     output.once("close", () => {
       streams?.delete(output);
       if (decode !== undefined) streams?.delete(decode);
       listener?.[Symbol.dispose]();
-      upstream?.removeListener("end", onUpstreamEnd);
+      upstream.removeListener("end", onUpstreamEnd);
       resolve();
     });
   });
   if (decode !== undefined)
-    source?.once("close", () => {
+    source.once("close", () => {
       sourceRetired = true;
       cancelRetiredSourceDecode();
     });
   const listener =
     signal === undefined ? undefined : addAbortListener(signal, onAbort);
-  upstream?.once("end", onUpstreamEnd);
-  if (isAborted(signal)) onAbort();
+  upstream.once("end", onUpstreamEnd);
+  if (signal?.aborted) onAbort();
   output.once("finish", () => {
     producerComplete = true;
-    if (isAborted(signal)) onAbort();
+    if (signal?.aborted) onAbort();
   });
   void scope
     .run(async () => {
       await Promise.all([
         new Promise<void>((resolve) => {
-          const done = (): void => {
+          const onPipeline = (): void => {
             producerComplete = true;
-            if (isAborted(signal)) onAbort();
+            if (signal?.aborted) onAbort();
             resolve();
           };
-          if (source === undefined)
-            process.nextTick(() => {
-              if (output.destroyed) resolve();
-              else output.end(() => resolve());
-            });
-          else if (decode === undefined) pipeline(source, output, done);
-          else pipeline(source, decode, output, done);
+          if (decode === undefined) pipeline(source, output, onPipeline);
+          else pipeline(source, decode, output, onPipeline);
         }),
         retired,
       ]);

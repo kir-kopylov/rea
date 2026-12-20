@@ -2,7 +2,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import {
   AnalysisTimeoutError,
   cancelledBy,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import { idaRegistrationTimeoutGuidance } from "./IdaConfiguration.js";
 import type { JsonValue } from "../domain/jsonValue.js";
@@ -11,9 +10,12 @@ import { busyHealthSchema } from "./IdaProtocolValues.js";
 import { isAbortOf } from "../process/SignalAbort.js";
 import { isRecord } from "../kernel/isRecord.js";
 
+/** Pause between health reads while a freshly opened worker reports itself busy. */
 const BUSY_HEALTH_RETRY_MS = 100;
+/** Only a tool-name-shaped value is repeated; other producer text is not echoed into errors. */
 const BUSY_TOOL_NAME = /^[A-Za-z0-9_.:-]{1,64}$/u;
 
+/** Time source and pause used by the wait; tests substitute a virtual clock. */
 export interface BusyHealthClock {
   now(): number;
   delay(ms: number, signal: AbortSignal | undefined): Promise<void>;
@@ -35,6 +37,14 @@ interface LastBusyHealth {
   readonly tool: string;
 }
 
+/**
+ * Reads `server_health` until the worker stops reporting a transient busy
+ * state. The wait ends when the worker answers, the caller aborts, or the
+ * registration's request deadline has elapsed; once it has elapsed no further
+ * read is started and the last busy observation is reported. Any other payload
+ * is returned for the caller's strict parse, except an invalid busy payload,
+ * which keeps its own diagnostic.
+ */
 export const readSettledHealth = async (
   connection: IdaMcpConnection,
   {
@@ -53,7 +63,7 @@ export const readSettledHealth = async (
   const remaining = (): number => timeoutMs - (clock.now() - started);
   let lastBusy: LastBusyHealth | undefined;
   for (;;) {
-    if (isAborted(signal)) throw cancelledBy("server_health", signal);
+    if (signal?.aborted) throw cancelledBy("server_health", signal);
     const budgetMs = remaining();
     if (budgetMs <= 0)
       throw lastBusy === undefined
@@ -96,10 +106,11 @@ export const readSettledHealth = async (
     try {
       await clock.delay(Math.min(BUSY_HEALTH_RETRY_MS, remaining()), signal);
     } catch (cause: unknown) {
+      // Only this caller's own abort of the pause is a cancellation.
       if (isAbortOf(cause, signal)) throw cancelledBy("server_health", signal);
       throw cause;
     }
-    if (isAborted(signal)) throw cancelledBy("server_health", signal);
+    if (signal?.aborted) throw cancelledBy("server_health", signal);
     if (remaining() <= 0) throw expired();
   }
 };

@@ -9,7 +9,6 @@ import {
   AnalysisCapabilityUnavailableError,
   OwnerCancellation,
   AnalysisTargetFailureError,
-  isAborted,
 } from "../../domain/analysisErrorCore.js";
 import { createHash, randomUUID } from "node:crypto";
 import { lstat } from "node:fs/promises";
@@ -587,7 +586,7 @@ const digestBounded = async (
   const hash = createHash("sha256");
   let length = 0;
   for await (const chunk of stream) {
-    if (isAborted(signal))
+    if (signal?.aborted === true)
       throw new ArtifactReaderFailure(
         "cancelled",
         "Asset catalog inspection cancelled",

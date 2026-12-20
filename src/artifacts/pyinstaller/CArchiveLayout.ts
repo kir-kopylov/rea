@@ -95,7 +95,7 @@ export const observePyInstallerCookie = async (
 ): Promise<Result<PyInstallerCookieObservation, PyInstallerFailure>> => {
   if (
     !Number.isSafeInteger(fileSize) ||
-    fileSize < PYINSTALLER_COOKIE_MAGIC.length
+    fileSize < PYINSTALLER_COOKIE_V20_BYTES
   )
     return ok({ state: "absent" });
   const tailSize = Math.min(fileSize, PYINSTALLER_COOKIE_SEARCH_BYTES);
@@ -116,7 +116,7 @@ export const observePyInstallerCookie = async (
       .lastIndexOf(PYINSTALLER_COOKIE_MAGIC);
     if (relative < 0) break;
     const cookieOffset = fileSize - tailSize + relative;
-    const parsed = parseCookieAt(observed, relative, cookieOffset);
+    const parsed = parseCookieAt(observed, relative, cookieOffset, fileSize);
     if (parsed.ok) return ok({ state: "located", cookie: parsed.value });
     failure = parsed.error;
     from = relative;
@@ -220,24 +220,39 @@ const parseCookieAt = (
   tail: Buffer,
   relative: number,
   cookieOffset: number,
+  fileSize: number,
 ): Result<PyInstallerCookie, PyInstallerFailure> => {
-  const available = tail.length - relative;
-  if (available < PYINSTALLER_COOKIE_V20_BYTES)
-    return err(truncatedCookie(available, PYINSTALLER_COOKIE_V20_BYTES));
-  const header = tail.subarray(
-    relative,
-    relative + PYINSTALLER_COOKIE_V20_BYTES,
-  );
-  const reader = new BinaryReader(header, false, "pyinstaller");
+  const modern = parseCookie(tail, relative, cookieOffset, fileSize, "2.1");
+  if (modern.ok) return modern;
+  const legacy = parseCookie(tail, relative, cookieOffset, fileSize, "2.0");
+  return legacy.ok ? legacy : modern;
+};
+
+const parseCookie = (
+  tail: Buffer,
+  relative: number,
+  cookieOffset: number,
+  fileSize: number,
+  layout: "2.0" | "2.1",
+): Result<PyInstallerCookie, PyInstallerFailure> => {
+  const cookieBytes =
+    layout === "2.1"
+      ? PYINSTALLER_COOKIE_V21_BYTES
+      : PYINSTALLER_COOKIE_V20_BYTES;
+  if (relative + cookieBytes > tail.length)
+    return err(
+      pyInstallerFailure(
+        "malformed",
+        "CArchive cookie extends past the end of the file",
+      ),
+    );
+  const view = tail.subarray(relative, relative + cookieBytes);
+  const reader = new BinaryReader(view, false, "pyinstaller");
   const packageLength = reader.u32(8);
   const tocOffset = reader.u32(12);
   const tocLength = reader.u32(16);
   const pythonVersion = reader.u32(20);
-  const cookieBytes = packageLength - tocOffset - tocLength;
-  if (
-    cookieBytes !== PYINSTALLER_COOKIE_V20_BYTES &&
-    cookieBytes !== PYINSTALLER_COOKIE_V21_BYTES
-  )
+  if (packageLength !== tocOffset + tocLength + cookieBytes)
     return err(
       pyInstallerFailure(
         "malformed",
@@ -245,25 +260,16 @@ const parseCookieAt = (
       ),
     );
   const archiveStart = cookieOffset + cookieBytes - packageLength;
-  if (archiveStart < 0)
+  if (archiveStart < 0 || archiveStart + packageLength > fileSize)
     return err(
       pyInstallerFailure(
         "malformed",
         "CArchive cookie range is outside the file",
       ),
     );
-  if (available < cookieBytes)
-    return err(truncatedCookie(available, cookieBytes));
-  const layout = cookieBytes === PYINSTALLER_COOKIE_V21_BYTES ? "2.1" : "2.0";
   const library =
     layout === "2.1"
-      ? decodeCArchiveName(
-          tail.subarray(
-            relative + PYINSTALLER_COOKIE_V20_BYTES,
-            relative + cookieBytes,
-          ),
-          "Python library name",
-        )
+      ? decodeCArchiveName(view.subarray(24, 88), "Python library name")
       : ok(null);
   if (!library.ok) return library;
   return ok({
@@ -277,15 +283,6 @@ const parseCookieAt = (
     cookieOffset,
   });
 };
-
-const truncatedCookie = (
-  available: number,
-  required: number,
-): PyInstallerFailure =>
-  pyInstallerFailure(
-    "truncated",
-    `CArchive cookie extends past the end of the file: ${String(available)} of ${String(required)} bytes available`,
-  );
 
 const decodeCArchiveName = (
   bytes: Buffer,

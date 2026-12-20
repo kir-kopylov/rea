@@ -1,3 +1,6 @@
+/* Source-owned 32-bit PowerPC instructions with fixed, reviewable encodings.
+ * No target execution. The conditional branch at +8 targets +16.
+ */
 .text
 .p2align 2
 .globl rea_ppc_probe

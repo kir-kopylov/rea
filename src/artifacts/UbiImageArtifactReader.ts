@@ -1,5 +1,3 @@
-import { addAbortListener } from "node:events";
-import { isAborted } from "../domain/analysisErrorCore.js";
 import { ArtifactPreparation } from "./ArtifactPreparation.js";
 import { Readable } from "node:stream";
 import type { FileHandle } from "node:fs/promises";
@@ -14,7 +12,6 @@ import {
   assertArtifactReadActive,
   ArtifactEntryContentUnavailable,
   ArtifactReaderFailure,
-  artifactFormatFailure,
   copyArtifactEntry,
   malformedArtifactFor,
   assertProducedEntry,
@@ -91,10 +88,7 @@ export class UbiImageArtifactReader implements ArtifactReader {
     this.#assertOpen(signal);
     options?.onCoverage?.({
       status:
-        this.#image?.volumeTable.copiesAgree === false ||
-        (this.#image?.corruptPebCount ?? 0) > 0
-          ? "unknown"
-          : "complete",
+        this.#image?.volumeTable.copiesAgree === false ? "unknown" : "complete",
       limitations: [...(this.#image?.limitations ?? [])],
     });
     let index = 0;
@@ -226,7 +220,7 @@ function volumeStream(
         try {
           while (true) {
             const result = await chunks.next();
-            if (isAborted(signal) || result.done) break;
+            if (signal.aborted || result.done) break;
             yield result.value;
           }
         } catch (cause) {
@@ -258,11 +252,9 @@ function volumeStream(
     });
     void abortFailure.then((failure) => source.destroy(failure));
   };
-  if (isAborted(signal)) onAbort();
-  else {
-    const subscription = addAbortListener(signal, onAbort);
-    source.once("close", () => subscription[Symbol.dispose]());
-  }
+  signal.addEventListener("abort", onAbort, { once: true });
+  source.once("close", () => signal.removeEventListener("abort", onAbort));
+  if (signal.aborted) onAbort();
   return source;
 }
 
@@ -289,8 +281,6 @@ const parseFailure = (failure: UbiImageParseError): ArtifactReaderFailure => {
       return new ArtifactReaderFailure("unavailable", failure.message, {
         cause: failure,
       });
-    case "truncated":
-      return artifactFormatFailure(failure.failure, { cause: failure });
     case "malformed":
       return formatFailure(failure.message, { cause: failure });
   }

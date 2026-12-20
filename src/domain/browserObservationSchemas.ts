@@ -11,6 +11,7 @@ import {
 import { jsonShapeSchema } from "./jsonShape.js";
 import { prefixedDigestSchema } from "./digests.js";
 
+/** Shared CDP/browser version identity carried on observation Evidence. */
 export const browserVersionSchema = z.object({
   product: z.string(),
   protocol_version: z.string(),
@@ -33,6 +34,7 @@ const browserTargetSchema = z.object({
     ),
 });
 
+/** Complete policy-filtered browser target discovery result. */
 export const browserTargetListSchema = z.object({
   browser: browserVersionSchema,
   targets: z.array(browserTargetSchema),
@@ -255,6 +257,7 @@ const browserSafeMetadataSchema = z.object({
   headers_allowlisted: z.literal(true),
 });
 
+/** Provider-neutral normalized result for one passive web-page observation. */
 const storageFingerprintShape = {
   identity_sha256: z.string().regex(/^[a-f0-9]{64}$/u),
   value_sha256: z

@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import { stat } from "node:fs/promises";
 
 import type { LibraryFileProbe } from "../domain/desktop/libraryPackages.js";
@@ -71,7 +70,8 @@ export const readHostFile = async (
     if (failure !== cause) throw failure;
     if (preserveCapacity && cause instanceof RegularFileCapacityError)
       throw cause;
-    if (cancellationFailure !== undefined && isAborted(signal)) throw cause;
+    if (cancellationFailure !== undefined && signal?.aborted === true)
+      throw cause;
     if (!isRefusedRead(cause)) throw cause;
     return (cause as NodeJS.ErrnoException).code === "ENOENT"
       ? "missing"

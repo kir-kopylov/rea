@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+/** Per-source evaluator work, distinct from retained graph size and worker memory. */
 export const JAVASCRIPT_SEMANTIC_PRECISION_DEFAULTS = {
   primitive_candidates: 256,
   primitive_bytes: 1_048_576,
@@ -31,6 +32,7 @@ export type JavaScriptSemanticPrecision = {
   readonly [Key in keyof typeof JAVASCRIPT_SEMANTIC_PRECISION_DEFAULTS]: number;
 };
 
+/** Resolve once at source admission; consumers share this exact policy. */
 export const resolveJavaScriptSemanticPrecision = (
   input?: JavaScriptSemanticPrecisionInput,
 ): JavaScriptSemanticPrecision =>

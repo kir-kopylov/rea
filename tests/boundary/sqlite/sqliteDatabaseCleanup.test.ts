@@ -328,6 +328,7 @@ it("waits for concurrent acquisitions and releases only owners whose cleanup suc
     provider.inspect({ path: database.path }),
   ];
   await acquired.promise;
+  // Two admitted snapshots occupy capacity even before the worker launches.
   expect(await provider.inspect({ path: database.path })).toMatchObject({
     ok: false,
     error: { _tag: "AnalysisResourceConstraintError", resource: "capacity" },
@@ -434,6 +435,7 @@ it("retains the snapshot until a failed worker cleanup owner can be stopped", as
     error: { cleanupIncomplete: true },
   });
   if (original.ok) throw new Error("Expected unresolved worker cleanup");
+  // The snapshot cannot be removed while its worker may still use it.
   expect(rootAttempts).toBe(0);
   const root = roots[0];
   if (root === undefined) throw new Error("Missing retained snapshot");
@@ -485,6 +487,8 @@ it("keeps a retained worker owner when the worker fails and its cleanup is unres
   database.close();
   let mayClean = false;
   let launches = 0;
+  // runOwnedCommand retains the incomplete cleanup and then rethrows the
+  // worker failure without an owner of its own.
   const provider = new SqliteDatabaseProvider({}, async (spawn) => {
     launches += 1;
     const launched = await spawnOwnedProviderProcess({
@@ -512,6 +516,7 @@ it("keeps a retained worker owner when the worker fails and its cleanup is unres
     ok: false,
     error: { cleanupIncomplete: true },
   });
+  // The retained owner blocks a new worker until its cleanup succeeds.
   expect(await provider.inspect({ path: database.path })).toMatchObject({
     ok: false,
     error: { cleanupIncomplete: true },
@@ -528,6 +533,8 @@ it("keeps a late caller cancellation beside a retained worker cleanup failure", 
   const controller = new AbortController();
   const reason = new Error("caller stopped waiting");
   let mayClean = false;
+  // The real worker completes; the caller cancels while its cleanup is
+  // unresolved, after the work itself could still observe the signal.
   const provider = new SqliteDatabaseProvider({}, async (spawn) => {
     const launched = await spawnOwnedProviderProcess(spawn);
     const cleanupOwned =

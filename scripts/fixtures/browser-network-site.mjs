@@ -19,6 +19,7 @@ const html = `<!doctype html><meta charset="utf-8"><body><button id="start">Run<
   document.querySelector('#done').hidden=false;
 };</script>`;
 
+/** Start an isolated fixture with concurrent, redirected, binary, and streaming responses. */
 export async function startBrowserNetworkSite() {
   const counts = new Map();
   const timers = new Set();

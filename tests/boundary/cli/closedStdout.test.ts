@@ -8,6 +8,10 @@ import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { cliTest } from "../../support/cli/cliFixture.js";
 import type { TestProcesses } from "../../support/process/processFixture.js";
 
+/**
+ * Run the CLI, closing its stdout reader after `bytes` (0: before any write).
+ * `nodeArguments` precede the entry script.
+ */
 const runWithClosedReader = async (
   processes: TestProcesses,
   arguments_: readonly string[],
@@ -36,6 +40,7 @@ const runWithClosedReader = async (
   return { code, stderr, received };
 };
 
+// Windows reports a closed pipe reader through a different error path.
 describe.skipIf(process.platform === "win32")(
   "CLI with a closed stdout",
   () => {
@@ -99,6 +104,8 @@ describe.skipIf(process.platform === "win32")(
       },
     );
 
+    // macOS can fail a write to a socket-pair stdout whose reader closed with
+    // ENOTCONN instead of EPIPE; both mean the reader has gone.
     cliTest(
       "stops quietly with the SIGPIPE status when stdout reports ENOTCONN",
       async ({ processes }) => {
@@ -129,6 +136,7 @@ process.stdout._writev = (_chunks, callback) => callback(disconnected());
         const writer = new DatabaseSync(database);
         writer.exec("CREATE TABLE t (v TEXT)");
         const insert = writer.prepare("INSERT INTO t VALUES (?)");
+        // 4 MiB of rows outlasts any pipe buffer, so writes continue after close.
         for (let row = 0; row < 64; row += 1) insert.run("x".repeat(65_536));
         writer.close();
         const result = await runWithClosedReader(
@@ -140,6 +148,7 @@ process.stdout._writev = (_chunks, callback) => callback(disconnected());
             "t",
             "--row-limit",
             "64",
+            // Complete delivery streams the whole document instead of a summary.
             "--detail",
             "complete",
             "--format",

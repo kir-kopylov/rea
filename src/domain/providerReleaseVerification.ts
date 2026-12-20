@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+/** Provider-owned verification of a reported release version, not executable authenticity. */
 export const providerReleaseVerificationSchema = z
   .strictObject({
     status: z.enum(["verified", "unverified"]),

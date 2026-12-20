@@ -11,6 +11,7 @@ import { DESKTOP_EXPORT_FRAMEWORK_VERSION } from "../../../src/domain/desktop/ap
 
 const checkSchema = z.object({ name: z.string(), ok: z.boolean() }).loose();
 
+/** A host whose Docker refuses this user and whose Claude Code registration records one build setting. */
 const buildHost = async (launcher = "/opt/rea/scripts/rea.mjs") => {
   const root = await createTestTempDirectory("rea-desktop-build-cli-");
   const bin = join(root, "bin");

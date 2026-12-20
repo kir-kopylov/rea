@@ -10,7 +10,6 @@ import { analysisErrorWithCleanupDependencies } from "../domain/analysisErrorCle
 import {
   AnalysisCapabilityUnavailableError,
   cancelledBy,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import type { WindowsProcessSamplingResult } from "../domain/native/windowsProcessSampling.js";
 import { ProviderAdapterError } from "../domain/providerAdapterError.js";
@@ -45,6 +44,7 @@ import {
 
 const IDENTITY = NATIVE_WINDOWS_PROVIDER_IDENTITY;
 
+/** Windows-only read-only native process sampling provider. */
 export class NativeWindowsProvider implements AnalysisProvider {
   readonly #environment: Readonly<NodeJS.ProcessEnv>;
   readonly #capabilities: readonly CapabilityDescriptor[];
@@ -111,7 +111,7 @@ class NativeWindowsClient implements AnalysisClient {
           ),
         ),
       );
-    if (isAborted(options?.signal))
+    if (options?.signal?.aborted === true)
       return Promise.resolve(err(cancelledBy(operation, options.signal)));
     if (operation === "health") {
       return Promise.resolve(

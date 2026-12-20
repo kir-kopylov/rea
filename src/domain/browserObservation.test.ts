@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  browserEndpointSchema,
   browserObservationEndpointSchema,
   browserOriginSchema,
   recordedBrowserOriginSchema,
@@ -19,11 +20,10 @@ describe("browser observation contracts", () => {
     "preserves explicitly supplied default endpoint ports on %s",
     (host) => {
       const http = `http://${host}:80`;
-      expect(browserObservationEndpointSchema.parse(http)).toEqual({
-        transport: "http_discovery",
-        url: http,
-        recorded: http,
-      });
+      expect(browserEndpointSchema.parse(http)).toBe(http);
+      expect(
+        browserEndpointSchema.parse(browserEndpointSchema.parse(http)),
+      ).toBe(http);
       expect(recordedBrowserObservationEndpointSchema.parse(http)).toBe(http);
       const socket = `ws://${host}:80/devtools/browser/id`;
       expect(browserObservationEndpointSchema.parse(socket)).toEqual({
@@ -76,8 +76,12 @@ describe("browser observation contracts", () => {
   });
 
   it("accepts only literal loopback HTTP CDP endpoints", () => {
-    for (const value of ["http://127.0.0.1:9222", "http://[::1]:9222"])
-      expect(browserObservationEndpointSchema.parse(value).url).toBe(value);
+    expect(browserEndpointSchema.parse("http://127.0.0.1:9222")).toBe(
+      "http://127.0.0.1:9222",
+    );
+    expect(browserEndpointSchema.parse("http://[::1]:9222")).toBe(
+      "http://[::1]:9222",
+    );
     for (const value of [
       "http://localhost:9222",
       "http://192.168.1.2:9222",
@@ -87,10 +91,7 @@ describe("browser observation contracts", () => {
       "http://127.0.0.1:9222/#",
       "http://user:pass@127.0.0.1:9222",
     ])
-      expect(
-        browserObservationEndpointSchema.safeParse(value).success,
-        value,
-      ).toBe(false);
+      expect(browserEndpointSchema.safeParse(value).success, value).toBe(false);
   });
 
   it("accepts a loopback browser socket and records it without its identifier", () => {
@@ -292,9 +293,11 @@ describe("browser observation sensitive surfaces and retention", () => {
 
 it.each([
   ["https://user:secret@api.example.test/v1", "https://api.example.test/v1"],
+  // The host may come from an expression, so the text is not yet a URL.
   ["https://user:secret@", "https://"],
   ["//user:secret@api.example.test/v1", "//api.example.test/v1"],
   ["https:user:secret@api.example.test/v1", "https://api.example.test/v1"],
+  // Only the authority's userinfo is a transport credential.
   [
     "https://api.example.test/@scope/pkg",
     "https://api.example.test/@scope/pkg",

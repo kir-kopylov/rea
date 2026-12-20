@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+/** Provider-observed reasons for a null pseudocode result. */
 export const pseudocodeAbsenceSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("provider-failure"),

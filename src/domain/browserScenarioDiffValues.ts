@@ -3,6 +3,7 @@ import { z } from "zod";
 import { retainedBrowserScenarioCaptureSchema } from "./browserScenarioCapture.js";
 import { presentCompleteObservation } from "./schemaAnnotations.js";
 
+/** Scenario artifact families compared after step alignment. */
 export const browserScenarioArtifactKindSchema = z.enum([
   "action_state",
   "screenshot",
@@ -13,6 +14,7 @@ export const browserScenarioArtifactKindSchema = z.enum([
   "storage",
   "events",
 ]);
+/** Scenario artifact family. */
 export type BrowserScenarioArtifactKind = z.infer<
   typeof browserScenarioArtifactKindSchema
 >;
@@ -71,6 +73,7 @@ const normalizationInputSchema = z
     }
   });
 
+/** Input for step-aligned comparison of two browser scenario captures. */
 export const compareBrowserScenariosInputSchema = z.strictObject({
   before_scenario: presentCompleteObservation(
     retainedBrowserScenarioCaptureSchema.describe(
@@ -86,6 +89,7 @@ export const compareBrowserScenariosInputSchema = z.strictObject({
     .default({ rules: [] })
     .describe("Exact-literal rules committed in the comparison result."),
 });
+/** Parsed browser scenario comparison input. */
 export type CompareBrowserScenariosInput = z.infer<
   typeof compareBrowserScenariosInputSchema
 >;
@@ -141,6 +145,7 @@ const builtInNormalizationSchema = z.enum(
   BROWSER_SCENARIO_BUILT_IN_NORMALIZATION_RULES,
 );
 
+/** Step alignment, recorded normalization, and inline artifact differences. */
 export const browserScenarioDiffSchema = z.strictObject({
   comparison_kind: z.literal("browser_scenario"),
   overall_status: z.enum(["changed", "unchanged", "unknown"]),
@@ -174,14 +179,20 @@ export const browserScenarioDiffSchema = z.strictObject({
   }),
   limitations: z.array(z.string().min(1)),
 });
+/** Browser scenario comparison result. */
 export type BrowserScenarioDiff = z.infer<typeof browserScenarioDiffSchema>;
+/** Reportable changed or unknown scenario artifact. */
 export type BrowserScenarioArtifactDiff =
   BrowserScenarioDiff["steps"][number]["artifact_diffs"][number];
+/** One explicit reason scenario step alignment was not exact. */
 export type BrowserScenarioAlignmentFailure =
   BrowserScenarioDiff["alignment"]["failures"][number];
+/** Comparable capture state. */
 export type BrowserScenarioEvidenceState =
   BrowserScenarioArtifactDiff["before_state"];
+/** Scenario normalization policy after boundary parsing. */
 export type BrowserScenarioNormalization =
   CompareBrowserScenariosInput["normalization"];
+/** One exact literal scenario normalization rule. */
 export type BrowserScenarioNormalizationRule =
   BrowserScenarioNormalization["rules"][number];

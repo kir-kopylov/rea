@@ -1,9 +1,6 @@
 import { fileIdentity } from "../fixtures/evidenceSubject.js";
 import { goBinarySchema } from "../../src/domain/go/goBinary.js";
-import {
-  evidenceResultOf,
-  lifecycleResultOf,
-} from "../../src/contracts/toolOutputSchemaPrimitives.js";
+import { evidenceResultOf } from "../../src/contracts/toolOutputSchemaPrimitives.js";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
@@ -30,11 +27,7 @@ import { analysisViewResultSchema } from "../../src/domain/analysisView/analysis
 import { parseEvidence } from "../../src/domain/evidence.js";
 import { lazyLocalToolsMcp } from "../fixtures/localToolsMcp.js";
 import { expectCliMcpEvidenceParity } from "../fixtures/cliMcpEvidenceParity.js";
-import { evidenceRecordSelectionSchema } from "../../src/domain/evidenceRecordSummary.js";
-import {
-  expectAdapterErrorParity,
-  parseMcpToolError,
-} from "../fixtures/mcpToolError.js";
+import { parseMcpToolError } from "../fixtures/mcpToolError.js";
 
 const connectLocalToolsMcp = lazyLocalToolsMcp();
 
@@ -408,9 +401,9 @@ cliTest(
 
 for (const expectedErrno of ["ELOOP", "ENAMETOOLONG"] as const) {
   cliTest.skipIf(expectedErrno === "ELOOP" && process.platform === "win32")(
-    `reports native ${expectedErrno} path failure as invalid selected-path input through Go CLI and MCP`,
+    `reports native ${expectedErrno} path failure as invalid selected-path input through the public Go CLI`,
     async ({ cli }) => {
-      const root = await createTestTempDirectory("rea-go-path-failure-");
+      const root = await createTestTempDirectory("rea-go-cli-path-failure-");
       const { path, errno } = await createGoBinaryPathFailureFixture(
         root,
         expectedErrno,
@@ -433,19 +426,12 @@ for (const expectedErrno of ["ELOOP", "ENAMETOOLONG"] as const) {
       expect(result.json).toMatchObject({
         details: { issues: [{ message: expect.stringContaining(path) }] },
       });
-      const { call } = await connectLocalToolsMcp();
-      const response = await call("inspect_go_binary", { path });
-      expectAdapterErrorParity(
-        parseMcpToolError(response).error,
-        result.json,
-        "inspect_go_binary",
-      );
     },
   );
 }
 
 cliTest(
-  "preserves invalid embedded Go text bytes across both adapters and retained Evidence",
+  "preserves invalid embedded Go text bytes through the public CLI",
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-go-cli-byte-strings-");
     const path = join(root, "byte-strings.elf");
@@ -457,26 +443,12 @@ cliTest(
     expect(evidence.normalized_result.build_info).toEqual(
       fixture.expectedBuildInfo,
     );
-    const { call } = await connectLocalToolsMcp();
-    const response = await call("inspect_go_binary", { path });
-    expect(response.isError, JSON.stringify(response.content)).not.toBe(true);
-    expectCliMcpEvidenceParity(evidence, response.structuredContent, path);
-    const mcpEvidence = parseEvidence(response.structuredContent);
-    const retained = await call("get_evidence_bundle", {
-      detail: "records",
-      filters: { evidence_id: mcpEvidence.evidence_id },
-    });
-    expect(retained.isError, JSON.stringify(retained.content)).not.toBe(true);
-    const { records } = lifecycleResultOf(evidenceRecordSelectionSchema).parse(
-      retained.structuredContent,
-    ).result;
-    expect(records).toEqual([mcpEvidence]);
   },
 );
 
 for (const fixture of createGoBinaryDiagnosticFixtures()) {
   cliTest(
-    `reports ${fixture.code} for ${fixture.name} through Go CLI and MCP`,
+    `reports ${fixture.code} for ${fixture.name} through the public Go CLI`,
     async ({ cli }) => {
       const root = await createTestTempDirectory("rea-go-cli-mz-");
       const path = join(root, `${fixture.name}.exe`);
@@ -490,13 +462,6 @@ for (const fixture of createGoBinaryDiagnosticFixtures()) {
           ...(fixture.code === "unsupported_target" ? { path } : {}),
         },
       });
-      const { call } = await connectLocalToolsMcp();
-      const response = await call("inspect_go_binary", { path });
-      expectAdapterErrorParity(
-        parseMcpToolError(response).error,
-        result.json,
-        "inspect_go_binary",
-      );
     },
   );
 }

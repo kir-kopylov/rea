@@ -220,6 +220,8 @@ export const analyzeScript = (
     });
   if (index.bindings.observations.returnedReferenceWidenings.size > 0)
     accumulator.widenedScripts.push(script.script_key);
+  // Finishing route recovery can itself exhaust a getter or alias budget.
+  // Snapshot the evaluator's facts only after every consumer has finished.
   const routeFacts = completeSemanticSteps(routeScan.finishSteps());
   const { bindings } = index;
   const reached = new Set([
@@ -365,6 +367,7 @@ const inspectNode = (
     addWebMcpDeclaration(script, node, accumulator);
 };
 
+/** Match exact WebMCP receiver and method properties without flattening keys. */
 const isWebMcpRegistrationCallee = (callee: t.Node): boolean => {
   const method = unwrapJavaScriptExpression(callee).node;
   if (!t.isMemberExpression(method) && !t.isOptionalMemberExpression(method))
@@ -426,6 +429,8 @@ const addEndpointCandidate = (
     value,
     detector,
   ]);
+  // This is a per-script candidate inventory, not a callsite list. Keep the
+  // first representative source position without multiplying inline records.
   addFindingOnce(accumulator, key, () =>
     accumulator.inferences.push({
       kind: "endpoint_candidate",
@@ -436,6 +441,12 @@ const addEndpointCandidate = (
   );
 };
 
+/**
+ * A proven browser request whose URL the callee spelling did not classify:
+ * the URL is XMLHttpRequest `open`'s second argument, otherwise the first.
+ * A recoverable URL literal is an endpoint. Other present arguments retain
+ * an unknown endpoint at their call site.
+ */
 const addProvenRequestEndpoint = (
   script: IncludedScript,
   node: t.CallExpression | t.OptionalCallExpression | t.NewExpression,
@@ -574,6 +585,9 @@ const addWebMcpDeclaration = (
     schema_property_names: [...new Set(schemaPropertyNames)].sort(),
     schema_property_names_coverage: schemaPropertyNamesCoverage,
   };
+  // Deduplicate the metadata we return, preserving omission and descriptions.
+  // Property names are a variable-length source-derived list: NUL-joins
+  // would collapse ["a\0b"] with ["a", "b"] and drop a declaration.
   const key = compositeKey(["webmcp", script.script_key, metadata]);
   addFindingOnce(accumulator, key, () =>
     accumulator.webMcp.push({
@@ -584,6 +598,7 @@ const addWebMcpDeclaration = (
   );
 };
 
+/** Inferences read from script text alone, without syntax or semantic facts. */
 export const scriptTextInferences = (
   script: IncludedScript,
 ): AnalysisAccumulator["inferences"] => {

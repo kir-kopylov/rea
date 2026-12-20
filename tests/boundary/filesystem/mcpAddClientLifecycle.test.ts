@@ -51,6 +51,8 @@ const command = currentClientRegistrationCommand({ platform });
 beforeEach(clearClientLocationEnvironment);
 afterEach(() => vi.unstubAllEnvs());
 
+// Each client REA registers through `rea mcp add` is one client-table row, so
+// doctor, update and uninstall see what mcp add wrote (#7181).
 it.each([
   { agent: "cline", client: "cline_vscode" },
   { agent: "kiro-cli", client: "kiro" },
@@ -77,6 +79,7 @@ it.each([
       environment.KIRO_HOME = `${link}/..`;
       kiroConfigPath = join(profile, "settings", "mcp.json");
     }
+    // Goose's system layer stays inside the temporary home.
     const systemPaths = { gooseSystemConfig: join(home, "goose-system.yaml") };
     const resources = new ArtifactResourceScope();
     const selected = await resolveMcpRegistrationClients(
@@ -100,6 +103,8 @@ it.each([
       row.configPath,
     ]);
 
+    // An older, still REA-owned launcher: the package runner form that
+    // current setup migrates to the selected installation.
     const legacy = { command: "npx", args: ["-y", "rea-agents@1.0.0", "mcp"] };
     const [outcome] = await registerMcpClientsOnHost(
       selected.value,
@@ -120,12 +125,14 @@ it.each([
         })
       ).find((entry) => entry.client === client);
 
+    // Doctor reads the registration from the same row.
     expect(await status()).toMatchObject({
       config_path: row.configPath,
       command: [legacy.command, ...legacy.args],
       command_identity: "owned",
       state: "stale",
     });
+    // Update selects it, and setup refreshes it to the current launcher.
     await expect(
       existingMaintenanceScope(home, command[1] ?? "", environment, {
         platform: HOST_PLATFORM.platform,
@@ -143,6 +150,7 @@ it.each([
       command_identity: "owned",
     });
 
+    // Uninstall removes only REA's row and keeps the file.
     const uninstall = await runUninstall(
       false,
       systemUninstallHost(home, undefined, environment, platform, systemPaths),
@@ -194,6 +202,7 @@ it("registers Amp in settings.jsonc when that is Amp's only settings file", asyn
     expectResultValue(parseClientConfiguration(text, "amp")).servers,
   ).toHaveProperty("rea");
 
+  // With both files present, which one Amp reads is unknown.
   await writeFile(join(directory, "settings.json"), "{}\n");
   const row = supportedClients(home, platform, {}).find(
     ({ name }) => name === "amp",
@@ -236,6 +245,7 @@ it.each([
       "settings",
     );
     expect(row.configPath).toBe(join(settings, "cline_mcp_settings.json"));
+    // VSCODE_PORTABLE names VS Code's own portable data, not this editor's.
     expect(
       supportedClients(home, "linux", {
         VSCODE_PORTABLE: join(home, "portable"),
@@ -257,6 +267,7 @@ it.each([
         "cline_mcp_settings.json",
       ),
     );
+    // Detected only where that editor's Cline extension has run.
     expect(
       (await detectClients(home, "linux", {})).map(({ name }) => name),
     ).not.toContain(client);
@@ -296,11 +307,13 @@ it("selects the Zed configuration a Linux Flatpak Zed reads", async () => {
   expect(zed()?.configPath).toBe(join(sandboxed, "settings.json"));
   await mkdir(native, { recursive: true });
   expect(zed()?.configPathError).toContain("cannot tell which Zed");
+  // A native folder linked to the Flatpak folder is one configuration.
   await rm(native, { recursive: true });
   await symlink(sandboxed, native, "dir");
   expect(zed()?.configPath).toBe(join(native, "settings.json"));
   await rm(native);
   await mkdir(native, { recursive: true });
+  // An XDG_CONFIG_HOME naming the Flatpak folder is one folder, not two.
   expect(
     zed({ XDG_CONFIG_HOME: join(home, ".var", "app", "dev.zed.Zed", "config") })
       ?.configPath,
@@ -333,6 +346,7 @@ it("keeps MCPorter out of setup detection and doctor until REA registers it", as
     environment,
   });
   expect(statuses.map(({ client }) => client)).not.toContain("mcporter");
+  // An explicit selection still reports the missing registration.
   const selected = await readClientRegistrationStatuses(home, command[1], {
     platform,
     environment,
@@ -353,6 +367,8 @@ it("stops uninstall with MCPorter's recovery while its location is unknown", asy
     false,
     systemUninstallHost(home, undefined, environment, platform),
   );
+  // REA cannot tell whether MCPorter's file holds its row, so nothing is
+  // removed and the result names MCPorter's own recovery.
   expect(uninstall.items).toContainEqual(
     expect.objectContaining({
       name: "mcporter",
@@ -383,11 +399,13 @@ it.skipIf(platform === "win32")(
       { status: "already_current" },
     );
 
+    // A current row in a readable profile still needs its modes restored.
     await chmod(row.configPath, 0o644);
     await chmod(dirname(row.configPath), 0o755);
     await expect(
       inspectClientConfiguration(row, {}, command),
     ).resolves.toMatchObject({ status: "update" });
+    // Re-selection after a Hopper install uses the same modes rule.
     await expect(clientConfigurationAligned(row, {}, command)).resolves.toBe(
       false,
     );
@@ -399,6 +417,7 @@ it.skipIf(platform === "win32")(
       true,
     );
 
+    // A linked profile is judged by the folder and file it names.
     const target = join(home, "fx-profile");
     await rename(dirname(row.configPath), target);
     await symlink(target, dirname(row.configPath));
@@ -425,6 +444,8 @@ it.skipIf(platform === "win32")(
         return originalClose.call(this);
       });
     try {
+      // The failed close keeps its owner on the error instead of becoming a
+      // write failure that drops it.
       await expect(
         configureClientConfiguration(row, {}, command),
       ).rejects.toMatchObject({ cleanupIncomplete: true });
@@ -442,6 +463,8 @@ it.skipIf(platform === "win32")(
       ({ name }) => name === "fx",
     );
     if (row === undefined) throw new Error("fx has no table row");
+    // ~/.fx/mcp.json links to a readable file inside a private folder, so the
+    // backups beside the link are not protected by the folder setup secures.
     const target = join(home, "private", "mcp.json");
     await mkdir(dirname(target), { recursive: true, mode: 0o700 });
     await writeFile(target, `${JSON.stringify({ mcpServers: {} })}\n`, {
@@ -464,6 +487,7 @@ it.skipIf(platform === "win32")(
     expect(uninstall.items).toContainEqual(
       expect.objectContaining({ name: "fx", status: "removed" }),
     );
+    // Uninstall's backup of the registered file is owner-only too.
     const backups = (await readdir(dirname(row.configPath))).filter((name) =>
       name.startsWith("mcp.json.rea"),
     );
@@ -500,6 +524,8 @@ it("reports a Junie registration Junie would not load in doctor and setup", asyn
   await expect(
     inspectClientConfiguration(row, {}, command),
   ).resolves.toMatchObject({ status: "invalid" });
+  // Setup would refuse Junie, so update reports it instead of failing the
+  // other clients' maintenance plan.
   const scope = await existingMaintenanceScope(
     home,
     command[1] ?? "",
@@ -561,6 +587,7 @@ it.skipIf(platform === "win32")(
       status: "completed",
       result: { ok: true },
     });
+    // The user file does not set `enabled`, so the lower layer's false holds.
     const inspections = await readClientRegistrationInspections(
       home,
       command[1],
@@ -576,6 +603,7 @@ it.skipIf(platform === "win32")(
     expect(uninstall.items).toContainEqual(
       expect.objectContaining({ name: "goose", status: "removed" }),
     );
+    // Uninstall changes only the user file Goose writes.
     expect(await readFile(additional, "utf8")).toBe(lower);
   },
 );
@@ -587,6 +615,7 @@ it("selects Goose's user path and its read-only layers in native order", () => {
     XDG_CONFIG_HOME: xdg,
     GOOSE_ADDITIONAL_CONFIG_FILES: `${user}:/fixture/team.yaml`,
   }).find(({ name }) => name === "goose");
+  // Goose loads the user file again last, so that load decides precedence.
   expect(unix?.configPath).toBe(user);
   expect(unix?.configPaths).toEqual([
     "/etc/goose/config.yaml",
@@ -617,6 +646,7 @@ it("selects Goose's user path and its read-only layers in native order", () => {
   expect(windowsGoose({ GOOSE_PATH_ROOT: "D:\\selected" })?.configPath).toBe(
     "D:\\selected\\config\\config.yaml",
   );
+  // An additional layer still requires an independent path.
   expect(
     windowsGoose({ GOOSE_ADDITIONAL_CONFIG_FILES: "\\team\\goose.yaml" })
       ?.configPathError,
@@ -631,6 +661,7 @@ it.skipIf(platform === "win32")(
 
     const launcher = gooseLauncherYaml();
 
+    // A lower map stays in effect when the user entry declares none.
     await writeFile(
       team,
       'extensions:\n  rea:\n    envs:\n      TEAM_SETTING: "1"\n',
@@ -641,6 +672,7 @@ it.skipIf(platform === "win32")(
     ).resolves.toMatchObject({ status: "configured" });
     expect(await readGooseUserEntry(row.configPath)).not.toHaveProperty("envs");
 
+    // The env alias is read and written back as envs.
     await writeFile(team, "{}\n");
     await writeFile(row.configPath, `${launcher}    env:\n      KEEP: "1"\n`);
     await expect(
@@ -651,6 +683,7 @@ it.skipIf(platform === "win32")(
     });
     expect(await readGooseUserEntry(row.configPath)).not.toHaveProperty("env");
 
+    // A requested setting replaces the recorded value.
     await expect(
       configureClientConfiguration(
         row,
@@ -662,6 +695,7 @@ it.skipIf(platform === "win32")(
       envs: { KEEP: "1", REA_ANALYSIS_PROVIDER: "ghidra" },
     });
 
+    // A requested setting over an inherited map keeps the inherited values.
     await writeFile(
       team,
       'extensions:\n  rea:\n    envs:\n      TEAM_SETTING: "1"\n',
@@ -679,6 +713,8 @@ it.skipIf(platform === "win32")(
       REA_ANALYSIS_PROVIDER: "ghidra",
     });
 
+    // An inherited map under the env alias is replaced under that spelling,
+    // so the merged entry never declares both env and envs.
     await writeFile(team, 'extensions:\n  rea:\n    env:\n      KEEP: "1"\n');
     await writeFile(row.configPath, launcher);
     await expect(
@@ -709,6 +745,7 @@ it.skipIf(platform === "win32")(
     await mkdir(dirname(row.configPath), { recursive: true });
     const launcher = gooseLauncherYaml();
 
+    // A lower 300 s deadline is short of REA's 450 s; only the user entry can raise it.
     await writeFile(team, "extensions:\n  rea:\n    timeout: 300\n");
     await writeFile(row.configPath, launcher);
     await expect(
@@ -721,6 +758,7 @@ it.skipIf(platform === "win32")(
       { status: "already_current" },
     );
 
+    // A sufficient lower deadline stays that layer's choice.
     await writeFile(team, "extensions:\n  rea:\n    timeout: 600\n");
     await writeFile(row.configPath, launcher);
     await configureClientConfiguration(row, {}, command);
@@ -787,6 +825,8 @@ it.skipIf(platform === "win32")(
     expect(await readFile(`${actual}.rea.backup`, "utf8")).toBe(
       "model: caller-selected\n",
     );
+    // Writing envs: {} beside the inherited alias would make the merged entry
+    // ambiguous; the registration reads back as aligned instead.
     const inspections = await readClientRegistrationInspections(
       home,
       command[1],
@@ -831,6 +871,8 @@ it.skipIf(platform === "win32")(
     await expect(
       configureClientConfiguration(row, {}, command),
     ).resolves.toMatchObject({ status: "configured" });
+    // The system layer belongs to another user; only REA's write target must
+    // be the caller's.
     const fileSystem: UninstallFileSystem = {
       ...uninstallFileSystem,
       stat: async (path) => {
@@ -866,6 +908,7 @@ it.skipIf(platform === "win32")(
     const entry = await readGooseUserEntry(row.configPath);
     expect(entry).not.toHaveProperty("timeout");
     expect(entry).not.toHaveProperty("enabled");
+    // Setup is idempotent over the inherited settings.
     await expect(inspectClientConfiguration(row, {}, command)).resolves.toEqual(
       { status: "already_current" },
     );
@@ -878,6 +921,7 @@ it.skipIf(platform === "win32")(
     const { home, team, row, environment, systemPaths } = await gooseFixture(
       "rea-goose-shadowed-environment-",
     );
+    // Goose replaces envs per layer, so the lower invalid value never runs.
     await writeFile(
       team,
       "extensions:\n  rea:\n    envs:\n      REA_LOG_LEVEL: verbose\n",
@@ -916,6 +960,8 @@ it.skipIf(platform === "win32")(
           systemPaths,
         ),
       );
+    // Without a user file, and with one that has no REA entry, Goose still
+    // loads the lower registration, so uninstall is not complete.
     const retained = expect.objectContaining({
       name: "goose",
       status: "failed",
@@ -931,6 +977,7 @@ it.skipIf(platform === "win32")(
       status: "failed",
       items: expect.arrayContaining([retained]),
     });
+    // A partial user entry inherits REA's launcher from the lower layer.
     await writeFile(
       row.configPath,
       "extensions:\n  rea:\n    envs:\n      KEEP: '1'\n",
@@ -940,6 +987,7 @@ it.skipIf(platform === "win32")(
       items: expect.arrayContaining([retained]),
     });
     expect(await readFile(team, "utf8")).toContain("rea:");
+    // A disabled lower entry is not loaded, so nothing is retained.
     await writeFile(row.configPath, "extensions: {}\n");
     await writeFile(team, "extensions:\n  rea:\n    enabled: false\n");
     await expect(uninstall()).resolves.toMatchObject({ status: "complete" });
@@ -1009,6 +1057,8 @@ it.skipIf(HOST_PLATFORM.platform === "win32")(
     await chmod(row.configPath, 0o644);
     await chmod(directory, 0o755);
 
+    // The selected platform shapes the registration; the file's modes stay
+    // this host's, so a readable private profile is still repaired.
     await expect(
       configureClientConfiguration(row, {}, command, undefined, "win32"),
     ).resolves.toMatchObject({ status: "configured" });

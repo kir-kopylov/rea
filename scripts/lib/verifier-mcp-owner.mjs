@@ -6,6 +6,7 @@ import {
 } from "./verifier-cleanup.mjs";
 import { completeEvidenceClient } from "./complete-evidence.mjs";
 
+/** Share an in-flight SDK close, including one started during failed initialization. */
 export class VerifierStdioTransport extends StdioClientTransport {
   #closing;
 
@@ -19,6 +20,7 @@ export class VerifierStdioTransport extends StdioClientTransport {
   }
 }
 
+/** Own MCP transports from connection through discovery, use, and cleanup retry. */
 export function createVerifierMcpOwner() {
   const owned = new Set();
   const closeConnection = async (connection) => {
@@ -53,6 +55,7 @@ export function createVerifierMcpOwner() {
   };
 }
 
+/** Run a verifier session with its full stderr available on failure. */
 export async function withLoggedVerifierMcpClient(
   { entrypoint, cwd, env, name },
   useClient,
@@ -80,6 +83,7 @@ export async function withLoggedVerifierMcpClient(
   }
 }
 
+/** Close both SDK resources early and let the fixture retry a failed close. */
 export async function withFixtureMcpClient(
   { fixture, command, args, env, name },
   useClient,

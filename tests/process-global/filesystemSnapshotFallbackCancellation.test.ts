@@ -14,6 +14,8 @@ const observation = vi.hoisted(() => ({
   handles: [] as FileHandle[],
 }));
 
+// Force the capability fallback while keeping actual filesystem IO. These
+// cases establish cancellation semantics, not native Windows compatibility.
 vi.mock("node:fs", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:fs")>();
   return {
@@ -85,6 +87,8 @@ it.each(["hash", "snapshot"] as const)(
     observation.path = path;
     observation.controller = controller;
     observation.reason = reason;
+    // The final fallback inspection is the named lookup after the opened
+    // descriptor was inspected. Admission may perform other named lookups.
     observation.cancelAfterDescriptorInspection = true;
     const result =
       operation === "hash"

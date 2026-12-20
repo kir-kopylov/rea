@@ -9,6 +9,7 @@ export interface ElfFixtureSection {
   readonly align?: number;
 }
 
+/** Build a fixture with the section table before the packed section bodies. */
 export const elfSectionTableFixture = (
   sections: readonly ElfFixtureSection[],
   options: {

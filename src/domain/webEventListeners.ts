@@ -8,6 +8,7 @@ import {
 } from "./webRuntime.js";
 import { browserVersionSchema } from "./browserObservationSchemas.js";
 
+/** Inspect listeners registered directly on the first main-document CSS match. */
 export const inspectWebEventListenersInputSchema = webRuntimeScopeSchema.extend(
   {
     selector: z.string().min(1),
@@ -17,6 +18,7 @@ export type InspectWebEventListenersInput = z.infer<
   typeof inspectWebEventListenersInputSchema
 >;
 
+/** A listener declaration and its source location do not establish that it ran. */
 export const webEventListenersObservationSchema = z.object({
   browser: browserVersionSchema,
   target: webRuntimeTargetSchema,
@@ -40,6 +42,7 @@ export const webEventListenersObservationSchema = z.object({
   cleanup: z.enum(["confirmed", "unconfirmed"]),
   limitations: z.array(z.string()),
 });
+/** Successful operations require the cleanup owner's acknowledgement. */
 export const webEventListenersSchema =
   webEventListenersObservationSchema.extend({
     cleanup: z.literal("confirmed"),

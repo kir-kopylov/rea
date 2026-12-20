@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pythonWheelSchema } from "../python/wheel.js";
 import { createSummaryReportProjector } from "./analysisViewParent.js";
 
+/** Wheel identity, tags and RECORD state counts; member rows stay in the complete parent. */
 export const pythonWheelSummarySchema = pythonWheelSchema
   .pick({
     artifact: true,
@@ -25,6 +26,7 @@ export const pythonWheelSummarySchema = pythonWheelSchema
     limitation_count: z.int().nonnegative(),
   });
 
+/** Summarize retained wheel facts without reopening the .whl. */
 export const projectPythonWheelView = createSummaryReportProjector(
   pythonWheelSchema,
   "Python wheel Evidence supports the summary view.",

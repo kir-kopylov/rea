@@ -13,6 +13,7 @@ const GEANY: HostIdentity = {
   user: "ada",
 };
 
+/** A capture whose host is named localhost, so only user@host gives it away. */
 const LOCAL: HostIdentity = { ...GEANY, hostname: "localhost" };
 
 describe("scrubHostIdentity", () => {

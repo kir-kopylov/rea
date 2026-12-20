@@ -13,6 +13,7 @@ import java.util.zip.*;
 import kotlin.coroutines.EmptyCoroutineContext;
 import kotlinx.coroutines.BuildersKt;
 
+/** Audited engine, real DEX instructions, no APK execution or simulated provider. */
 public class ReaJadxExternalReferencesRegression {
   private static final String API = "android.app.NotificationManager";
   private static final String INT_PROTO = "(ILandroid/app/Notification;)V";

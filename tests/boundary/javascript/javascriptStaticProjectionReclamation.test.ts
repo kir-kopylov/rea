@@ -23,6 +23,8 @@ vi.mock("node:v8", async (load) => {
   };
 });
 
+// Bound the parent-side maximum checkpoint reservation for this controlled
+// test. The child still emits actual, digest-verified complete checkpoints.
 vi.mock(
   "../../../src/domain/javascript/javascriptAnalysisResourceControls.js",
   async (load) => {
@@ -73,6 +75,9 @@ const functions = (count: number): JavaScriptArtifactFile => {
   ).join("\n");
   return { ...file("functions.js", 0), ...sourceText(text) };
 };
+// The mocked heap leaves a 4 MiB result budget and 6 MiB of static capacity.
+// A 50-line source reserves about 1.1 MiB of relationships; each later 500-line
+// source is charged about 0.5 MiB, so reclamation starts at the eleventh.
 const SOURCES_UNTIL_RECLAMATION = 12;
 it("uses one live heap observation for revocation and static admission", async () => {
   const run = async (changeHeapAt?: number) => {
@@ -242,6 +247,7 @@ it("retains static facts past the result budget, keeping earlier relationships w
     expect(
       details.flatMap((detail) => detail.revokedStaticProjections ?? []),
     ).toEqual([]);
+    // Relationships that do not fit the budget are refused, explicitly.
     expect(details[0]?.applicationProjectionFailure).toBeUndefined();
     for (const detail of details.slice(1))
       expect(detail.applicationProjectionFailure).toMatchObject({
@@ -260,6 +266,7 @@ it("retains static facts for later sources after semantic results use the result
     sources,
   );
   try {
+    // Semantic results are already adopted, so nothing can be reclaimed from them.
     const first = await worker.analyze(functions(10), {
       nodes: 20_000,
       unknowns: 20_000,
@@ -288,6 +295,7 @@ it("retains static facts for later sources after semantic results use the result
 });
 
 it("stays within the result budget when the live heap has no room for another copy", async () => {
+  // Each later checkpoint is charged about 1 MiB, against 8 MiB of live room.
   heap.usedBytes = 7.5 * 1024 * 1024;
   const sources = 9;
   const worker = new JavaScriptAnalysisWorker(

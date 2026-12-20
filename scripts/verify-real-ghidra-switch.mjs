@@ -42,6 +42,7 @@ import {
 } from "./lib/verifier-fixture.mjs";
 import { completeEvidenceClient } from "./lib/complete-evidence.mjs";
 
+// Narrow compiler-shape lane; no cross compiler or game artifact prerequisites.
 const { values } = parseArgs({
   options: {
     "compiler-oracle-only": { type: "boolean", default: false },
@@ -57,6 +58,8 @@ assert.ok(
   process.platform === "linux" && process.arch === "x64",
   "Ghidra switch compiler lane requires Linux x64; macOS/Windows and cross targets use their separate provider lanes.",
 );
+// Compiler, reader and CLI launches share one command owner, including the
+// pre-workspace version probes. A timeout stops that process group.
 const commands = await createVerifierCommands();
 const commandInterruption = bindVerifierCommandInterruption(commands);
 const execOwned = commandInterruption.exec;
@@ -122,6 +125,7 @@ try {
   throw cause;
 }
 const run = createVerifierRun();
+// Ghidra children use the workspace as TMPDIR; a plain root admits them on every host.
 const workspaceFixture = await VerifierFixture.open({
   prefix: "rea-switch-proof-",
   private: false,
@@ -134,6 +138,7 @@ await writeFile(source, buildSwitchSource());
 const flags = ["-O2", "-g", "-fno-pie", "-no-pie"];
 const results = [];
 let productionControls = null;
+// The workspace is removed only once no owned runtime or process survives.
 let lifecycle;
 workspaceFixture.releaseAfter(async () => {
   assert.deepEqual(
@@ -185,6 +190,7 @@ await withVerifierFixture(workspaceFixture, async () => {
       const stripped = join(workspace, `${compiler}-stripped`);
       await copyFile(original, stripped);
       await execOwned(toolchain.strip, ["--strip-all", stripped]);
+      // Byte/physical target oracle survives removal of the names that REA could use.
       assertCompiledSwitchOracle(
         await readFile(stripped),
         fixtures,

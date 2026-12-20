@@ -161,6 +161,8 @@ cliTest(
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-msvc-lib-");
     const source = join(root, "absolute-paths.lib");
+    // lib.exe records the absolute object path it was given in the
+    // NUL-terminated "//" table that follows its two linker members.
     await writeFile(
       source,
       Buffer.concat([
@@ -227,6 +229,7 @@ cliTest(
 cliTest(
   "keeps reading past an Arm64EC index outside its COFF position",
   async ({ cli }) => {
+    // llvm-ar t lists the misplaced index as a member named /<ECSYMBOLS>/.
     const root = await createTestTempDirectory("rea-coff-ar-");
     const source = join(root, "import.lib");
     await writeFile(

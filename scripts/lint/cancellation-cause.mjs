@@ -1,5 +1,12 @@
 import { findBinding, unwrap } from "./bindings.mjs";
 
+/**
+ * Require an explicit cancellation reason when a directly checked caller signal
+ * is converted to an AnalysisCancelledError. This is deliberately syntactic:
+ * internal shutdown and cancellation forwarded through other owners are outside
+ * the rule.
+ */
+
 const coreModule = /(?:^|\/)analysisErrorCore(?:\.js|\.ts)?$/;
 
 const propertyName = (property) =>
@@ -114,7 +121,7 @@ const isCanonicalConstructor = (node, context) => {
 
 const hasExplicitCause = (node) => {
   const options = node.arguments[1];
-  if (options !== undefined && options.type !== "ObjectExpression") return true;
+  if (options !== undefined && options.type !== "ObjectExpression") return true; // Forwarded context is owned elsewhere.
   if (options === undefined) return false;
   return options.properties.some(
     (property) =>
@@ -141,6 +148,7 @@ const inspectExpression = (expression, context) => {
     return;
   }
   if (expression?.type === "CallExpression") {
+    // Common Result adapter: return err(new AnalysisCancelledError(...)).
     for (const argument of expression.arguments)
       inspectExpression(argument, context);
   } else if (expression?.type === "AssignmentExpression") {

@@ -7,11 +7,7 @@ import { z } from "zod";
 
 import type { ScreenJudge } from "../domain/desktop/appTaskScreen.js";
 import { AnalysisError } from "../domain/analysisErrorBase.js";
-import {
-  cancelledBy,
-  carriedReason,
-  isAborted,
-} from "../domain/analysisErrorCore.js";
+import { cancelledBy, carriedReason } from "../domain/analysisErrorCore.js";
 import { ProviderCleanupError } from "../domain/providerCleanupError.js";
 import { providerCleanupErrorFromFailures } from "../domain/analysisErrorCleanup.js";
 import { ProviderAdapterError } from "../domain/providerAdapterError.js";
@@ -33,27 +29,10 @@ const answerSchema = z.object({
   description: z.string(),
 });
 
-const lastLineOf = (text: string): string => {
-  const trimmed = text.trim();
-  const start = trimmed.lastIndexOf("\n") + 1;
-  return trimmed.slice(start);
-};
-
-const lastLinesOf = (text: string, count: number): string[] => {
-  const trimmed = text.trim();
-  if (trimmed === "") return [];
-  const lines: string[] = [];
-  let end = trimmed.length;
-  while (end > 0 && lines.length < count) {
-    const start = trimmed.lastIndexOf("\n", end - 1) + 1;
-    lines.push(trimmed.slice(start, end));
-    end = start - 1;
-  }
-  return lines.reverse();
-};
-
 const readJudgeAnswer = (stdout: string): Awaited<ReturnType<ScreenJudge>> => {
-  const answer = answerSchema.parse(JSON.parse(lastLineOf(stdout)));
+  const answer = answerSchema.parse(
+    JSON.parse(stdout.trim().split("\n").at(-1) ?? ""),
+  );
   return {
     id: answer.id,
     passed: answer.result,
@@ -96,7 +75,7 @@ export class ScreenJudgeProcess {
         },
       );
     }
-    if (isAborted(signal)) throw cancelledBy("check_build_task", signal);
+    if (signal.aborted) throw cancelledBy("check_build_task", signal);
     const python = await agentEnvInterpreter(
       this.environment,
       "check_build_task",
@@ -141,7 +120,7 @@ export class ScreenJudgeProcess {
                   "check_build_task",
                   {
                     cause,
-                    userMessage: `The bundle's screen judge failed: ${lastLinesOf(cause.snapshot?.stderr.text ?? "", 3).join(" ") || cause.message}`,
+                    userMessage: `The bundle's screen judge failed: ${cause.snapshot?.stderr.text.trim().split("\n").slice(-3).join(" ") || cause.message}`,
                   },
                 ),
         };

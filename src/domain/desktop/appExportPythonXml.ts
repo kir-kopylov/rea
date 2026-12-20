@@ -1,3 +1,4 @@
+/** The generated module's XML reader: REA's XML view of a document, built with expat. */
 export const PYTHON_XML_READER = String.raw`#: XML's whitespace, which alone can be formatting between elements; Unicode's wider set is text.
 XML_WHITESPACE = " \t\r\n"
 PREDEFINED_ENTITIES = ("amp", "lt", "gt", "apos", "quot")

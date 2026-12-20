@@ -1279,6 +1279,7 @@ const fetchLimitedMaps = (
   });
 
 it("shares the selected decoded record limit across maps", async () => {
+  // Each map consumes one structural record, two rows and two segments.
   const mapText = JSON.stringify({
     version: 3,
     names: [],

@@ -5,6 +5,7 @@ import type {
   PlaywrightTraceLimits,
 } from "../../domain/playwrightTrace/playwrightTrace.js";
 
+/** Producer parsing and archive ownership stay with the offline format adapter. */
 export interface PlaywrightTracePort {
   inspect(
     path: string,

@@ -1,29 +1,3 @@
-function headingLabel(heading) {
-  for (let parent = heading.parentNode; parent; parent = parent.parentNode) {
-    if (
-      parent.nodeType === 1 &&
-      (parent.hidden ||
-        parent.getAttribute?.("aria-hidden") === "true" ||
-        (parent.tagName === "DETAILS" &&
-          !parent.open &&
-          !Array.from(parent.children)
-            .find((child) => child.tagName === "SUMMARY")
-            ?.contains(heading)))
-    )
-      return "";
-  }
-  if (!heading.childNodes) return heading.textContent.trim();
-  const collect = (node) => {
-    if (node.nodeType === 3) return node.textContent;
-    if (node.nodeType !== 1 || node.hidden) return "";
-    if (node.getAttribute("aria-hidden") === "true") return "";
-    if (node.tagName === "BR") return " ";
-    if (node.tagName === "IMG") return node.getAttribute("alt") ?? "";
-    return Array.from(node.childNodes, collect).join("");
-  };
-  return collect(heading).replace(/\s+/g, " ").trim();
-}
-
 function createElement(tag, className, attributes) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -58,8 +32,6 @@ function initializeScrollProgress() {
 
   window.addEventListener("scroll", schedule, { passive: true });
   window.addEventListener("resize", schedule, { passive: true });
-  if ("ResizeObserver" in window)
-    new ResizeObserver(schedule).observe(document.body);
   update();
 }
 
@@ -86,52 +58,32 @@ function initializeSectionEnhancements(t) {
   );
   const headings = sections
     .map((section) => {
-      for (const heading of section.querySelectorAll("h2")) {
-        if (heading.closest(".article-section[id]") !== section) continue;
-        const text = headingLabel(heading);
-        if (text !== "") return { section, heading, text };
-      }
-      return null;
+      const heading = section.querySelector("h2");
+      if (heading === null) return null;
+      return { section, heading, text: heading.textContent.trim() };
     })
-    .filter((heading) => heading !== null);
+    .filter(Boolean);
 
   const announce = createToast();
-  const labelUpdates = [];
-  const relabel = () => labelUpdates.forEach((update) => update());
-  let copyRevision = 0;
-  let syncCurrent = () => {};
   headings.forEach(({ section, heading, text }) => {
-    const button = createElement("button", "anchor-btn", { type: "button" });
-    const updateLabel = () =>
-      button.setAttribute(
-        "aria-label",
-        t("Copy link to section: {heading}", { heading: text }),
-      );
-    updateLabel();
-    labelUpdates.push(updateLabel);
+    const button = createElement("button", "anchor-btn", {
+      type: "button",
+      "aria-label": t("Copy link to section: {heading}", { heading: text }),
+    });
     button.textContent = "#";
     button.addEventListener("click", () => {
-      const url = new URL(`#${section.id}`, window.location.href).href;
-
-      window.history.replaceState(window.history.state, "", url);
-      syncCurrent(section.id);
-      const revision = ++copyRevision;
+      const base = `${window.location.origin}${window.location.pathname}`;
+      const url = `${base}${window.location.search}#${section.id}`;
+      window.history.replaceState(null, "", `#${section.id}`);
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(url).then(
-          () => {
-            if (revision === copyRevision) announce(t("Link copied"));
-          },
-          () => {
-            if (revision === copyRevision)
-              announce(t("Link added to address bar"));
-          },
+          () => announce(t("Link copied")),
+          () => announce(t("Link added to address bar")),
         );
       } else {
         announce(t("Link added to address bar"));
       }
     });
-    if (!heading.hasAttribute("aria-label"))
-      heading.setAttribute("aria-label", text);
     heading.appendChild(button);
   });
 
@@ -143,18 +95,13 @@ function initializeSectionEnhancements(t) {
     main.querySelector(".contents") !== null ||
     headings.length < 3
   ) {
-    return relabel;
+    return;
   }
 
   const tocLabel = t("On this page");
   const nav = createElement("nav", "toc", { "aria-label": tocLabel });
   const title = createElement("p");
   title.textContent = tocLabel;
-  const updateTocLabel = () => {
-    title.textContent = t("On this page");
-    nav.setAttribute("aria-label", title.textContent);
-  };
-  labelUpdates.push(updateTocLabel);
   const list = createElement("ol");
   const links = new Map();
 
@@ -177,20 +124,8 @@ function initializeSectionEnhancements(t) {
     link: links.get(section.id),
   }));
   let scheduled = false;
-  let copiedLink;
-  const markCurrent = (currentLink) => {
-    entries.forEach(({ link }) => {
-      if (link === currentLink) link.setAttribute("aria-current", "true");
-      else link.removeAttribute("aria-current");
-    });
-  };
   const updateCurrent = () => {
     scheduled = false;
-    if (copiedLink !== undefined) {
-      markCurrent(copiedLink);
-      copiedLink = undefined;
-      return;
-    }
     const offset = Math.max(88, Math.round(window.innerHeight * 0.2));
     let current = entries[0];
     entries.forEach((entry) => {
@@ -202,53 +137,39 @@ function initializeSectionEnhancements(t) {
       window.scrollY + window.innerHeight >=
       document.documentElement.scrollHeight - 2
     ) {
-      const selected =
-        entries.find((entry) => entry.link.hash === window.location.hash) ??
-        entries.find((entry) => entry.section.matches(":target"));
+      const selected = entries.find(
+        (entry) => entry.link.hash === window.location.hash,
+      );
       const selectedTop = selected?.section.getBoundingClientRect().top;
       current =
         selectedTop !== undefined &&
         selectedTop >= 0 &&
         selectedTop < window.innerHeight
           ? selected
-          : window.scrollY > 0
-            ? entries[entries.length - 1]
-            : entries[0];
+          : entries[entries.length - 1];
     }
-    markCurrent(current.link);
+    entries.forEach(({ link }) => {
+      if (link === current.link) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    });
   };
   const scheduleUpdate = () => {
     if (scheduled) return;
     scheduled = true;
     window.requestAnimationFrame(updateCurrent);
   };
-  syncCurrent = (id) => {
-    copiedLink = links.get(id);
-    scheduleUpdate();
-  };
   window.addEventListener("scroll", scheduleUpdate, { passive: true });
   window.addEventListener("resize", scheduleUpdate, { passive: true });
   window.addEventListener("hashchange", scheduleUpdate);
   updateCurrent();
-  return relabel;
 }
 
-function initializePageEnhancements() {
-  let translate = (message, values = {}) =>
-    message.replace(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g, (match, key) =>
-      Object.hasOwn(values, key) ? String(values[key]) : match,
-    );
+async function initializePageEnhancements() {
+  const { t } = await import("./i18n.js");
   initializeScrollProgress();
-  const relabel = initializeSectionEnhancements((message, values) =>
-    translate(message, values),
-  );
-  import("./i18n.js").then(
-    ({ t }) => {
-      translate = t;
-      relabel();
-    },
-    (cause) => console.error("Page label translation failed", cause),
-  );
+  initializeSectionEnhancements(t);
 }
 
-initializePageEnhancements();
+initializePageEnhancements().catch((cause) => {
+  console.error("Page enhancements failed", cause);
+});

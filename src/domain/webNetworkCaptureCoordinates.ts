@@ -1,6 +1,7 @@
 import { redactExplicitText } from "./explicitSensitiveValues.js";
 import type { WebNetworkCapture } from "./webNetworkCapture.js";
 
+/** Exclude marked source coordinates without inventing a substitute record identity. */
 export const excludeCaptureCoordinates = (
   value: WebNetworkCapture,
   sensitiveValues: readonly string[],

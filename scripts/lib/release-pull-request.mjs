@@ -15,19 +15,13 @@ const pullRequest = z.object({
   labels: z.array(z.object({ name: z.string() })),
 });
 
+/** Own REST release-PR identity for proposal admission and publication checks. */
 export async function readMergedReleasePullRequest(run, options) {
   const repo = repository.parse(options.repository);
   const source = sha.parse(options.source);
   let candidates;
   if (options.pr !== undefined) {
-    const selector = options.pr;
-    if (
-      (typeof selector !== "number" && typeof selector !== "string") ||
-      !/^[1-9]\d*$/u.test(String(selector)) ||
-      !Number.isSafeInteger(Number(selector))
-    )
-      throw new Error("Expected a positive decimal release PR number");
-    const number = Number(selector);
+    const number = z.coerce.number().int().positive().parse(options.pr);
     const candidate = pullRequest.parse(
       JSON.parse(await run("gh", ["api", `repos/${repo}/pulls/${number}`])),
     );

@@ -10,6 +10,8 @@ const approxPythonCasefold = (value: string): string =>
     .replace(/\u0130/gu, "i\u0307")
     .toLowerCase();
 
+// Node 22's V8 rejects ES2025 inline modifiers as an invalid group. There the
+// extractor declines the pattern, as it does any the runtime cannot compile.
 const supportsInlineModifiers = ((): boolean => {
   try {
     new RegExp("(?i:a)", "u");
@@ -106,6 +108,8 @@ it("extracts literals guaranteed by every top-level alternative", () => {
   ).toBeUndefined();
   expect(extractRequiredRegexLiteral("(?:a|ab)", true)).toBeUndefined();
   expect(extractRequiredRegexLiteral("foo|", true)).toBeUndefined();
+  // Deeply nested alternations must not grow the call stack, and long
+  // disjoint alternatives must not block on substring probing.
   const nested = `${"(?:".repeat(2_000)}foo${"|foo)".repeat(2_000)}`;
   expect(() => extractRequiredRegexLiteral(nested, true)).not.toThrow();
   expect(
@@ -116,6 +120,8 @@ it("extracts literals guaranteed by every top-level alternative", () => {
   ).toBeUndefined();
   expect(extractRequiredRegexLiteral("foo|\\d+", true)).toBeUndefined();
   expect(extractRequiredRegexLiteral("🧪ab|🧪ac", true)).toBe("🧪a");
+  // A branch-common segment floats inside each branch; it must not be
+  // joined to the literal that follows the group.
   expect(extractRequiredRegexLiteral("(?:storage|store)/read", true)).toBe(
     "/read",
   );

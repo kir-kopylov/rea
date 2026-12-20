@@ -57,7 +57,6 @@ export function* collectGraphqlSchemaFacts(
           "schema",
           graphqlSource(input.artifact, "schema", definition),
         );
-      if (++examined % 128 === 0) yield;
       continue;
     }
     const kind = typeKinds[definition.kind];

@@ -9,6 +9,7 @@ export interface BoundedCommandOutput {
   readonly outputTruncated: boolean;
 }
 
+/** Drain both streams while retaining bounded head and tail evidence. */
 export const execFileBoundedOutput = (
   executable: string,
   args: readonly string[],

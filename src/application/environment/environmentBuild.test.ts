@@ -166,6 +166,7 @@ describe("buildEnvironment", () => {
       package_source: reference.exported.package_source,
       files: reference.exported.files,
       warnings: [],
+      next: [`agent-env run ${input.directory!}`],
     });
   });
 

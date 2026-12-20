@@ -32,29 +32,8 @@ it.each([
   ],
   ["a..b.", [[{ key: "a" }, { key: "b" }]]],
   ["a,,b,", [[{ key: "a" }], [], [{ key: "b" }]]],
-] as const)("parses %j", (expression, paths) => {
-  expect(parseOutputFilter(expression)).toEqual({
-    ok: true,
-    value: paths.map((literal) => ({ literal })),
-  });
-});
-
-it("keeps literal and separator interpretations of subsequent paths", () => {
-  expect(parseOutputFilter(" a, b.c,\t[0].name,. note")).toEqual({
-    ok: true,
-    value: [
-      { literal: [{ key: " a" }] },
-      {
-        literal: [{ key: " b" }, { key: "c" }],
-        afterSeparator: [{ key: "b" }, { key: "c" }],
-      },
-      {
-        literal: [{ key: "\t" }, { index: 0 }, { key: "name" }],
-        afterSeparator: [{ index: 0 }, { key: "name" }],
-      },
-      { literal: [{ key: " note" }] },
-    ],
-  });
+])("parses %j", (expression, paths) => {
+  expect(parseOutputFilter(expression)).toEqual({ ok: true, value: paths });
 });
 
 it.each(["a[0", "a[0,1", "a[0],b[", "]a,[0"])(
@@ -102,9 +81,8 @@ it("parses generated key paths beyond the function argument limit", () => {
   const count = 150_000;
   const result = parseOutputFilter("a.".repeat(count) + "items[1].name");
   if (!result.ok) throw new Error(result.error.kind);
-  const literal = result.value[0]?.literal;
-  expect(literal).toHaveLength(count + 3);
-  expect(literal?.slice(-3)).toEqual([
+  expect(result.value[0]).toHaveLength(count + 3);
+  expect(result.value[0]?.slice(-3)).toEqual([
     { key: "items" },
     { index: 1 },
     { key: "name" },
@@ -115,8 +93,10 @@ it("parses a generated key run after an array selector", () => {
   const count = 150_000;
   const result = parseOutputFilter("items[1]." + "a.".repeat(count) + "name");
   if (!result.ok) throw new Error(result.error.kind);
-  const literal = result.value[0]?.literal;
-  expect(literal).toHaveLength(count + 3);
-  expect(literal?.slice(0, 2)).toEqual([{ key: "items" }, { index: 1 }]);
-  expect(literal?.slice(-2)).toEqual([{ key: "a" }, { key: "name" }]);
+  expect(result.value[0]).toHaveLength(count + 3);
+  expect(result.value[0]?.slice(0, 2)).toEqual([
+    { key: "items" },
+    { index: 1 },
+  ]);
+  expect(result.value[0]?.slice(-2)).toEqual([{ key: "a" }, { key: "name" }]);
 });

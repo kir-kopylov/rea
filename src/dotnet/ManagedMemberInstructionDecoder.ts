@@ -1,5 +1,4 @@
 import { BinaryReader } from "../domain/binaryContainer.js";
-import { floatingPointText } from "../domain/floatingPointText.js";
 import {
   metadataTokenFact,
   type MetadataTokenFact,
@@ -251,6 +250,7 @@ const tokenKind = (table: number): ManagedInstructionAnchor["operand_kind"] => {
   if (table === 4) return "field";
   if (table === 0x70) return "string";
   if (table === 0x11) return "signature";
+  // MemberRefs need their signature to distinguish methods from fields.
   if (table === 0x0a) return "token";
   if (table === 1 || table === 2 || table === 0x1b) return "type";
   return "token";
@@ -260,10 +260,13 @@ type OperandResult = {
   readonly anchorKind: ManagedInstructionAnchor["operand_kind"];
   readonly value: string | null;
   readonly reference?: MetadataTokenFact;
-  readonly switchTable?: NonNullable<ParsedInstruction["switchTable"]>;
 };
 
 type OperandReader = (reader: BinaryReader, offset: number) => OperandResult;
+
+// String(-0) loses a CIL constant's sign in both anchors and normalized hashes.
+const floatingPointOperand = (value: number): string =>
+  Object.is(value, -0) ? "-0" : String(value);
 
 /**
  * A fixed-width operand declares its byte width next to its reader so the
@@ -327,14 +330,14 @@ const FIXED_OPERAND_READERS = new Map<string, FixedOperand>([
     "r4",
     fixed(4, (reader, offset) => ({
       anchorKind: "constant",
-      value: floatingPointText(reader.f32(offset)),
+      value: floatingPointOperand(reader.f32(offset)),
     })),
   ],
   [
     "r8",
     fixed(8, (reader, offset) => ({
       anchorKind: "constant",
-      value: floatingPointText(reader.f64(offset)),
+      value: floatingPointOperand(reader.f64(offset)),
     })),
   ],
   [
@@ -364,10 +367,13 @@ const TOKEN_OPERAND_KINDS = new Map<
   ["signature", "signature"],
 ]);
 
+/** Every token operand is a 4-byte metadata token. */
 const TOKEN_OPERAND_WIDTH = 4;
 
+/** Every switch target and the unsigned target count occupy four bytes. */
 const SWITCH_WORD_BYTES = 4;
 
+/** Read an operand whose extent is already known to fit in the method body. */
 const readOperand = (
   reader: BinaryReader,
   offset: number,
@@ -378,19 +384,8 @@ const readOperand = (
   memberRefKind?: (token: string) => "field" | "method" | undefined,
 ): OperandResult => {
   if (fixedOperand !== undefined) return fixedOperand.read(reader, offset);
-  if (switchCount !== undefined) {
-    const fallthrough = offset + SWITCH_WORD_BYTES * (1 + switchCount);
-    const targets = Array.from(
-      { length: switchCount },
-      (_, index) =>
-        fallthrough + reader.i32(offset + SWITCH_WORD_BYTES * (1 + index)),
-    );
-    return {
-      anchorKind: "switch",
-      value: String(switchCount),
-      switchTable: { targets, fallthrough },
-    };
-  }
+  if (switchCount !== undefined)
+    return { anchorKind: "switch", value: String(switchCount) };
   if (!hasReference) return { anchorKind: "unknown", value: null };
   const reference = metadataTokenFact(reader.u32(offset));
   const { token } = reference;
@@ -406,11 +401,7 @@ const readOperand = (
 
 export const decodeInstructions = (
   il: Buffer,
-  admitInstruction?: (
-    offset: number,
-    hasReference: boolean,
-    switchCount: number | undefined,
-  ) => void,
+  admitInstruction?: (offset: number, hasReference: boolean) => void,
   memberRefKind?: (token: string) => "field" | "method" | undefined,
 ): {
   readonly parsed: readonly ParsedInstruction[];
@@ -447,6 +438,8 @@ export const decodeInstructions = (
         kind === "switch" && offset <= il.length - SWITCH_WORD_BYTES
           ? reader.u32(offset)
           : undefined;
+      // The switch count proves both the table extent and the rendered operand.
+      // Only allocate decoded records after the full encoded operand fits.
       const extent =
         kind === "switch"
           ? switchCount === undefined
@@ -457,7 +450,7 @@ export const decodeInstructions = (
         issue = `Instruction ${descriptor.name} at IL offset ${String(start)} leaves method body`;
         break;
       }
-      admitInstruction?.(start, hasReference, switchCount);
+      admitInstruction?.(start, hasReference);
       const operand = readOperand(
         reader,
         offset,
@@ -480,9 +473,6 @@ export const decodeInstructions = (
         operandKind: operand.anchorKind,
         operand: operand.value,
         reference: operand.reference ?? null,
-        ...(operand.switchTable === undefined
-          ? {}
-          : { switchTable: operand.switchTable }),
       });
     }
   } catch (cause: unknown) {
@@ -554,6 +544,8 @@ export const parseExceptionRegions = (
     } else if ((size - 4) % clauseSize === 0) {
       count = (size - 4) / clauseSize;
     } else if (size >= clauseSize && size % clauseSize === 0) {
+      // CoreCLR accommodates legacy VB/MC++ sections whose DataSize omits the
+      // four-byte section header. DataSize is still not the physical extent.
       count = size / clauseSize;
       sectionSize = 4 + count * clauseSize;
     } else {
@@ -579,6 +571,7 @@ export const parseExceptionRegions = (
         catchTokens,
       );
 
+    // Accumulates with the method IL bound; the body reserves what it retains.
     budget?.admitTransient(count * 256, sectionOffset);
     for (const region of readExceptionClauses(
       reader,

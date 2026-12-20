@@ -4,6 +4,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { normalizeTestTemporaryPrefix } from "../../../scripts/lib/test-temporary-ownership.mjs";
 
+/** An isolated filesystem and environment projection owned by one test. */
 export interface TestWorkspace {
   readonly root: string;
   readonly home: string;
@@ -13,6 +14,7 @@ export interface TestWorkspace {
   write(relativePath: string, contents: string | Uint8Array): Promise<string>;
 }
 
+/** Remove a workspace previously returned by createTestWorkspace. */
 export const removeTestWorkspace = async (root: string): Promise<void> => {
   await rm(root, {
     recursive: true,
@@ -22,6 +24,7 @@ export const removeTestWorkspace = async (root: string): Promise<void> => {
   });
 };
 
+/** Create one isolated workspace for a fixture composition root. */
 export const createTestWorkspace = async (
   prefix = "rea-test-workspace-",
 ): Promise<TestWorkspace> => {

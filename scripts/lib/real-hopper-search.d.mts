@@ -14,6 +14,7 @@ interface StringExpectation {
   readonly recognitionOptional?: boolean;
 }
 
+/** Verify native fragments against a complete, independently read source extent. */
 export function verifyHopperStringFragments(
   call: VerifierCall,
   inventory: readonly z.output<typeof analysisStringSchema>[],
@@ -32,6 +33,7 @@ export function verifyHopperStringFragments(
   readonly fragments: readonly z.output<typeof analysisStringSchema>[];
 }>;
 
+/** Verify source bytes, observed decoding, address filters and literal searches. */
 export function verifyHopperStringObjects(
   call: VerifierCall,
   expectations: readonly StringExpectation[],

@@ -3,10 +3,9 @@ import { once } from "node:events";
 import { request } from "node:http";
 import { connect } from "node:net";
 
-import { PlaywrightScenarioServiceWorkers } from "../../dist/browser/PlaywrightScenarioServiceWorkers.js";
 import { createBrowserScenarioProvider } from "../../dist/composition/browserScenario.js";
-import { browserObservationEndpointSchema } from "../../dist/domain/browserObservation.js";
 import { browserScenarioSchema } from "../../dist/domain/browserScenario.js";
+import { PlaywrightScenarioServiceWorkers } from "../../dist/browser/PlaywrightScenarioServiceWorkers.js";
 import { createBrowserFixtureHttpServer } from "./browser-fixture-http.mjs";
 
 const beforeDeadline = async (promise, label, timeoutMs = 2_000) => {
@@ -26,6 +25,8 @@ const beforeDeadline = async (promise, label, timeoutMs = 2_000) => {
   }
 };
 
+// Real loopback proxy: Playwright's first transport is forwarded to Chrome,
+// then only the policy owner's discovery/handshake is deliberately withheld.
 export const startProxy = async (endpoint, mode, ownerOnly = false) => {
   const upstream = new URL(endpoint);
   const sockets = new Set();
@@ -148,6 +149,8 @@ export const verifyScenarioPolicySetup = async (
   page,
 ) => {
   const result = {};
+  // Exercise a caller-selected handshake deadline within the existing teardown
+  // guard; the default command deadline may legitimately outlast that guard.
   const setupCommandTimeoutMs = 2_000;
   for (const mode of ["http-websocket", "http-discovery", "deadline"]) {
     const proxy = await startProxy(endpoint, mode);
@@ -224,16 +227,12 @@ export const verifyScenarioPolicySetup = async (
     }
   }
   const proxy = await startProxy(endpoint, "browser-websocket", true);
-  let policy;
+  const policy = new PlaywrightScenarioServiceWorkers(
+    page,
+    proxy.endpoint,
+    targetId,
+  );
   try {
-    const policyEndpoint = browserObservationEndpointSchema.parse(
-      proxy.endpoint,
-    );
-    policy = new PlaywrightScenarioServiceWorkers(
-      page,
-      policyEndpoint,
-      targetId,
-    );
     const rejected = assert.rejects(
       policy.initialize(),
       (error) => error._tag === "AnalysisCancelledError",
@@ -248,7 +247,7 @@ export const verifyScenarioPolicySetup = async (
     proxy.resume();
     const next = new PlaywrightScenarioServiceWorkers(
       page,
-      policyEndpoint,
+      proxy.endpoint,
       targetId,
     );
     try {
@@ -267,7 +266,7 @@ export const verifyScenarioPolicySetup = async (
     };
   } finally {
     try {
-      await policy?.close();
+      await policy.close();
     } finally {
       await proxy.close();
     }

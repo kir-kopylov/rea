@@ -5,6 +5,7 @@ import type {
   ProviderProcessStopResult,
 } from "../process/ProviderProcess.js";
 
+/** Sanitized Hopper launcher and owned-shutdown telemetry. */
 export type HopperDiagnostic =
   | { readonly type: "launcher-stderr"; readonly bytes: number }
   | { readonly type: "launcher-exit"; readonly code: number | null }
@@ -24,6 +25,7 @@ export type HopperDiagnostic =
       readonly reason: string | null;
     };
 
+/** Retain actionable ownership coordinates without exposing the run token. */
 export const createOwnedHopperShutdownDiagnostic = (
   launch: ProviderProcessLaunch,
   stopped: ProviderProcessStopResult,
@@ -37,6 +39,7 @@ export const createOwnedHopperShutdownDiagnostic = (
   reason: stopped.status === "incomplete" ? stopped.reason : null,
 });
 
+/** Convert an unexpected cleanup rejection without exposing a stack or token. */
 export const providerCleanupFailure = (
   _cause: unknown,
 ): ProcessCleanupResult => ({

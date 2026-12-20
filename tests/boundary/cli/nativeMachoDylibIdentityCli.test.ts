@@ -48,6 +48,7 @@ describe.skipIf(process.platform !== "darwin")(
           )?.fields.name,
         ).toBe("@rpath/libprobe.dylib (offset 24)");
 
+        // One architecture can still have a FAT container header.
         const universal = join(directory, "libprobe-universal.dylib");
         const combined = await processes.run("/usr/bin/lipo", [
           "-create",

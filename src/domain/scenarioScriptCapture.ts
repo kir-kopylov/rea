@@ -10,6 +10,7 @@ import {
 type RequestEvent = Extract<BrowserScenarioEvent, { kind: "request" }>;
 type ContentEvent = Extract<BrowserScenarioEvent, { kind: "network-content" }>;
 
+/** Join script response bytes only through explicit transaction and event identity. */
 export const scenarioScripts = (
   capture: Pick<BrowserScenarioCapture, "events">,
 ): CapturedWebScript[] => {

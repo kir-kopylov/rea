@@ -10,6 +10,7 @@ import {
   completeEvidenceToolArguments,
 } from "./complete-evidence.mjs";
 
+/** Verify imported entry aliases through CLI/MCP without admitting interior labels. */
 export async function verifyGhidraEntryAliases({
   call,
   reject,
@@ -49,6 +50,8 @@ export async function verifyGhidraEntryAliases({
     );
     assert.ok(canonical, "Fixture alias is not at a function entry");
     const xrefsSelectors = [];
+    // CLI xrefs keeps bare hexadecimal selectors as addresses. A Mach-O
+    // primary label such as "dead" is tested below as a procedure name instead.
     for (const value of [
       `${prefix}rea_alias_target`,
       alias.value,
@@ -91,6 +94,8 @@ export async function verifyGhidraEntryAliases({
       (await call("procedure_info", { procedure: alias.value })).entrypoint,
       alias.address,
     );
+    // Search matches the names exact lookup accepts, as one procedure row
+    // under its primary name.
     const escaped = alias.value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
     for (const query of [
       { pattern: alias.value },

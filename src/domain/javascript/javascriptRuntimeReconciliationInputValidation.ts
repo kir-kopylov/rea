@@ -11,6 +11,7 @@ import { isUnsupportedEvidenceFormat } from "../evidenceFormat.js";
 
 const OPERATION = "reconcile_javascript_runtime";
 
+/** Parse one caller-owned source value and prefix failures with its request path. */
 export const parseInputAtPath = <Schema extends z.ZodType>(
   schema: Schema,
   input: unknown,
@@ -22,6 +23,7 @@ export const parseInputAtPath = <Schema extends z.ZodType>(
   return parsed.data;
 };
 
+/** Authenticate Evidence while preserving the reconciliation input contract. */
 export const authenticateRuntimeEvidence = (
   input: unknown,
   path: readonly (string | number)[],
@@ -33,6 +35,7 @@ export const authenticateRuntimeEvidence = (
   throw inputErrorAtPath(parsed.error.issues, input, path, parsed.error);
 };
 
+/** Represent one cross-field caller constraint as a standard input issue. */
 export const invalidInput = (
   path: readonly (string | number)[],
   message: string,
@@ -41,6 +44,7 @@ export const invalidInput = (
     { path: [...path], reason: "invalid_value", message },
   ]);
 
+/** Verify authenticated Evidence against one supported producer contract. */
 export const assertEvidenceIdentity = (
   evidence: Evidence,
   expected: {

@@ -20,6 +20,7 @@ import type { ContractToolBindings } from "./contractToolBindings.js";
 import type { ExternalMutationAdmission } from "./externalMutationAdmission.js";
 import { jsonValueResult } from "./jsonValueResult.js";
 
+/** Rizin debugger sessions a manager owns and the session they may change. */
 export interface RizinDebugToolOptions {
   readonly manager: Pick<
     RizinDebugSessionManager,
@@ -28,6 +29,7 @@ export interface RizinDebugToolOptions {
   readonly session: ExternalMutationAdmission | undefined;
 }
 
+/** GDB sessions a manager owns and the session their commands may change. */
 export interface GdbToolOptions {
   readonly manager: Pick<
     GdbSessionManager,
@@ -36,6 +38,7 @@ export interface GdbToolOptions {
   readonly session: ExternalMutationAdmission | undefined;
 }
 
+/** The Cutter bridge and the session its commands may change. */
 export interface CutterToolOptions {
   readonly service: Pick<
     CutterBridgeService,
@@ -44,6 +47,7 @@ export interface CutterToolOptions {
   readonly session: ExternalMutationAdmission | undefined;
 }
 
+/** Bind Cutter discovery and external-mutation command tools. */
 export const bindCutterTools = ({
   service,
   session,
@@ -68,6 +72,7 @@ export const bindCutterTools = ({
   },
 });
 
+/** Bind Rizin debugger session lifecycle and external-mutation command tools. */
 export const bindRizinDebugTools = ({
   manager,
   session,
@@ -142,6 +147,7 @@ export const bindRizinDebugTools = ({
   };
 };
 
+/** Bind GDB session lifecycle and external-mutation console tools. */
 export const bindGdbTools = ({
   manager,
   session,
@@ -200,6 +206,7 @@ export const bindGdbTools = ({
   },
 });
 
+/** Bind Frida dynamic instrumentation tools outside session analysis admission. */
 export const bindFridaTools = (
   service: FridaInstrumentationService,
   retention: AnalysisViewRetention,

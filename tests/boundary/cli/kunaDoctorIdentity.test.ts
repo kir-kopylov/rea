@@ -67,6 +67,7 @@ ${mutation}
         providerInspections: expect.arrayContaining([
           expect.objectContaining({
             id: "kuna",
+            // Admission decides availability; the version probe is its own check.
             available: true,
             providerVersion: null,
             checks: expect.arrayContaining([

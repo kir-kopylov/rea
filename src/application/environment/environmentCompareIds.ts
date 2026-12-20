@@ -17,11 +17,7 @@ export const IDENTITY_FIELD = /^(id|uuid|guid)$/u;
 export class IdMap {
   readonly #toEnv = new Map<string, string | number>();
   readonly #toLive = new Map<string, string | number>();
-  readonly #scoped = new Map<
-    string,
-    { byLive: Map<string, string | number>; envKeys: Set<string> }
-  >();
-  readonly #scopedLiveKeys = new Set<string>();
+  readonly #scoped = new Map<string, Map<string, string | number>>();
   readonly #envValues = new Set<string>();
   readonly #stateReferenceFields = new Map<string, Set<string>>();
   readonly #ambiguousEnvValues = new Set<string>();
@@ -67,22 +63,20 @@ export class IdMap {
     env: string | number,
     envKey: string,
   ): boolean {
-    const scoped = this.#scoped.get(scope) ?? {
-      byLive: new Map<string, string | number>(),
-      envKeys: new Set<string>(),
-    };
-    const known = scoped.byLive.get(liveKey);
+    const scoped =
+      this.#scoped.get(scope) ?? new Map<string, string | number>();
+    const known = scoped.get(liveKey);
     if (known !== undefined) {
       if (String(known) !== envKey) this.#conflicts += 1;
       return false;
     }
-    if (scoped.envKeys.has(envKey)) {
-      this.#conflicts += 1;
-      return false;
+    for (const value of scoped.values()) {
+      if (String(value) === envKey) {
+        this.#conflicts += 1;
+        return false;
+      }
     }
-    scoped.byLive.set(liveKey, env);
-    this.#scopedLiveKeys.add(liveKey);
-    scoped.envKeys.add(envKey);
+    scoped.set(liveKey, env);
     this.#scoped.set(scope, scoped);
     this.#envValues.add(envKey);
     return true;
@@ -91,9 +85,7 @@ export class IdMap {
   env(live: string | number, scope?: string): string | number | undefined {
     const liveKey = String(live);
     const scoped =
-      scope === undefined
-        ? undefined
-        : this.#scoped.get(scope)?.byLive.get(liveKey);
+      scope === undefined ? undefined : this.#scoped.get(scope)?.get(liveKey);
     if (scoped !== undefined) return scoped;
     const global = this.#toEnv.get(liveKey);
     return global !== undefined && !this.#ambiguousEnvValues.has(String(global))
@@ -103,7 +95,10 @@ export class IdMap {
 
   hasLive(value: string | number): boolean {
     const key = String(value);
-    return this.#toEnv.has(key) || this.#scopedLiveKeys.has(key);
+    return (
+      this.#toEnv.has(key) ||
+      [...this.#scoped.values()].some((scoped) => scoped.has(key))
+    );
   }
 
   hasEnv(value: string | number): boolean {
@@ -426,20 +421,17 @@ export const environmentArguments = (
   call: ProbeToolCall,
   map: IdMap,
   bulk?: BulkIds,
-): Record<string, JsonValue> => {
-  const literal = new Set(call.pathArguments);
-  for (const name of call.pagingArguments) literal.add(name);
-  return Object.fromEntries(
+): Record<string, JsonValue> =>
+  Object.fromEntries(
     Object.entries(call.args).map(([name, value]) => [
       name,
-      literal.has(name)
+      call.pathArguments.includes(name) || call.pagingArguments.includes(name)
         ? value
         : bulk !== undefined && name === bulk.body
           ? translateBulkBody(value, map, bulk)
           : translateValue(value, map),
     ]),
   );
-};
 
 export const translatePath = (
   path: string,

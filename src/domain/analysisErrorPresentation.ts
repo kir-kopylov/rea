@@ -11,6 +11,7 @@ import {
   AnalysisCapabilityUnavailableError,
   AnalysisInputError,
   AnalysisTargetFailureError,
+  AnalysisOutputError,
   AnalysisResourceConstraintError,
   AnalysisTimeoutError,
 } from "./analysisErrorCore.js";
@@ -316,6 +317,11 @@ export const analysisErrorRemediationAction = (
       ? baseAction
       : `${mistakeRemediation} ${baseAction}`;
   }
+  if (
+    error instanceof AnalysisOutputError &&
+    error.remediationAction !== undefined
+  )
+    return error.remediationAction;
   if (
     error instanceof UnknownRegistryError &&
     error.reason === "constraint" &&

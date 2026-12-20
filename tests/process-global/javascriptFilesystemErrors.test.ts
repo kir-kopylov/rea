@@ -44,6 +44,7 @@ it.each([
   { method: "lstat", code: "EACCES" },
   { method: "realpath", code: "EIO" },
   { method: "access", code: "EMFILE" },
+  // The directory reader wraps this as its own I/O failure.
   { method: "opendir", code: "EMFILE" },
 ])(
   "retains selected input and host facts through MCP after $method/$code refusal and accepts a readable retry",
@@ -65,6 +66,7 @@ it.each([
       await server.connect(serverTransport);
       await client.connect(clientTransport);
       fault.method = method;
+      // The reader opens the directory at its canonical path.
       fault.path = method === "opendir" ? await realpath(root) : root;
       fault.calls = 0;
       fault.error = Object.assign(
@@ -91,6 +93,8 @@ it.each([
             boundary: "filesystem-read",
           },
         });
+      // Descriptor pressure is occupied host capacity; the readable control
+      // below shows the unchanged call succeeds once it clears.
       else if (code === "EMFILE")
         expect(result.error).toMatchObject({
           code: "resource_constraint",

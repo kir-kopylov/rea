@@ -8,6 +8,7 @@ import { FileReadCancelled } from "../filesystem/readFileHandleChunks.js";
 import { ExecFileOutputCancelledError } from "./ExecFileOutput.js";
 import { waitForAbortableDelay } from "./ProviderDeadline.js";
 
+/** Cancellation observed by ownership inspection, separate from opaque caller values. */
 export class ProcessOwnershipInspectionCancelled extends Error {
   readonly _tag = "ProcessOwnershipInspectionCancelled";
 
@@ -21,6 +22,7 @@ export class ProcessOwnershipInspectionCancelled extends Error {
     this.name = this._tag;
   }
 
+  /** Normalize only cancellation facts emitted by the actual lower-level owner. */
   static from(
     cause: unknown,
   ):
@@ -47,6 +49,7 @@ export const assertProcessOwnershipInspectionActive = (
     throw new ProcessOwnershipInspectionCancelled(signal.reason);
 };
 
+/** Neither signal state, error identity nor error names establish cancellation origin. */
 export const isProcessOwnershipInspectionCancellation = (
   cause: unknown,
 ): cause is
@@ -56,6 +59,7 @@ export const isProcessOwnershipInspectionCancellation = (
   (cause instanceof ProcessOwnershipIdentityBatchFailure &&
     cause.origin === "cancelled");
 
+/** One native identity batch has settled every admitted read, retaining failed owners and completed facts. */
 export class ProcessOwnershipIdentityBatchFailure extends AggregateError {
   readonly _tag = "ProcessOwnershipIdentityBatchFailure";
   readonly cancellations: readonly {
@@ -72,6 +76,7 @@ export class ProcessOwnershipIdentityBatchFailure extends AggregateError {
   }[];
   readonly origin: "cancelled" | "physical";
 
+  /** Single caller cancellation value; every request's explicit fact remains in cancellations. */
   get reason(): unknown {
     return this.cancellations[0]?.cancellation.reason;
   }
@@ -144,6 +149,7 @@ export const rethrowProcessOwnershipInspectionFailure = (
   if (cancellation !== undefined) throw cancellation;
 };
 
+/** Translate the shared delay outcome into the inspection boundary error. */
 export const waitForProcessOwnershipInspection = async (
   milliseconds: number,
   signal?: AbortSignal,

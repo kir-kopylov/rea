@@ -10,6 +10,7 @@ import {
 } from "./browserScenarioDiffValues.js";
 import { isRecord } from "../kernel/isRecord.js";
 
+/** Canonically order and commit a parsed browser scenario normalization policy. */
 export const commitBrowserScenarioNormalization = (
   input: BrowserScenarioNormalization,
 ): BrowserScenarioDiff["normalization"] => {
@@ -31,6 +32,7 @@ export const commitBrowserScenarioNormalization = (
   };
 };
 
+/** Digest one artifact after applying committed exact-literal rules. */
 export const digestNormalizedScenarioValue = (
   value: unknown,
   artifact: BrowserScenarioArtifactKind,
@@ -47,30 +49,35 @@ export const normalizeScenarioValue = (
   rules: readonly BrowserScenarioNormalizationRule[],
 ): unknown => {
   if (artifact === "screenshot") return value;
-  const applicable = rules.filter(({ artifacts }) =>
-    artifacts.includes(artifact),
-  );
-  const normalize = (value: unknown): unknown => {
-    if (typeof value === "string")
-      return applicable.reduce(
+  if (typeof value === "string")
+    return rules
+      .filter(({ artifacts }) => artifacts.includes(artifact))
+      .reduce(
         (normalized, rule) =>
           normalized.split(rule.match).join(rule.replacement),
         value,
       );
-    if (Array.isArray(value)) {
-      const normalized = value.map(normalize);
-      return artifact === "storage"
-        ? normalized.sort(compareStorageEntries)
-        : normalized;
-    }
-    if (typeof value !== "object" || value === null) return value;
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, normalize(item)]),
+  if (Array.isArray(value)) {
+    const normalized = value.map((item) =>
+      normalizeScenarioValue(item, artifact, rules),
     );
-  };
-  return normalize(value);
+    // Storage arrays are inventories, not ordered events. Sort complete entries
+    // after literal rules; names alone can collide after redaction/normalization.
+    // Keep multiplicity and every cookie attribute or value fingerprint.
+    return artifact === "storage"
+      ? normalized.sort(compareStorageEntries)
+      : normalized;
+  }
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      normalizeScenarioValue(item, artifact, rules),
+    ]),
+  );
 };
 
+/** Compare parsed storage records by their fixed fields without serializing them. */
 const compareStorageEntries = (left: unknown, right: unknown): number => {
   if (!isRecord(left) || !isRecord(right))
     return compareUnicodeCodePoints(

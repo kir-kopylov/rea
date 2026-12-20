@@ -11,41 +11,29 @@ export function t(message, values = {}) {
 
 const LANGUAGE_CHOICE = "rea-language";
 
-function dismissSuggestion() {
-  const notice = document.querySelector(".language-suggestion");
-  const focused = notice?.contains(document.activeElement);
-  notice?.remove();
-  return focused;
-}
-
 function rememberLanguage(code) {
-  const focused = dismissSuggestion();
+  document.querySelector(".language-suggestion")?.remove();
   try {
     localStorage.setItem(LANGUAGE_CHOICE, code);
   } catch {
     // Without storage the choice lasts for this page only.
   }
-  return focused;
 }
 
 function followLanguage(link) {
-  const choose = (event) => {
-    if (event.defaultPrevented) return;
+  const choose = () => {
     const target = new URL(link.href);
     target.hash = window.location.hash;
     link.href = target.href;
-    if (rememberLanguage(link.dataset.language) && event.detail === 0)
-      picker.querySelector("summary")?.focus({ preventScroll: true });
+    rememberLanguage(link.dataset.language);
   };
   link.addEventListener("click", choose);
   link.addEventListener("auxclick", (event) => {
-    if (event.button === 1) choose(event);
+    if (event.button === 1) choose();
   });
 }
 
-document
-  .querySelectorAll("details.language-picker a[data-language]")
-  .forEach(followLanguage);
+document.querySelectorAll("[data-language]").forEach(followLanguage);
 
 const picker = document.querySelector(".language-picker");
 if (picker !== null) {
@@ -106,20 +94,18 @@ function offerLanguage(link, current) {
   dismiss.textContent = "×";
   dismiss.setAttribute("aria-label", link.dataset.dismiss ?? "Dismiss");
   if (link.dataset.dismiss === undefined) dismiss.lang = "en";
-  dismiss.addEventListener("click", (event) => {
+  dismiss.addEventListener("click", () => {
     rememberLanguage(current);
-    if (event.detail === 0) picker.querySelector("summary")?.focus();
+    notice.remove();
   });
   notice.append(offer, dismiss);
   document.body.append(notice);
 }
 
 function suggestLanguage() {
-  if (picker === null || typeof Intl.Locale !== "function") return;
-  let storage;
+  if (picker === null) return;
   try {
-    storage = localStorage;
-    if (storage.getItem(LANGUAGE_CHOICE) !== null) return;
+    if (localStorage.getItem(LANGUAGE_CHOICE) !== null) return;
   } catch {
     return;
   }
@@ -129,35 +115,17 @@ function suggestLanguage() {
   );
   if (current === undefined) return;
   const translated = new Set(
-    [...document.querySelectorAll("link[hreflang]")]
-      .filter((link) =>
-        link.rel
-          .toLowerCase()
-          .split(/[ \t\n\f\r]+/)
-          .includes("alternate"),
-      )
-      .map((link) => link.hreflang.toLowerCase()),
+    [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(
+      (link) => link.hreflang,
+    ),
   );
   const editions = links
-    .filter(
-      (link) =>
-        link === current || translated.has(link.dataset.language.toLowerCase()),
-    )
+    .filter((link) => link === current || translated.has(link.dataset.language))
     .map((link) => ({ link, locale: new Intl.Locale(link.dataset.language) }));
   for (const preference of navigator.languages ?? [navigator.language]) {
     const link = matchLanguage(preference, editions);
     if (link === undefined) continue;
-    if (link === current) return;
-    offerLanguage(link, current.dataset.language);
-    window.addEventListener("storage", (event) => {
-      if (
-        event.storageArea === storage &&
-        event.key === LANGUAGE_CHOICE &&
-        event.newValue !== null &&
-        dismissSuggestion()
-      )
-        picker.querySelector("summary")?.focus();
-    });
+    if (link !== current) offerLanguage(link, current.dataset.language);
     return;
   }
 }

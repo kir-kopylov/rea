@@ -1,3 +1,4 @@
+/** Audit a local Electron .app before and after fuse and source-map remediation. */
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -189,6 +190,7 @@ const fixture = await VerifierFixture.open({
   private: false,
 });
 const root = fixture.path;
+// The root is removed only after the owned commands confirm.
 fixture.releaseAfter(() => commands.close());
 await withVerifierFixture(fixture, async () => {
   const beforeApp = join(root, "before", "MyApp.app");

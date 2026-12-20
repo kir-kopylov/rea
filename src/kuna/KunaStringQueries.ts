@@ -24,6 +24,7 @@ import {
   type KunaStringItem,
 } from "./KunaStringInventory.js";
 
+/** One validated scan shared by literal, regex and exact-address queries. */
 export class KunaStringQueries {
   readonly #inventory: KunaSessionScan<KunaStringInventory>;
 
@@ -140,6 +141,7 @@ export class KunaStringQueries {
     });
   }
 
+  /** Called only after session-owned work has drained. */
   clear(): void {
     this.#inventory.clear();
   }

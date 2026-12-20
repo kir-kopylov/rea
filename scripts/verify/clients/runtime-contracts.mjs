@@ -13,6 +13,7 @@ const loadContracts = async (root) => {
   return { contractsForToolFamilies, toolContract };
 };
 
+/** Preserve runtime admission while binding fixtures to the selected contracts. */
 export async function matchingClientRuntimeContracts(
   selectedRoot,
   checkoutRoot,

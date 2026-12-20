@@ -17,6 +17,7 @@ interface ShutdownCleanupOwner {
   closed: boolean;
 }
 
+/** Own idempotent teardown of the transport handle, providers and session for any shutdown trigger. */
 export const createShutdown = (input: {
   readonly handle: McpServerHandle;
   readonly closeAndroid?: () => Promise<void>;
@@ -52,6 +53,10 @@ export const createShutdown = (input: {
     if (shutdownAttempt !== undefined) return shutdownAttempt;
     const pending = cleanupOwners.filter(({ closed }) => !closed);
     const attempt = (async () => {
+      // Seal before the drain and owner closes. A tool call admitted before
+      // shutdown can reach session.open() after that close and would otherwise
+      // start a provider the completed shutdown never retires. A failed drain
+      // still keeps every shared owner available for a later cleanup retry.
       session.beginShutdown();
       await handle.prepareShutdown?.();
       const results = await Promise.allSettled(
@@ -69,6 +74,8 @@ export const createShutdown = (input: {
           failures,
           "Multiple MCP cleanup operations failed",
         );
+      // Other runtime owners can fail after engine cleanup succeeds. Preserve
+      // investigation records until every owner has confirmed completion.
       const disposed = await session.dispose({ retainProviderDocuments: true });
       if (!disposed.ok) throw disposed.error;
       if (!shutdownUnregistered) {
@@ -91,6 +98,7 @@ export const createShutdown = (input: {
   return { shutdown, request: requestShutdown };
 };
 
+/** Preserve the same diagnostics for eager and deferred runtime owners. */
 export const reportMcpShutdownFailure = (
   cause: unknown,
   dependencies: Pick<RuntimeDependencies, "writeStderr" | "setExitCode">,
@@ -105,6 +113,7 @@ export const reportMcpShutdownFailure = (
   dependencies.writeStderr(`${MCP_SHUTDOWN_FAILED}\n`);
   if (cause instanceof AnalysisError)
     dependencies.writeStderr(`${projectAnalysisError(cause).message}\n`);
+  // This process is about to end, so it is the last chance to name them.
   const retainedPids = retainedDebuggerProcessIds(cause);
   if (retainedPids.length > 0)
     dependencies.writeStderr(`${retainedDebuggerRemediation(retainedPids)}\n`);

@@ -17,6 +17,7 @@ import { silentLogger } from "../../../src/logger.js";
 import { analysisErrorRemediationAction } from "../../../src/domain/analysisErrorPresentation.js";
 import { parseEvidence } from "../../../src/domain/evidence.js";
 
+/** The configured limiter for refusal modes; otherwise the fixture script itself. */
 const limiterSetting = (mode: string, directory: string, script: string) =>
   mode === "relative-limiter"
     ? "relative/prlimit"
@@ -24,6 +25,7 @@ const limiterSetting = (mode: string, directory: string, script: string) =>
       ? directory
       : script;
 
+/** Fails a limiter probe's cleanup until the test allows it. */
 const withProbeCleanupGate = (
   spawned: Awaited<ReturnType<typeof spawnOwnedProviderProcess>>,
   mayClean: () => boolean,
@@ -40,6 +42,7 @@ const withProbeCleanupGate = (
   };
 };
 
+// A command-boundary simulator: real process ownership/filesystem, not real TShark coverage.
 const fixture = async (
   mode = "ok",
   failCleanup = false,
@@ -94,7 +97,9 @@ else { if(readFileSync('capture', 'utf8') !== 'recording bytes') throw Error('wr
   });
   const probeEnvironments: (NodeJS.ProcessEnv | undefined)[] = [];
   let probeMayClean = !failCleanup;
+  // Layer the limiter-probe cases over the shared producer faults.
   const launcher: typeof spawnOwnedProviderProcess = async (input) => {
+    // Limiter probes run without the prlimit `--` terminator.
     const probe = !input.arguments.includes("--");
     if (probe) probeEnvironments.push(input.hostEnvironment);
     const spawned = await faults.launcher(input);
@@ -216,6 +221,7 @@ it("recovers the same capture with CLI producer budgets and retains a tighter in
     maximum: Number.MAX_SAFE_INTEGER,
     default_value: 32 * 1024 * 1024,
     applies_at: "next_call",
+    // The selected read measured the file it refused.
     required_value: (await stat(f.path)).size,
   });
   expect(analysisErrorRemediationAction(refused.error)).toContain(
@@ -515,6 +521,8 @@ it.each(["capture", "fields"] as const)(
         : await f.service.inspectFields({ kind: "fields" });
     if (result.ok) throw new Error("Expected launch failure");
     expect(f.calls()).toBe(4);
+    // A launch failure is not tool output: the shared owner reports the
+    // oversized argument list as a resource constraint.
     expect(result.error).toMatchObject({
       _tag: "AnalysisResourceConstraintError",
       resource: "transport",
@@ -1039,6 +1047,8 @@ it("discovers installed protocols and field definitions without a capture", asyn
     expect(report).toMatchObject(expected);
     expect(report.tool.arguments).toEqual(["-G", "fields"]);
     expect(report.tool.version_diagnostics).toBe("version warning\n");
+    // Diffs in producer diagnostics are observable, so a glossary dump with
+    // warnings is not reused for later requests.
     expect(report.diagnostics).toBe("glossary warning\n");
     expect(report.tool.plugins_diagnostics).toBe("glossary warning\n");
     expect(report.limits.output_bytes).toBe(32 * 1024 * 1024);
@@ -1144,6 +1154,8 @@ it("retains completed discovery on late cancellation and cleanup failure", async
     if (mode === "cleanup") {
       await f.service.inspectFields({});
       await f.service.inspect({ path: f.path, fields: ["ip.addr"] });
+      // Two limiter probes, version probe, plugin probe and the fields dump
+      // launched; the retained cleanup ownership refuses later requests.
       expect(f.calls()).toBe(5);
       for (let attempt = 0; attempt < 2; attempt++)
         await expect(f.service.close()).rejects.toMatchObject({

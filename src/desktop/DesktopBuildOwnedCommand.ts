@@ -21,7 +21,6 @@ import {
   AnalysisOutputError,
   cancelledBy,
   carriedReason,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import { errorMessage } from "../kernel/errorMessage.js";
 
@@ -190,7 +189,7 @@ export const runDesktopBuildOwnedCommand = async (input: {
               primary,
               cancelledBy("setup", carriedReason(command.cancellation.reason)),
             );
-    if (isAborted(input.signal))
+    if (input.signal?.aborted)
       primary = analysisErrorWithCancellation(
         primary,
         cancelledBy("setup", input.signal),

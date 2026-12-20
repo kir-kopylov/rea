@@ -7,7 +7,6 @@ import type {
 import {
   cancelledBy,
   carriedReason,
-  isAborted,
   OwnerCancellation,
 } from "../domain/analysisErrorCore.js";
 import { BrowserObservationError } from "../domain/browserObservationError.js";
@@ -791,7 +790,7 @@ const waitForWindow = async (
         );
       });
     const subscription = signal && addAbortListener(signal, onAbort);
-    if (isAborted(signal)) onAbort();
+    if (signal?.aborted === true) onAbort();
     if (!settled) removeEnd = capture.onEnd(finish);
     if (!settled)
       removeProtocolFailure = connection.onProtocolFailure((error) =>

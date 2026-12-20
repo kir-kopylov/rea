@@ -22,6 +22,8 @@ import { HopperApplicationLauncher } from "../../../../src/hopper/BridgeLauncher
 import { HopperClient } from "../../../../src/hopper/HopperClient.js";
 import { acquireHopperTargetLease } from "../../../../src/hopper/HopperLease.js";
 
+// Failure assertions keep the external document unknown. Teardown then publishes
+// this run's authenticated bridge so normal cleanup can release its runtime/lease.
 const trackFailedHelperClient = (
   launcher: BridgeLauncher,
   startupTimeoutMs = 10_000,
@@ -142,6 +144,8 @@ it.skipIf(process.platform !== "darwin")(
       `process.stderr.write(${JSON.stringify(spotlightReport)}, () => process.exit(3));`,
     );
     const loaderArgs = [helperPath, "--"];
+    // Simulate a verified native helper at the launcher provenance boundary;
+    // publisher verification itself has real codesign boundary coverage.
     const native = new HopperApplicationLauncher(
       {
         environment: {},

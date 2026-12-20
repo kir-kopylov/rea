@@ -25,7 +25,6 @@ import {
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { mcpTest, type TestMcp } from "../../support/mcp/mcpFixture.js";
 
-// distinct-adapter: Packaged CLI and MCP acceptance covers source Evidence and relative paths. This suite checks advertised hints, limit recovery, and retention.
 const completeBeamEvidenceSchema = toolContract(
   "inspect_erlang_beam",
 ).outputSchema.safeExtend({ normalized_result: erlangBeamSchema });
@@ -39,14 +38,38 @@ const connect = async (mcp: TestMcp) => {
 };
 
 mcpTest(
-  "advertises inspection hints and returns recovery for exhausted BEAM allowances",
+  "advertises inspect_erlang_beam and reads the module atom",
+  async ({ mcp }) => {
+    const { client, session } = await connect(mcp);
+    try {
+      await expectInspectionHints(client, "inspect_erlang_beam");
+      const root = await createTestTempDirectory("rea-beam-mcp-");
+      const path = join(root, "app.beam");
+      await writeFile(path, erlangBeamFixture("mcp_mod"));
+      const response = await client.callTool({
+        name: "inspect_erlang_beam",
+        arguments: { path },
+      });
+      expect(response.isError, JSON.stringify(response.content)).not.toBe(true);
+      const evidence = completeBeamEvidenceSchema.parse(
+        response.structuredContent,
+      );
+      expect(evidence.normalized_result.module).toBe("mcp_mod");
+      expect(evidence.normalized_result.atom_encoding).toBe("utf8");
+    } finally {
+      await session.close();
+    }
+  },
+);
+
+mcpTest(
+  "returns recovery for the actual exhausted BEAM allowance",
   async ({ mcp }) => {
     const { client, session } = await connect(mcp);
     const root = await createTestTempDirectory("rea-beam-capacity-");
     const rowLimit = ERLANG_BEAM_BUDGETS.max_table_rows.default_value;
     const halfRowLimit = Math.floor(rowLimit / 2);
     try {
-      await expectInspectionHints(client, "inspect_erlang_beam");
       for (const [label, bytes, settings, budget, remediation] of [
         [
           "atoms",
@@ -191,8 +214,8 @@ mcpTest(
       expect(complete.isError).not.toBe(true);
       expect(
         completeBeamEvidenceSchema.parse(complete.structuredContent)
-          .normalized_result,
-      ).toMatchObject({ module: "without_retention", atom_encoding: "utf8" });
+          .normalized_result.module,
+      ).toBe("without_retention");
     } finally {
       await service.close();
     }

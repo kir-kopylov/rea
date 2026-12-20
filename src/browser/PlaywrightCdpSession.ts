@@ -36,10 +36,6 @@ const registeredSession = (
   // Playwright emits events from its connection's message callback, so a
   // listener exception must not propagate into it.
   let failure: BrowserObservationError | undefined;
-  let closed = false;
-  session.once("close", () => {
-    closed = true;
-  });
   return {
     send: async (method, params) => {
       if (failure !== undefined) throw failure;
@@ -69,15 +65,7 @@ const registeredSession = (
         session.off(event, receive);
       };
     },
-    detach: async () => {
-      if (closed) return;
-      try {
-        await session.detach();
-        closed = true;
-      } catch (cause: unknown) {
-        if (!closed) throw cause;
-      }
-    },
+    detach: () => session.detach(),
   };
 };
 

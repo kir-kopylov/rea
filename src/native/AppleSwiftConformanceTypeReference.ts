@@ -27,6 +27,7 @@ export const swiftImportBinding = (
 
 export interface SwiftConformanceTypeReference {
   readonly kind: number;
+  /** Descriptor, inline class-name, local ObjC class pointer, or raw target. */
   readonly target: bigint | null;
   readonly name: string | null;
   readonly module: string | null;
@@ -210,6 +211,7 @@ const decodeObjcClass = (
   });
 };
 
+/** Decode source-encoded class identity; ObjC runtime lookup remains unavailable. */
 export const decodeSwiftConformanceTypeReference = (
   input: SwiftTypeReferenceInput,
 ): SwiftConformanceTypeReference => {

@@ -97,6 +97,7 @@ const ownedCommand = async (command, arguments_) => {
   }
 };
 
+// The external observer supplies this isolated scope; ordinary runs report null.
 const resourceSnapshot = async () => {
   if (process.platform !== "linux") return null;
   const membership = await readFile("/proc/self/cgroup", "utf8");

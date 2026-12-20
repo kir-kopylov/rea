@@ -20,6 +20,7 @@ export interface StaticLoadStateProjection {
   readonly omittedStates: number;
 }
 
+/** Classify static code presence without claiming bundled module execution. */
 export const classifyStaticLoadStates = (
   layers: readonly ParsedStaticLayer[],
   captures: readonly ParsedRuntimeCapture[],
@@ -58,6 +59,7 @@ const classifyLayer = (
   const direct = new Map<string, string[]>();
   const ambiguous = new Set<string>();
   const incomplete = new Set<string>();
+  // A target's entry location establishes correspondence, not script presence.
   for (const match of matches.filter(
     ({ entity_kind }) => entity_kind === "script",
   ))
@@ -82,6 +84,8 @@ const classifyLayer = (
     options.reconciliationComplete &&
     layer.graph.coverage.status === "complete" &&
     scopedEntities.length > 0 &&
+    // An incomplete inventory may have omitted scripts that map into this
+    // layer, even when none of its reported entities map here.
     captures.every(
       ({ codeInventoryCompleteWithinScope }) =>
         codeInventoryCompleteWithinScope,

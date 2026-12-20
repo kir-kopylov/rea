@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
 
+/** Discovery for a single local test target. Each test owns its WebSocket behavior. */
 export const createInspectorDiscoveryFixture = (
   scriptUrl: string,
   { targetId = "fixture", v8Version = "fixture" } = {},

@@ -28,6 +28,7 @@ it("analyzes direct returns after deep source without exhausting the default pro
     ["--input-type=module", "-e", script],
     {
       timeout: 10_000,
+      // Bound the child heap while retaining Node's default stack size.
       env: {
         HOME: root,
         TMPDIR: root,

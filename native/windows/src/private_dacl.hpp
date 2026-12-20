@@ -56,6 +56,7 @@ class PrivateDaclTrusteeVerifier {
     return {};
   }
 
+  // The process user can be SYSTEM, so one ACE can satisfy both trustee flags.
   PrivateDaclTrusteeOutcome observeAce(bool isUser, bool isSystem) {
     if (!isUser && !isSystem) {
       return {false, kPrivateDaclAccessDenied,
@@ -82,4 +83,4 @@ class PrivateDaclTrusteeVerifier {
   bool seenSystem_ = false;
 };
 
-}
+}  // namespace rea

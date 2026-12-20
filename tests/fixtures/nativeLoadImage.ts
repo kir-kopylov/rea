@@ -3,6 +3,7 @@ import type {
   NativeLoadImageObservation,
 } from "../../src/domain/native/nativeLoadImage.js";
 
+/** Authored domain observations; these projection fixtures run no provider. */
 export const nativeLoadImageObservationFixture =
   (): NativeLoadImageObservation => ({
     executable_format: "Old-style DOS Executable (MZ)",
@@ -41,6 +42,7 @@ export const nativeLoadImageObservationFixture =
     entry_context: [],
   });
 
+/** A recorded producer verification claim, not a runtime attestation by this fixture. */
 export const nativeDosLoadImageFixture = (): Extract<
   NativeLoadImage,
   { format: "dos-mz" | "dos-com" }

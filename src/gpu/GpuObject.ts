@@ -1,6 +1,7 @@
 import type { GpuLocation, GpuObject } from "../domain/gpu/gpuCodeObjects.js";
 import type { GpuSource } from "./GpuSource.js";
 import type { AmdGpuTargetIdentity } from "./AmdGpuTarget.js";
+/** Retain an exact decoded-size declaration in the public row when representable. */
 export const recordDeclaredGpuDecodedSize = (
   row: GpuObject,
   size: number | bigint,
@@ -36,6 +37,7 @@ export const gpuLocation = (
   section_index: null,
   section_name: null,
 });
+/** Row identity and both encoded/header locations belong to the same coordinate space. */
 export const gpuObject = (
   source: GpuSource,
   input: {

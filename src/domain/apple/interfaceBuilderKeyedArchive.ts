@@ -94,7 +94,6 @@ export const requireInterfaceBuilderArchive = (value: unknown): void => {
 
 export const parseInterfaceBuilderRecords = (
   value: unknown,
-  exactIntegers?: ReadonlyMap<unknown, JsonValue>,
 ): {
   readonly objects: readonly InterfaceBuilderObject[];
   readonly connections: readonly InterfaceBuilderConnection[];
@@ -108,7 +107,7 @@ export const parseInterfaceBuilderRecords = (
 } => {
   requireInterfaceBuilderArchive(value);
   const root = record(value);
-  const keyed = parseKeyedArchive(root, exactIntegers);
+  const keyed = parseKeyedArchive(root);
   if (keyed !== null) return keyed;
   const objectsRaw = record(root["com.apple.ibtool.document.objects"]);
   const connectionsRaw = record(root["com.apple.ibtool.document.connections"]);
@@ -136,7 +135,7 @@ export const parseInterfaceBuilderRecords = (
     if (attributes["label"] === label) carried.add("label");
     if (attributes["objectID"] === id) carried.add("objectID");
     const name = label ?? id;
-    const nodeAttributes = jsonSafeRecord(attributes, exactIntegers, carried);
+    const nodeAttributes = jsonSafeRecord(attributes, carried);
     const node: InterfaceBuilderObject = {
       id,
       kind: classifyObject(className),
@@ -168,7 +167,7 @@ export const parseInterfaceBuilderRecords = (
         source_id: sourceId,
         destination_id: destination,
         label,
-        attributes: jsonSafeRecord(item, exactIntegers),
+        attributes: jsonSafeRecord(item),
       };
       connections.push(sourceId.length === 0 ? connection.parse(conn) : conn);
     }
@@ -194,10 +193,7 @@ const archiveUid = (value: unknown): number | undefined => {
 const HIERARCHY_KEY =
   /(?:subviews|contentview|childviewcontrollers|children|views)$/iu;
 
-const keyedArchiveTable = (
-  objectTable: readonly unknown[],
-  exactIntegers: ReadonlyMap<unknown, JsonValue> | undefined,
-) => {
+const keyedArchiveTable = (objectTable: readonly unknown[]) => {
   type ClassFacts = {
     readonly name: string | null;
     readonly rawSuperclasses: unknown[];
@@ -264,7 +260,7 @@ const keyedArchiveTable = (
   const reference = (uid: number): unknown => {
     const target = uid === 0 ? null : objectTable[uid];
     if (target === undefined || target === null) return null;
-    if (typeof target !== "object" || exactIntegers?.has(target)) return target;
+    if (typeof target !== "object") return target;
     const string = archivedString(target);
     if (string !== undefined) return string;
     return {
@@ -276,12 +272,7 @@ const keyedArchiveTable = (
     const uid = archiveUid(value);
     if (uid !== undefined) return reference(uid);
     if (Array.isArray(value)) return value.map(resolve);
-    if (
-      typeof value !== "object" ||
-      value === null ||
-      exactIntegers?.has(value)
-    )
-      return value;
+    if (typeof value !== "object" || value === null) return value;
     return Object.fromEntries(
       Object.entries(value).flatMap(([key, child]) => {
         return key === "$class" ? [] : [[key, resolve(child)]];
@@ -310,12 +301,7 @@ const keyedArchiveTable = (
         if (visited.has(uid)) continue;
         visited.add(uid);
       }
-      if (
-        value === null ||
-        typeof value !== "object" ||
-        exactIntegers?.has(value)
-      )
-        continue;
+      if (value === null || typeof value !== "object") continue;
       let container: object = value;
       if (uid !== undefined && !Array.isArray(value)) {
         const item = record(value);
@@ -374,7 +360,6 @@ const keyedArchiveTable = (
 
 const parseKeyedArchive = (
   root: Record<string, unknown>,
-  exactIntegers: ReadonlyMap<unknown, JsonValue> | undefined,
 ): ReturnType<typeof parseInterfaceBuilderRecords> | null => {
   if (root.$archiver !== "NSKeyedArchiver" || !Array.isArray(root.$objects))
     return null;
@@ -385,7 +370,7 @@ const parseKeyedArchive = (
     classFactsOfObject,
     classTable,
     objectReference,
-  } = keyedArchiveTable(objectTable, exactIntegers);
+  } = keyedArchiveTable(objectTable);
   const objects: InterfaceBuilderObject[] = [];
   const connections: InterfaceBuilderConnection[] = [];
   let objectCount = 0;
@@ -411,7 +396,7 @@ const parseKeyedArchive = (
     const kind = classifyObject(className, classFacts?.superclasses ?? []);
     let safeAttributes: Record<string, JsonValue> | undefined;
     const getSafeAttributes = (): Record<string, JsonValue> => {
-      safeAttributes ??= jsonSafeRecord(fields, exactIntegers);
+      safeAttributes ??= jsonSafeRecord(fields);
       return safeAttributes;
     };
     if (objects.length < 20_000)
@@ -547,7 +532,6 @@ const classifyObject = (
   const value = className?.toLowerCase() ?? "";
   if (value.includes("constraint")) return "constraint";
   if (value.includes("layoutguide")) return "layout_guide";
-  if (value === "uiimagenibplaceholder") return "resource";
   if (
     value.includes("placeholder") ||
     value.includes("firstresponder") ||
@@ -598,10 +582,7 @@ const UNSERIALIZABLE_JSON_VALUE = Symbol("unserializable-json-value");
 const sanitizeJsonValue = (
   item: unknown,
   seen: Set<object>,
-  exactIntegers: ReadonlyMap<unknown, JsonValue> | undefined,
 ): JsonValue | typeof OMIT_JSON_VALUE | typeof UNSERIALIZABLE_JSON_VALUE => {
-  const exact = exactIntegers?.get(item);
-  if (exact !== undefined) return exact;
   let current = item;
   if (
     current !== null &&
@@ -626,7 +607,7 @@ const sanitizeJsonValue = (
     if (Array.isArray(obj)) {
       const out: JsonValue[] = new Array(obj.length);
       for (let index = 0; index < obj.length; index += 1) {
-        const sanitized = sanitizeJsonValue(obj[index], seen, exactIntegers);
+        const sanitized = sanitizeJsonValue(obj[index], seen);
         if (sanitized === UNSERIALIZABLE_JSON_VALUE)
           return UNSERIALIZABLE_JSON_VALUE;
         out[index] = sanitized === OMIT_JSON_VALUE ? null : sanitized;
@@ -635,7 +616,7 @@ const sanitizeJsonValue = (
     }
     const out: Record<string, JsonValue> = {};
     for (const [key, entry] of Object.entries(obj)) {
-      const sanitized = sanitizeJsonValue(entry, seen, exactIntegers);
+      const sanitized = sanitizeJsonValue(entry, seen);
       if (sanitized === UNSERIALIZABLE_JSON_VALUE)
         return UNSERIALIZABLE_JSON_VALUE;
       if (sanitized === OMIT_JSON_VALUE) continue;
@@ -649,7 +630,6 @@ const sanitizeJsonValue = (
 
 const jsonSafeRecord = (
   value: Record<string, unknown>,
-  exactIntegers: ReadonlyMap<unknown, JsonValue> | undefined,
   omitKeys?: ReadonlySet<string>,
 ): Record<string, JsonValue> => {
   const out: Record<string, JsonValue> = {};
@@ -657,7 +637,7 @@ const jsonSafeRecord = (
   for (const [key, item] of Object.entries(value)) {
     if (omitKeys?.has(key) === true) continue;
     try {
-      const sanitized = sanitizeJsonValue(item, seen, exactIntegers);
+      const sanitized = sanitizeJsonValue(item, seen);
       if (
         sanitized === OMIT_JSON_VALUE ||
         sanitized === UNSERIALIZABLE_JSON_VALUE

@@ -29,7 +29,7 @@ def check(engine, kind, version, compile_value, values):
     for index, value in enumerate(values):
         try:
             compile_value(value)
-        except Exception as error:
+        except Exception as error:  # Each engine has its own error type.
             failures.append({"index": index, "error": str(error)})
     return {
         "engine": engine,
@@ -60,6 +60,7 @@ def main():
             unavailable("re2 (C++)", "pattern", f"google-re2 is not installed: {error}")
         )
     else:
+        # Default options, as gateways embedding RE2 use them.
         results.append(
             check(
                 "re2 (C++)",
@@ -83,6 +84,8 @@ def main():
         )
     else:
         version = distribution_version("jsonschema-rs")
+        # The Rust `jsonschema` crate compiles each `pattern` with the selected
+        # engine after translating ECMA-262 syntax, as Rust clients do.
         for engine, options in (
             ("rust regex", jsonschema_rs.RegexOptions),
             ("rust fancy-regex", jsonschema_rs.FancyRegexOptions),
@@ -100,6 +103,8 @@ def main():
                     patterns,
                 )
             )
+        # Default construction, as a Rust client builds a validator: the
+        # declared draft's meta-schema, its formats and every subschema.
         results.append(
             check(
                 "rust jsonschema",
@@ -120,6 +125,9 @@ def main():
                 )
             )
         else:
+            # Python MCP clients validate structured results with
+            # `jsonschema.validate`, which first checks the schema against its
+            # declared draft's meta-schema, including the `regex` format.
             results.append(
                 check(
                     "python jsonschema",

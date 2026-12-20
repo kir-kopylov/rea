@@ -7,6 +7,7 @@ export type IdaDiagnosticMatch = Readonly<{ start: number; end: number }>;
 
 type DiagnosticRepresentation = "redacted-output" | "json-character-run";
 
+/** An owned diagnostic cannot be represented as one runtime string. */
 export class IdaDiagnosticResourceError extends AnalysisResourceConstraintError {
   constructor(
     inputCodeUnits: number,
@@ -32,6 +33,7 @@ export class IdaDiagnosticResourceError extends AnalysisResourceConstraintError 
   }
 }
 
+/** Account for the complete representation before allocating its final string. */
 export const joinIdaDiagnosticParts = (
   parts: Iterable<string>,
   inputCodeUnits: number,
@@ -48,6 +50,7 @@ export const joinIdaDiagnosticParts = (
   return [...bufferedJsonParts(checkedParts())].join("");
 };
 
+/** Write ordered source spans without retaining a per-match collection. */
 export const writeIdaDiagnostic = (
   text: string,
   matches: Iterable<IdaDiagnosticMatch>,

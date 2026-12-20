@@ -9,6 +9,12 @@ export type ServedTool = Awaited<
   ReturnType<Client["listTools"]>
 >["tools"][number];
 
+/**
+ * Every page of `tools/list` exactly as a session server serves it: the
+ * compact input presentation, dialect projection and generated guidance an
+ * MCP client receives. Schema parity tests read this listing rather than a
+ * contract registered on a bare SDK server, which skips the presentation.
+ */
 export const listServedTools = async (
   environment: Readonly<NodeJS.ProcessEnv> = process.env,
 ): Promise<readonly ServedTool[]> => {
@@ -44,6 +50,10 @@ export const listServedTools = async (
   }
 };
 
+/**
+ * The process environment without host `REA_MCP_*` selections, so a served
+ * listing, and a server a test calls, do not depend on the developer's shell.
+ */
 export const defaultMcpEnvironment = (): NodeJS.ProcessEnv =>
   Object.fromEntries(
     Object.entries(process.env).filter(([key]) => !key.startsWith("REA_MCP_")),
@@ -51,5 +61,6 @@ export const defaultMcpEnvironment = (): NodeJS.ProcessEnv =>
 
 let cachedDefaultCatalog: Promise<readonly ServedTool[]> | undefined;
 
+/** The catalog served with default MCP settings, listed once per test module. */
 export const servedToolCatalog = (): Promise<readonly ServedTool[]> =>
   (cachedDefaultCatalog ??= listServedTools(defaultMcpEnvironment()));

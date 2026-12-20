@@ -214,6 +214,7 @@ describe("public Evidence input declarations", () => {
       expect(
         getEvidenceInputContract(schema).hasEvidenceReferenceAlternative,
       ).toBe(false);
+    // Reference guidance must not change the separately owned source parser.
     expect(
       getEvidenceInputContract(evidenceSourceInputSchema).hasEvidence,
     ).toBe(false);

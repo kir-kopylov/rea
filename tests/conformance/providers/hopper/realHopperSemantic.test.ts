@@ -89,6 +89,7 @@ describe("Hopper verifier fixture receipt", () => {
               .concat("identity")
               .map((dimension) => ({
                 dimension,
+                // Unknown caller/callee coverage leaves calls unknown too.
                 status:
                   dimension === "references" || dimension === "calls"
                     ? "unknown"
@@ -105,6 +106,7 @@ describe("Hopper verifier fixture receipt", () => {
             normalized_result: dossier,
             structuredContent: {
               evidence_id: evidenceId(dossier.procedure.address),
+              // The coverage the Hopper provider declares for analyze_function.
               relationship_coverage: {
                 status: "unknown",
                 limited_directions: ["callers", "callees"],
@@ -157,6 +159,8 @@ describe("Hopper verifier fixture receipt", () => {
       leafStrings: 1,
       leafNames: 1,
     });
+    // Complete dossiers inline exceed the MCP input element allowance, so each
+    // comparison must reference the retained analyze_function record.
     expect(comparisons).toEqual(
       ["entry", "branch", "leaf"].map((name) => {
         const retained = {

@@ -1,3 +1,4 @@
+// The Python fixtures call this immediately before their deliberate fatal signal.
 export const disableFixtureCoreDumpPython = `import ctypes
 
 def disable_fixture_core_dump():

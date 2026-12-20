@@ -112,6 +112,7 @@ const nupkgFailure = (
   );
 };
 
+/** Portable parser over one bounded, identity-checked regular file. */
 export class NugetNupkgProvider {
   readonly identity = NUGET_NUPKG_PROVIDER_IDENTITY;
   readonly #resources = new ArtifactResourceScope();

@@ -3,7 +3,6 @@ import {
   AnalysisCapabilityUnavailableError,
   AnalysisInputError,
   cancelledBy,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import type { AnalysisError } from "../domain/analysisErrorBase.js";
 import {
@@ -32,6 +31,7 @@ import type { NativeCallTrace, NativeCallTracer } from "./LldbCallTracer.js";
 
 const OPERATION = "observe_native_calls";
 
+/** What every call observation leaves unobserved or approximated. */
 const NATIVE_CALL_OBSERVATION_LIMITATIONS = [
   "Only entries are observed; return values, floating-point and stack-passed arguments are not captured.",
   "Registers are the raw integer argument registers at entry. For Objective-C methods the first two hold the receiver and the selector.",
@@ -47,6 +47,7 @@ const NATIVE_CALL_BREAKPOINT_LOCATION_LIST_INCOMPLETE_LIMITATION =
 const breakpointLocationBudgetLimitation = (bytes: number): string =>
   `Resolved breakpoint locations exceeded capture_limits.breakpoint_location_bytes (${String(bytes)} bytes); omitted locations are counted in location_count. This metadata limit does not change the process outcome. Select a larger budget before a new authorized observation; earlier omitted facts cannot be recovered.`;
 
+/** Launch the active Mach-O under LLDB, record requested call entries, then stop it. */
 export const observeNativeCalls = async (
   target: BinaryTarget,
   parameters: Readonly<Record<string, JsonValue>>,
@@ -69,7 +70,7 @@ export const observeNativeCalls = async (
     return await resources.run(async () => {
       const selected = await verifyNativeCallTarget(target, resources, signal);
       if (!selected.ok) return selected;
-      if (isAborted(signal)) return err(cancelledBy(OPERATION, signal));
+      if (signal?.aborted) return err(cancelledBy(OPERATION, signal));
       try {
         const traced = await tracer.trace(
           {
@@ -81,7 +82,7 @@ export const observeNativeCalls = async (
           signal,
         );
         if (!traced.ok) return traced;
-        return isAborted(signal)
+        return signal?.aborted
           ? err(
               cancelledBy(OPERATION, signal, {
                 partialObservation: projectPartialNativeCalls(
@@ -94,6 +95,7 @@ export const observeNativeCalls = async (
             )
           : ok(projectNativeCalls(target, parsed.data, traced.value));
       } catch (cause: unknown) {
+        // Unknown tracer/parser failures carry no file cleanup authority.
         return err(
           new ProviderAdapterError("native-macos", OPERATION, {
             cause,
@@ -103,10 +105,12 @@ export const observeNativeCalls = async (
       }
     });
   } catch (cause: unknown) {
+    // Only resource admission/retry can reject outside the owned operation.
     return err(nativeCallTargetFailure(cause, target.path));
   }
 };
 
+/** Join the request, the tracer's run and REA's own checks into the result contract. */
 const nativeCallFacts = (
   target: Pick<BinaryTarget, "path" | "sha256"> & {
     readonly architecture: string;
@@ -268,6 +272,7 @@ const nativeCallFacts = (
   };
 };
 
+/** Completed tracer metadata with independently available output captures. */
 type NativeCallReadback = Omit<NativeCallTrace, "stdout" | "stderr"> & {
   readonly stdout: NativeCallTrace["stdout"] | null;
   readonly stderr: NativeCallTrace["stderr"] | null;
@@ -284,6 +289,7 @@ export const projectNativeCalls = (
     nativeCallFacts(target, input, trace),
   );
 
+/** Retain already parsed run facts when capture or finalization remains incomplete. */
 export const projectPartialNativeCalls = (
   target: Pick<BinaryTarget, "path" | "sha256"> & {
     readonly architecture: string;

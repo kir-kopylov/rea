@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.NET.HostModel.AppHost;
 using Microsoft.NET.HostModel.Bundle;
 
+// Trusted fixture generator only. Generated hosts are inspected, never executed.
 if (args.Length is < 2 or > 3)
     throw new ArgumentException("Expected apphost template, absent output directory, and optional windows/linux/osx target");
 var targetOS = (args.ElementAtOrDefault(2) ?? "windows") switch
@@ -51,6 +52,7 @@ foreach (var (version, compress) in new[] { (new Version(3, 1), false), (new Ver
     Console.WriteLine(generated);
 }
 
+// Independent positive-fixture oracle: .NET's BinaryReader owns its string/number framing.
 static object Observe(string path, Dictionary<string, string> inputs)
 {
     var bytes = File.ReadAllBytes(path);

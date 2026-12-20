@@ -103,7 +103,7 @@ export const captureScope = async (
   const argumentPaths = await named(
     request.arguments.filter((value) => isAbsolute(value)),
   );
-  const broadArguments = new Set(
+  const broadArguments = unique(
     argumentPaths
       .map(({ physical }) => physical)
       .filter((path) => isWithinAny(home, [path])),
@@ -114,7 +114,7 @@ export const captureScope = async (
         [
           ...(await named(request.statePaths)),
           ...argumentPaths.filter(
-            ({ physical }) => !broadArguments.has(physical),
+            ({ physical }) => !broadArguments.includes(physical),
           ),
         ].map((entry) => [entry.path, entry]),
       ).values(),
@@ -146,7 +146,7 @@ export const captureScope = async (
       maxEntries: request.maxEntries,
     },
     selectedPaths,
-    broadArguments: [...broadArguments],
+    broadArguments,
   };
 };
 

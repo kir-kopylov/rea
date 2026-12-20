@@ -35,6 +35,7 @@ import type { JsonValue } from "../domain/jsonValue.js";
 import type { ProviderFailureDialect } from "../providers/classifyProviderFailure.js";
 import { errorMessage } from "../kernel/errorMessage.js";
 
+/** Bounded serial read; the caller owns admission and final descriptor cleanup. */
 export const readGhidraProfileArtifact = <Value>(
   path: string,
   maximumBytes: number,
@@ -50,6 +51,7 @@ export const readGhidraProfileArtifact = <Value>(
     return interpret(bytes);
   });
 
+/** Hash one admitted regular file with the caller's scratch buffer. */
 export const updateGhidraRegularFileHash = async (
   { handle, initial }: StableRegularFileDescriptor,
   path: string,
@@ -73,6 +75,7 @@ export const updateGhidraRegularFileHash = async (
     throw new RegularFileChangedError(path);
 };
 
+/** Own the new private snapshot descriptor through write and final close. */
 export const writeGhidraProfileArtifact = async (
   path: string,
   bytes: Buffer | string,
@@ -88,6 +91,7 @@ export const writeGhidraProfileArtifact = async (
 
 const STREAM_COPY_BUFFER_BYTES = 256 * 1024;
 
+/** Single-pass regular-file copy with optional SHA-256 streaming and descriptor ownership. */
 export const copyGhidraRegularFile = async (
   sourcePath: string,
   destinationPath: string,
@@ -164,6 +168,7 @@ export const copyGhidraRegularFile = async (
   );
 };
 
+/** Ghidra's typed meaning for one physical file failure, else the failure. */
 const ghidraPhysicalFailure = (
   primary: unknown,
   operation: string,
@@ -205,6 +210,12 @@ const ghidraPhysicalFailure = (
   return primary;
 };
 
+/**
+ * Ghidra's dialect for a file it reads or writes: its typed physical
+ * failures, composed with the file's unresolved cleanup, and an adapter
+ * report that keeps that cleanup for anything else. The shared owner reports
+ * the read's cancellation with these diagnostics.
+ */
 export const ghidraFileDialect = (
   operation: string,
   diagnostics: Readonly<Record<string, JsonValue>> = {},

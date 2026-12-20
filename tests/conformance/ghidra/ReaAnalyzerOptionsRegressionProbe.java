@@ -1,6 +1,7 @@
 import ghidra.app.util.headless.HeadlessScript;
 import ghidra.program.model.listing.Program;
 
+/** Independent readback oracle for the production analyzer-options pre-script. */
 public final class ReaAnalyzerOptionsRegressionProbe extends HeadlessScript {
     @Override
     public void run() throws Exception {

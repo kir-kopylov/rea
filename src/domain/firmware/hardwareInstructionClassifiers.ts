@@ -471,6 +471,7 @@ const classifyByArch = (
   }
 };
 
+/** Extract non-MMIO architectural hardware channels from disassembled instructions. */
 export const analyzeProcedureHardwareInstructions = (options: {
   readonly procedure: HardwareInstructionChannelsResult["procedure"];
   readonly architecture: HardwareInstructionArchitecture;

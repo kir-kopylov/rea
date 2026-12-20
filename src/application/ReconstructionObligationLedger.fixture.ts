@@ -26,6 +26,7 @@ import {
   processCaptureSchema,
   type UnverifiedProcessCapture,
 } from "../domain/process/processCapture.js";
+/** Build controlled fixture Evidence used by reconstruction-ledger scenarios. */
 export const proofEvidence = (id: string) =>
   createEvidence(
     unknownTarget("derived-from-linked-evidence"),
@@ -40,6 +41,7 @@ export const proofEvidence = (id: string) =>
     },
   );
 
+/** Use the canonical empty process capture as a controlled Evidence example. */
 export const processEvidence = (
   overrides: Partial<UnverifiedProcessCapture> = {},
 ) =>
@@ -55,6 +57,7 @@ export const processEvidence = (
     authority: "controlled-replay",
   });
 
+/** Build verifier Evidence bound to enumerated fixture and obligation identities. */
 export const boundProofEvidence = (
   id: string,
   result: ReconstructionObligationProof,
@@ -73,6 +76,7 @@ export const boundProofEvidence = (
     },
   );
 
+/** Build a ledger request with empty reviewed input and manifest defaults. */
 export const request = (
   records: readonly Evidence[],
   overrides: Partial<ReconstructionObligationLedgerInput> = {},
@@ -83,6 +87,7 @@ export const request = (
   ...overrides,
 });
 
+/** Run request resolution, Evidence validation, and output parsing for a fixture. */
 export const build = (
   input: ReconstructionObligationLedgerInput,
 ): ReconstructionObligationLedger => {
@@ -93,6 +98,7 @@ export const build = (
   );
 };
 
+/** Create provenance for each required case from one source Evidence record. */
 export const originalCases = (
   obligation: ReconstructionObligation,
   evidenceId: string,
@@ -103,6 +109,7 @@ export const originalCases = (
     location: `/normalized_result/cases/${caseKind}`,
   }));
 
+/** The manifest binding a packaged process fixture and its verifier to one obligation. */
 export const packagedProcessManifest = (
   obligation: ReconstructionObligation,
   binding: {
@@ -146,6 +153,7 @@ export const packagedProcessManifest = (
   contradictions: [],
 });
 
+/** Build a request whose packaged-process obligation closes as ready. */
 export const readyProcessLedgerRequest =
   (): ReconstructionObligationLedgerInput => {
     const capture = processEvidence();
@@ -185,6 +193,7 @@ export const readyProcessLedgerRequest =
     });
   };
 
+/** Create a minimal reviewed obligation for ledger closure scenarios. */
 export const reviewedObligation = (
   obligationId: string,
   evidenceId: string,
@@ -230,6 +239,12 @@ const authorityEvidence = (
     },
   );
 
+/**
+ * Request with one single-reference shipped-artifact obligation and one
+ * obligation citing two shipped-artifact records and one controlled-replay
+ * record. Shipped-artifact review references have candidate state while both
+ * reviewed obligations have reviewed source state.
+ */
 export const mixedAuthorityRequest =
   (): ReconstructionObligationLedgerInput => {
     const shipped = authorityEvidence("shipped", "shipped-artifact");
@@ -250,6 +265,7 @@ export const mixedAuthorityRequest =
     });
   };
 
+/** Summary buckets expected for {@link mixedAuthorityRequest}. */
 export const MIXED_AUTHORITY_SUMMARY = {
   total: 2,
   by_evidence_authority: [
@@ -267,12 +283,14 @@ export const MIXED_AUTHORITY_SUMMARY = {
   ],
 } as const;
 
+/** Resolve fixture sources through the production request owner. */
 export const resolveRequest = (input: ReconstructionObligationLedgerInput) => {
   const resolved = resolveReconstructionObligationLedgerRequest(input);
   if (!resolved.ok) throw resolved.error;
   return resolved.value;
 };
 
+/** Derive candidates from fixture requests after authenticating their sources. */
 export const deriveCandidates = (
   bundle: EvidenceBundle,
   reviewed: readonly ReviewedReconstructionObligation[],
@@ -285,6 +303,7 @@ export const deriveCandidates = (
     }),
   );
 
+/** Exact reviewed proof control shared by public CLI/MCP applicability tests. */
 export const readyReviewedLedgerRequest =
   (): ReconstructionObligationLedgerInput => {
     const original = authorityEvidence("reviewed-original", "shipped-artifact");

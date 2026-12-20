@@ -18,6 +18,7 @@ const CHECK = {
   question: "Does the display show 8.568?",
 };
 
+/** Stand-ins for the runner's modules: the computer's MCP tools, litellm and agentenv's config, driven by a scenario file. */
 const STUBS: Readonly<Record<string, string>> = {
   "agentenv_protocol/__init__.py": "",
   "agentenv_protocol/tool_client.py": String.raw`
@@ -84,6 +85,7 @@ type Call = {
   texts?: string[];
 };
 
+/** A folder with the stubs, the scenario and the rendered verifier of a task with `checks`. */
 const verifierFolder = async (
   scenario: Record<string, unknown>,
   checks: readonly (typeof CHECK)[] = [CHECK],

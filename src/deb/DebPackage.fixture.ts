@@ -15,10 +15,12 @@ const octalField = (value: number, width: number): string =>
 
 export type DebTarEntrySpec = {
   readonly name: string;
+  /** Raw name bytes, written in place of `name` when given. */
   readonly nameBytes?: Uint8Array;
   readonly content?: Uint8Array | string;
   readonly type?: string;
   readonly mode?: number;
+  /** Raw mode field text, written in place of `mode` when given. */
   readonly modeField?: string;
   readonly uid?: number;
   readonly gid?: number;
@@ -27,6 +29,7 @@ export type DebTarEntrySpec = {
   readonly linkname?: string;
 };
 
+/** One POSIX ustar header plus payload, padded to 512-byte blocks. */
 export const tarMember = (entry: DebTarEntrySpec): Buffer => {
   const content =
     entry.content === undefined
@@ -58,9 +61,11 @@ export const tarMember = (entry: DebTarEntrySpec): Buffer => {
   return Buffer.concat([header, payload]);
 };
 
+/** ustar archive of the given members, terminated by two empty blocks. */
 export const tarArchive = (entries: readonly DebTarEntrySpec[]): Buffer =>
   Buffer.concat([...entries.map(tarMember), Buffer.alloc(TAR_BLOCK * 2)]);
 
+/** Corrupt the first tar header checksum while leaving the rest intact. */
 export const tarArchiveWithBadChecksum = (
   entries: readonly DebTarEntrySpec[],
 ): Buffer => {
@@ -77,6 +82,7 @@ export const tarArchiveWithBadChecksum = (
 export const gzipBytes = (bytes: Uint8Array): Buffer => gzipSync(bytes);
 export const zstdBytes = (bytes: Uint8Array): Buffer => zstdCompressSync(bytes);
 
+/** XZ stream magic plus inert payload; not a complete xz member. */
 export const xzStub = (): Buffer =>
   Buffer.from([0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00, 0x00, 0x04]);
 
@@ -135,6 +141,7 @@ const defaultControlEntries = (
         content: DEFAULT_PREINST,
         mode: 0o755,
       });
+    // triggers is a dpkg directive list, not a maintainer script.
     entries.push({
       name: "./triggers",
       content: DEFAULT_TRIGGERS,
@@ -167,6 +174,7 @@ export type DebPackageFixtureOptions = {
   readonly dataEntries?: readonly DebTarEntrySpec[];
   readonly controlEntries?: readonly DebTarEntrySpec[];
   readonly corruptDataChecksum?: boolean;
+  /** Store the three core members under BSD `#1/N` extended names. */
   readonly bsdNames?: boolean;
 };
 
@@ -197,6 +205,7 @@ const compressData = (
   };
 };
 
+/** Tiny well-formed .deb with relationships, conffiles, scripts, and a file inventory. */
 export const debPackageFixture = (
   options: DebPackageFixtureOptions = {},
 ): Buffer => {
@@ -237,13 +246,16 @@ export const debPackageFixture = (
   ]);
 };
 
+/** Bytes that are not an ar archive. */
 export const notArBytes = (): Buffer => Buffer.from("not a debian package\n");
 
+/** ar magic followed by a member whose declared size runs past EOF. */
 export const truncatedArMemberBytes = (): Buffer => {
   const header = arMemberHeader("debian-binary", 64);
   return Buffer.concat([AR_MAGIC, header, Buffer.from("2.0\n")]);
 };
 
+/** Complete debian-binary member, then a control member whose size runs past EOF. */
 export const truncatedAfterDebianBinaryBytes = (): Buffer => {
   const prefix = arArchive([
     { name: "debian-binary", data: Buffer.from("2.0\n", "utf8") },
@@ -252,6 +264,7 @@ export const truncatedAfterDebianBinaryBytes = (): Buffer => {
   return Buffer.concat([prefix, header, Buffer.from("short")]);
 };
 
+/** One byte-counted PAX record, including its decimal length and newline. */
 export const paxRecord = (key: string, value: string | Uint8Array): Buffer => {
   const body = Buffer.concat([
     Buffer.from(` ${key}=`, "utf8"),

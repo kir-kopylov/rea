@@ -54,6 +54,7 @@ const SHIM_WRAPPERS = {
   adaptive: shimWrapper(
     `rea_exec() { if [ "$1" = "${SHIM_SIBLING}" ] && [ -x "$1" ]; then command exec "$@"; fi; shift; command exec "$rea_node" "$@"; }`,
   ),
+  // Keep the earlier saved commands readable so setup can repair their bindings.
   legacy_sibling: shimWrapper(
     'rea_exec() { if [ "$1" = node ]; then shift; command exec "$rea_node" "$@"; fi; command exec "$@"; }',
   ),
@@ -104,6 +105,7 @@ export const registeredAubeShim = (
     : { shim, fallbackRuntime: argument, wrapper };
 };
 
+/** The shell walks symlinks at the supplied name without canonicalizing its parent. */
 const shellShimPath = (path: string): string => {
   let link = path;
   for (let hops = 0; lstatSync(link).isSymbolicLink(); hops += 1) {
@@ -157,11 +159,15 @@ const sameFile = (left: string, right: string): boolean => {
 
 interface AubeShimFacts {
   readonly target: string;
+  /** The sibling slot, before any symlink at that file is followed. */
   readonly siblingRuntime: string;
+  /** Exact spelling of the generated sibling operand before resolving links. */
   readonly siblingOperand: string;
+  /** Present only for a verified host-bound template. */
   readonly boundRuntime?: string;
 }
 
+/** Interpret the supported shell templates once and retain their interpreter facts. */
 const readAubeShim = (shim: string): AubeShimFacts | undefined => {
   if (!isAbsolute(shim)) return undefined;
   const lines = readShim(shim)?.split("\n");
@@ -215,6 +221,7 @@ const readAubeShim = (shim: string): AubeShimFacts | undefined => {
   try {
     const parent = dirname(shellShimPath(shim));
     return {
+      // Node normalizes the script argument, while the shell selects Node natively.
       target: resolve(parent, target),
       siblingRuntime: appendCallerPath(realpathSync.native(parent), "node"),
       siblingOperand: `${parent}/node`,
@@ -247,6 +254,7 @@ export interface AubeShimInspection {
   readonly target: string;
   readonly siblingRuntime: string;
   readonly durableWrapper: boolean;
+  /** Whether the shim starts its target with the runtime the caller named. */
   readonly runtime: "current" | "other";
 }
 
@@ -259,6 +267,7 @@ const runtimeMissing = (path: string): boolean => {
   }
 };
 
+/** Keep verified ownership for an earlier wrapper that can be refreshed after Node disappears. */
 export const inspectAubeShim = (
   shim: string,
   runtime: string,
@@ -288,6 +297,7 @@ interface AubeShimLocation {
   readonly siblingRuntime: string;
 }
 
+/** The outer generated shim that selects the running installation's script. */
 export const aubeShimLauncher = (
   entrypoint: string,
   name: string,

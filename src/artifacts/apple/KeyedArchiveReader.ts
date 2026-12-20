@@ -36,14 +36,10 @@ import {
   AnalysisArtifactChangedError,
   AnalysisInputError,
   AnalysisTargetFailureError,
-  isAborted,
   unrecognizedTarget,
 } from "../../domain/analysisErrorCore.js";
 import { projectedScalarLimitations } from "../../domain/apple/plistValue.js";
-import {
-  createPlistNumberProjection,
-  withoutDecodedPlistIntegers,
-} from "../../domain/apple/plistNumbers.js";
+import { createPlistNumberProjection } from "../../domain/apple/plistNumbers.js";
 import {
   scanBinaryPlistScalars,
   UnsupportedBinaryPlistUidError,
@@ -128,27 +124,16 @@ export const decodeKeyedArchiveBytes = (
     });
   const parsed =
     binaryExpansion !== undefined
-      ? decodeBinaryPropertyList(bytes, binaryExpansion, binaryScalarMetadata, {
-          exactIntegers: true,
-        })
+      ? decodeBinaryPropertyList(bytes, binaryExpansion, binaryScalarMetadata)
       : parseXmlPropertyList(xmlText ?? "");
   const {
     nonFiniteRealCount,
     negativeZeroRealCount,
     unknownDateCount,
     unknownScalarCount,
-    decodedIntegerDecimals,
-    emittedDecodedIntegerCount,
     ...graph
   } = projectKeyedArchive(parsed.value, selection);
-  const numbers = createPlistNumberProjection(
-    binary
-      ? withoutDecodedPlistIntegers(
-          parsed.numberLiterals,
-          decodedIntegerDecimals,
-        )
-      : parsed.numberLiterals,
-  );
+  const numbers = createPlistNumberProjection(parsed.numberLiterals);
   const roots = Object.fromEntries(
     Object.entries(graph.roots).map(([name, value]) => [
       name,
@@ -166,7 +151,7 @@ export const decodeKeyedArchiveBytes = (
     objects,
     limitations: [
       ...graph.limitations,
-      ...numbers.limitations(binary ? emittedDecodedIntegerCount : 0),
+      ...numbers.limitations(),
       ...plistDuplicateKeyLimitations(parsed.duplicateKeys),
       ...projectedScalarLimitations(
         {
@@ -376,7 +361,7 @@ const readSelectedKeyedArchive = async (
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of stream) {
-    if (isAborted(input.signal)) {
+    if (input.signal?.aborted) {
       stream.destroy();
       throw new ArtifactReaderFailure(
         "cancelled",

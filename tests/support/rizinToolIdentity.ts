@@ -9,6 +9,7 @@ import type { FakeCommandOptions } from "./reverseEngineeringService.js";
 
 export type { FakeCommandOptions };
 
+/** A selected executable on disk; the injected runner never executes it. */
 export const rizinExecutableFixture = async () => {
   const directory = await createTestTempDirectory("rea-rizin-identity-");
   const executable = join(directory, "rizin");
@@ -22,6 +23,7 @@ export const rizinExecutableFixture = async () => {
   return { executable, path, digest };
 };
 
+/** A fake runner: `-v` prints the banner, any other command fixed output. */
 export const versionProbeRunner = (banner: () => string) =>
   vi.fn(
     async (
@@ -34,5 +36,6 @@ export const versionProbeRunner = (banner: () => string) =>
     }),
   );
 
+/** The version probes a fake runner has received. */
 export const versionProbeCount = (run: ReturnType<typeof versionProbeRunner>) =>
   run.mock.calls.filter(([, args]) => args[0] === "-v").length;

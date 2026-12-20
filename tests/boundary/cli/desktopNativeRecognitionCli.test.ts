@@ -90,6 +90,7 @@ cliTest(
         count: 2,
       }),
     ]);
+    // The fixture embeds a manifest resource, which Game.dll also offers.
     expect(summary.summary.next_probe_groups).toEqual([
       expect.objectContaining({
         operation: "inspect_managed_artifact",

@@ -93,7 +93,6 @@ const nativeFunctionEvidence = (
   format: "elf" | "mach-o" | "pe" | "file",
   name = "open_native",
   sha256 = "8".repeat(64),
-  displayName?: string,
 ) => {
   const native = exampleInput().native_observations[0];
   if (native === undefined) throw new Error("missing native provider");
@@ -125,21 +124,12 @@ const nativeFunctionEvidence = (
     native_value_flow: null,
     limitations: [],
   });
-  return createEvidence(
-    {
-      path: modulePath,
-      sha256,
-      format,
-      ...(displayName === undefined ? {} : { name: displayName }),
-    },
-    native.provider,
-    {
-      operation: "analyze_function",
-      parameters: {},
-      result: dossier,
-      rawResult: null,
-    },
-  );
+  return createEvidence({ path: modulePath, sha256, format }, native.provider, {
+    operation: "analyze_function",
+    parameters: {},
+    result: dossier,
+    rawResult: null,
+  });
 };
 
 const inputWithImportScope = (scope: string | null) => {
@@ -792,34 +782,12 @@ it("keeps POSIX backslashes literal in absolute module paths", () => {
 });
 
 it.each([
-  {
-    scope: "/examples/nativehelper.so",
-    path: "/",
-    format: "elf" as const,
-    displayName: "artifact",
-  },
-  {
-    scope: "nativehelper.dll",
-    path: "C:\\",
-    format: "pe" as const,
-    displayName: "artifact",
-  },
-  {
-    scope: "nativehelper.dll",
-    path: "C:\\",
-    format: "pe" as const,
-    displayName: "nativehelper.dll",
-  },
+  { scope: "/examples/nativehelper.so", path: "/", format: "elf" as const },
+  { scope: "nativehelper.dll", path: "C:\\", format: "pe" as const },
 ])(
-  "retains unknown identity for an empty module filename ($format, display $displayName)",
-  ({ scope, path, format, displayName }) => {
-    const unknown = nativeFunctionEvidence(
-      path,
-      format,
-      undefined,
-      undefined,
-      displayName,
-    );
+  "retains unknown identity for an empty module filename ($format)",
+  ({ scope, path, format }) => {
+    const unknown = nativeFunctionEvidence(path, format);
     const mismatch = nativeFunctionEvidence(
       "/examples/unrelated",
       format,
@@ -996,10 +964,13 @@ it("reports coverage unknown when the managed boundary inspection is unavailable
     },
   );
 
+  // Nothing was read on the managed side, so the result is unknown, and
+  // unknown wins beside the known gap of non-exhaustive native exports.
   for (const native of [exhaustive, partialExports])
     expect(withManagedCoverage("unavailable", [native]).coverage).toEqual({
       status: "unknown",
     });
+  // A partial inspection is a known gap.
   expect(withManagedCoverage("partial", [exhaustive]).coverage).toEqual({
     status: "partial",
   });
@@ -1042,6 +1013,7 @@ describe("managed/native verification result algebra", () => {
         candidates: verification.candidates,
       }).success,
     ).toBe(false);
+    // Valid item semantics cannot repair contradictory aggregate counts.
     expect(
       managedNativeVerificationResultSchema.safeParse({
         ...result,

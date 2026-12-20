@@ -2,6 +2,7 @@ import type { validateJadxConfiguration } from "../../src/android/JadxConfigurat
 
 type ConfigurationArguments = Parameters<typeof validateJadxConfiguration>;
 
+/** Validate prerequisites with a real owner, joining cleanup before completion. */
 export function validateVerifierJadxConfiguration(
   configuration: ConfigurationArguments[0],
   environment: ConfigurationArguments[1],

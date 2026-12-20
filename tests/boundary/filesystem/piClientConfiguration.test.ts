@@ -39,6 +39,8 @@ const piPath = (
   env: Parameters<typeof supportedClients>[2],
 ) => supportedClients(home, platform, env).find(({ name }) => name === "pi");
 
+// Catch fallback to OMP paths, loss of relative overrides, and normalization
+// that differs from Pi's public getAgentDir()/normalizePath boundary.
 const command = currentClientRegistrationCommand();
 
 const piLauncherEntry = (argv: readonly string[]) => ({
@@ -246,6 +248,8 @@ describe("Pi registration semantics", () => {
 
   it("preserves unrelated content and OMP-only lists during setup, repeat, and uninstall", async () => {
     const { home, client } = await piClient();
+    // Pi loads mcp.json with strict JSON, so the retained unrelated settings
+    // are valid strict JSON rather than the commented JSONC fixture.
     const original = `{"autoEnableCodemode": false,
   "mcpServers": { "other": { "command": "other-server" } },
   "enabledServers": ["other"],
@@ -953,7 +957,7 @@ describe("Pi project-scoped fallback on sibling servers", () => {
       config_path: client?.configPath,
     });
     expect(piStatus?.remediation).toContain(
-      "Run rea setup to add the REA registration",
+      "Run rea setup to refresh this registration",
     );
   });
 });
@@ -971,6 +975,7 @@ describe("Pi project trust enforcement", () => {
       rea: { enabled: false },
     });
 
+    // Without trust decision in trust.json or settings.json, project is untrusted
     const statuses = await readStatusesWithEmptyEnvironment(home);
     const piStatus = statuses.find(({ client: c }) => c === "pi");
     expect(piStatus).toMatchObject({
@@ -980,6 +985,7 @@ describe("Pi project trust enforcement", () => {
       config_path: client.configPath,
     });
 
+    // Now trust the project and verify project configuration is selected
     await trustPiProject(home, projectDir);
     const trustedStatuses = await readStatusesWithEmptyEnvironment(home);
     const trustedPiStatus = trustedStatuses.find(({ client: c }) => c === "pi");

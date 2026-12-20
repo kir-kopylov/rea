@@ -14,6 +14,7 @@ import {
   type EvidenceSubjectTarget,
 } from "../../src/domain/evidence.js";
 
+/** Recreate an inventory summary fixture with altered result or parameters. */
 export const recreateArtifactSummary = (
   target: EvidenceSubjectTarget,
   summary: Evidence,
@@ -40,6 +41,7 @@ export const recreateArtifactSummary = (
     evidenceLinks: summary.evidence_links,
   });
 
+/** Require an explicitly observed occurrence in a real inventory. */
 export const artifactOccurrenceAt = (
   inventory: ArtifactInventoryResult,
   path: string,
@@ -58,6 +60,7 @@ export const occurrenceAt = (evidence: Evidence, path: string) =>
     path,
   );
 
+/** Recommit altered inventory occurrences as a historically recorded observation. */
 export const historicalInventoryEvidence = (
   source: Evidence,
   alter: (
@@ -95,6 +98,7 @@ export const historicalInventoryEvidence = (
   });
 };
 
+/** Partition a real scan into authenticated partial observations for merge tests. */
 export const fragmentInventoryEvidence = (
   evidence: Evidence,
   count: number,
@@ -125,6 +129,7 @@ export const fragmentInventoryEvidence = (
   );
 };
 
+/** Metadata for a parser fixture's caller-selected path and exact bytes. */
 export const fixtureArtifact = (path: string, bytes: Uint8Array) => ({
   path,
   sha256: sha256(bytes),

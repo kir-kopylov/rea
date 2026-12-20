@@ -14,6 +14,7 @@ ipcRenderer.invoke("app:get");`;
 
 const cases = [
   {
+    // An unresolved channel may receive app:log; it never handles invoke.
     shape: "a directly registered computed channel",
     main: `ipcMain.on(process.env.CHANNEL, () => {});
 ipcMain.handle("app:get", () => 1);`,
@@ -29,6 +30,7 @@ register(process.env.CHANNEL, () => {});`,
     pairing: { paired: 0, ambiguous: 1, unpaired: 1 },
   },
   {
+    // Importers of the wrapper can register channels this file never names.
     shape: "an exported wrapper",
     main: `function register(channel, handler) { ipcMain.on(channel, handler); }
 register("other", () => {});
@@ -37,6 +39,8 @@ module.exports = register;`,
     pairing: { paired: 0, ambiguous: 1, unpaired: 1 },
   },
   {
+    // Every call site supplies a literal; the guarded one competes only for
+    // its own channel, so app:log still pairs with its finding.
     shape: "a wrapper whose call sites are all literal",
     main: `function register(channel, handler) { ipcMain.on(channel, handler); }
 register("app:log", () => {});
@@ -45,6 +49,7 @@ if (process.env.EXTRA) register("other", () => {});`,
     pairing: { paired: 1, ambiguous: 0, unpaired: 1 },
   },
   {
+    // A guarded registration has no IPC finding, yet it may receive app:log.
     shape: "a guarded wrapper registration",
     main: `function register(channel, handler) { ipcMain.on(channel, handler); }
 if (process.env.EXTRA) register("app:log", () => {});`,
@@ -52,6 +57,7 @@ if (process.env.EXTRA) register("app:log", () => {});`,
     pairing: { paired: 0, ambiguous: 1, unpaired: 1 },
   },
   {
+    // The guarded registration competes with the direct handler on app:log.
     shape: "a guarded wrapper registration and a direct handler",
     main: `function register(channel, handler) { ipcMain.on(channel, handler); }
 if (process.env.EXTRA) register("app:log", () => {});
@@ -60,6 +66,7 @@ ipcMain.on("app:log", () => {});`,
     pairing: { paired: 0, ambiguous: 1, unpaired: 1 },
   },
   {
+    // A renderer listener and a main-to-renderer send receive no renderer sends.
     shape: "computed channels in other directions",
     main: `ipcMain.on("app:log", () => {});
 win.webContents.send(process.env.CHANNEL, 1);`,

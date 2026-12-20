@@ -1,5 +1,6 @@
 import { isStrictUtf8 } from "../strictUtf8.js";
 
+/** Properties `xprop` reports for one top-level client window. */
 export interface X11WindowProperties {
   readonly instance: string | null;
   readonly class: string | null;
@@ -11,6 +12,7 @@ export interface X11WindowProperties {
 const TITLE_BYTES_KEY = "WM_NAME bytes";
 const TITLE_BYTES_PREFIX = " bytes = ";
 
+/** Request the typed legacy title's bytes beside its locale-dependent rendering. */
 export const X11_WINDOW_PROPERTY_ARGUMENTS = [
   "WM_CLASS",
   "_NET_WM_NAME",
@@ -36,8 +38,10 @@ const UTF8_STRING_ESCAPE = new RegExp(
   "gu",
 );
 const MAX_OCTAL_BYTE = 0xff;
+// ICCCM WM_CLASS stores the instance first and the class second.
 const CLASS_INDEX = 1;
 
+/** What `xprop` prints for a property that is not set, or an atom never interned. */
 const UNSET = new Set(["not found.", "no such atom on any window."]);
 
 type XpropProperty = {
@@ -77,6 +81,7 @@ const XPROP_STRING_ESCAPES: Readonly<Record<string, string>> = {
 
 type PropertyEncoding = "utf8" | "latin1";
 
+/** Consecutive octal escapes can be the bytes of one UTF-8 character. */
 const octalText = (run: string, encoding: PropertyEncoding): string | null => {
   const bytes = Buffer.allocUnsafe((run.length + 1) / 4);
   for (let index = 0; index < bytes.length; index += 1) {
@@ -89,6 +94,7 @@ const octalText = (run: string, encoding: PropertyEncoding): string | null => {
   return bytes.toString(encoding);
 };
 
+/** xprop emits LF/TAB escapes, quoted delimiters, and three-octal-digit bytes. */
 const decodeQuotedString = (
   source: string,
   encoding: PropertyEncoding,
@@ -109,6 +115,7 @@ const decodeQuotedString = (
   return valid ? decoded : null;
 };
 
+/** Read `xprop`'s quoted list; an uninterpretable member keeps its position unknown. */
 const quotedStrings = (
   value: string,
   encoding: PropertyEncoding,
@@ -136,12 +143,19 @@ const legacyTitle = (
     (display.type !== undefined && display.type !== "COMPOUND_TEXT")
   )
     return null;
+  // `8t` leaves printable quotes and backslashes literal after locale conversion,
+  // but escapes them on failure. A backslash sequence can have either meaning.
   const value = /^"([^\r\n]*)"$/u.exec(display.text)?.[1];
   return value === undefined || /\\(?:[0-7]{3}|[\\"nt])/u.test(value)
     ? null
     : value;
 };
 
+/**
+ * Parse the `_NET_CLIENT_LIST` window ids from `xprop -root`. An EWMH window
+ * manager leaves the list unset while it manages no windows, so a missing list
+ * is empty when `_NET_SUPPORTED` names it and undefined otherwise.
+ */
 export const parseX11ClientList = (
   output: string,
 ): readonly string[] | undefined => {
@@ -156,6 +170,7 @@ export const parseX11ClientList = (
   return [...value.matchAll(WINDOW_ID)].map((match) => match[0].toLowerCase());
 };
 
+/** Parse one window's class, title, owner pid and type from `xprop -id`. */
 export const parseX11WindowProperties = (
   output: string,
 ): X11WindowProperties => {
@@ -163,6 +178,7 @@ export const parseX11WindowProperties = (
   const classes = quotedStrings(values.get("WM_CLASS")?.text ?? "", "latin1");
   const netName = values.get("_NET_WM_NAME")?.text;
   const title =
+    // xprop prefixes an invalid UTF8_STRING with an unquoted diagnostic.
     (netName?.startsWith('"') ? quotedStrings(netName, "utf8")[0] : null) ??
     legacyTitle(values);
   const pid = Number(values.get("_NET_WM_PID")?.text);
@@ -182,6 +198,7 @@ export const parseX11WindowProperties = (
   };
 };
 
+/** The detached export reads the same xprop properties using Python's standard library. */
 export const PYTHON_X11_PROPERTIES = String.raw`
 XPROP_PROPERTY_LINE = re.compile(${JSON.stringify(PROPERTY_LINE.source)})
 XPROP_WINDOW_ID = re.compile(${JSON.stringify(WINDOW_ID.source)})

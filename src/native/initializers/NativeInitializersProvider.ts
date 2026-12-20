@@ -31,6 +31,7 @@ import { readMachoInitializers } from "./MachoInitializers.js";
 
 const OPERATION = "inspect_native_initializers";
 
+/** Portable ELF and Mach-O initializer reader over one stable regular file. */
 export class NativeInitializersProvider implements NativeInitializersPort {
   readonly identity = NATIVE_INITIALIZERS_PROVIDER;
   readonly #resources = new ArtifactResourceScope();
@@ -64,6 +65,7 @@ export class NativeInitializersProvider implements NativeInitializersPort {
   }
 }
 
+/** Decode one stable buffer. ELF is read whole; Mach-O uses the selected slice. */
 export const readNativeInitializers = async (
   bytes: Buffer,
   artifact: NativeInitializers["artifact"],

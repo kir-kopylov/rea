@@ -49,6 +49,8 @@ it("admits a checked JSON input through its check only, and the rest through the
       options,
     });
 
+  // The command accepts this document through its own check. The base field
+  // schema would reject the raw document.
   await run(parse("options", { maxAgeMs: 5 }));
   expect(received).toEqual([
     {
@@ -57,6 +59,7 @@ it("admits a checked JSON input through its check only, and the rest through the
     },
   ]);
 
+  // The contract still admits the remaining fields, past argv parsing.
   expect(await run({ maxAgeMs: -1 })).toMatchObject({
     code: "invalid_request",
     details: { issues: [{ path: ["maxAgeMs"] }] },

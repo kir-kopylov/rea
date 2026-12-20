@@ -3,6 +3,7 @@ import ghidra.program.model.address.Address;
 import ghidra.program.model.mem.Memory;
 import java.io.ByteArrayInputStream;
 
+/** Create owned test memory in a disposable project; the input file is unchanged. */
 public class ReaCrossBlockFixture extends GhidraScript {
     @Override
     public void run() throws Exception {

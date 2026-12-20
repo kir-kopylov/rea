@@ -1,5 +1,7 @@
 import { uint16LE } from "../../../src/native/BinaryInteger.fixture.js";
 
+/** Synthesize Shell Link bytes for parser, CLI, and MCP tests. */
+
 export const SHELL_LINK_CLSID = Buffer.from([
   0x01, 0x14, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00, 0x00,
   0x00, 0x00, 0x46,
@@ -10,6 +12,7 @@ const MY_COMPUTER_CLSID = Buffer.from([
   0x30, 0x30, 0x9d,
 ]);
 
+/** 2024-01-15T12:00:00.000Z as FILETIME 100-nanosecond intervals. */
 const FIXTURE_FILETIME = 133497936000000000n;
 
 export const LINK_FLAG = {
@@ -36,6 +39,7 @@ const EXTRA_SIGNATURE = {
 } as const;
 
 export const TRACKER_MAC = Buffer.from([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+/** UUID timestamp 100ns since 1582-10-15 matching 2024-01-15T12:00:00.000Z. */
 export const TRACKER_UUID_TIMESTAMP = 139289664000000000n;
 
 type FixtureIdListItem =
@@ -57,6 +61,7 @@ export type FixtureLinkInfo = {
   readonly driveType?: number;
   readonly serial?: number;
   readonly label?: string;
+  /** Bytes between the 16-byte header and an ANSI label. */
   readonly volumeLabelGap?: Buffer;
   readonly localBasePath?: string;
   readonly commonPathSuffix?: string;
@@ -64,7 +69,12 @@ export type FixtureLinkInfo = {
   readonly deviceName?: string;
   readonly networkProviderType?: number;
   readonly networkFlags?: number;
+  /**
+   * Write LinkInfo's Unicode fields: header 0x24, Unicode volume label and
+   * network names. Defaults to the link's IsUnicode.
+   */
   readonly unicode?: boolean;
+  /** Write Unicode network names; defaults to `unicode`. */
   readonly networkUnicode?: boolean;
 };
 
@@ -153,6 +163,7 @@ const writeU64 = (target: Buffer, offset: number, value: bigint): void => {
   target.writeBigUInt64LE(value, offset);
 };
 
+/** Windows GUID bytes for a version-1 UUID with the supplied node and timestamp. */
 export const uuidV1Bytes = (
   timestamp100ns: bigint,
   clockSeq: number,
@@ -310,6 +321,7 @@ const linkInfoBytes = (info: FixtureLinkInfo, unicode: boolean): Buffer => {
   return bytes;
 };
 
+/** StringData is counted, not NUL-terminated (MS-SHLLINK 2.4). */
 const stringDataField = (value: string, unicode: boolean): Buffer => {
   const text = Buffer.from(value, unicode ? "utf16le" : "latin1");
   return Buffer.concat([uint16LE(value.length), text]);
@@ -432,6 +444,7 @@ const derivedFlags = (
   return flags;
 };
 
+/** Build one Shell Link. Omitted options produce a unicode PowerShell shortcut. */
 export const windowsShortcutBytes = (
   options: WindowsShortcutFixtureOptions = {},
 ): Buffer => {

@@ -20,10 +20,7 @@ import {
 import { offsetText } from "../domain/firmware/espImageStructures.js";
 import { ESP_OTA_SELECT_ENTRY_BYTES } from "../domain/firmware/espOtaData.js";
 import { isEspAppPartition } from "../domain/firmware/espPartitionTable.js";
-import {
-  artifactFormatFailure,
-  ArtifactReaderFailure,
-} from "../resources/index.js";
+import { ArtifactReaderFailure } from "../resources/index.js";
 import {
   decodeEspFlashImage,
   firstUnerasedInRange,
@@ -101,7 +98,7 @@ export class EspFlashImageArtifactReader extends PositionalArtifactReader<EspFla
           ]
         : []),
       ...facts.limitations,
-      ...slotLimitations(images, written),
+      ...erasedSlotLimitations(images, written),
     ];
     return {
       entries: plan.regions.map((region) =>
@@ -124,12 +121,10 @@ export class EspFlashImageArtifactReader extends PositionalArtifactReader<EspFla
       { explicit: true, ...(signal === undefined ? {} : { signal }) },
     );
     if (!located.ok)
-      throw typeof located.error === "string"
-        ? new ArtifactReaderFailure(
-            "unavailable",
-            `${LABEL} layout is not recognized: ${located.error}`,
-          )
-        : artifactFormatFailure(located.error.failure);
+      throw new ArtifactReaderFailure(
+        "unavailable",
+        `${LABEL} layout is not recognized: ${located.error}`,
+      );
     return located.value;
   }
 
@@ -209,48 +204,19 @@ export class EspFlashImageArtifactReader extends PositionalArtifactReader<EspFla
   }
 }
 
-export const capturedImageExtent = (
-  path: string,
-  imageEnd: number,
-  missing: number,
-  end: "checksum" | "checksum and appended SHA-256",
-): string =>
-  `The dump contains the first ${String(imageEnd)} bytes of ${path} through the ${end}. The missing ${String(missing)} partition bytes follow that range. Check integrity and signatures separately.`;
-
-const slotLimitations = (
+const erasedSlotLimitations = (
   images: ReadonlyMap<EspFlashRegion, EspFlashImageFacts>,
   written: ReadonlyMap<EspFlashRegion, EspFlashWrittenExtent>,
 ): string[] =>
-  [...images].flatMap(([region, facts]) => {
-    if (region.partition === undefined) return [];
-    if (facts.status === "erased") {
-      const extent = written.get(region);
-      const limitation =
-        extent === undefined
-          ? undefined
-          : espErasedSlotLimitation(region.path, extent);
-      return limitation === undefined ? [] : [limitation];
-    }
-    const image = facts.image;
-    if (
-      region.availability !== "truncated" ||
-      image === null ||
-      image.image_end === null ||
-      image.image_end > region.available
-    )
-      return [];
-    const end =
-      image.appended_sha256.status === "not-appended"
-        ? "checksum"
-        : "checksum and appended SHA-256";
-    return [
-      capturedImageExtent(
-        region.path,
-        image.image_end,
-        region.length - region.available,
-        end,
-      ),
-    ];
+  [...images].flatMap(([region, image]) => {
+    const extent = written.get(region);
+    const limitation =
+      region.partition === undefined ||
+      image.status !== "erased" ||
+      extent === undefined
+        ? undefined
+        : espErasedSlotLimitation(region.path, extent);
+    return limitation === undefined ? [] : [limitation];
   });
 
 const regionEntry = (

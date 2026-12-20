@@ -130,6 +130,7 @@ const scanOffsetRangeError = (
   );
 };
 
+/** Disassemble split-immediate RISC-V, MIPS32, PowerPC and ARM64 accesses over the bounded scan slice. */
 export const inspectSplitImmediate = async (
   input: SplitImmediateInput,
   options: ExecutionOptions | undefined,

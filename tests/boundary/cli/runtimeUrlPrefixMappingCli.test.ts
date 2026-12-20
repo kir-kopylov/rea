@@ -58,6 +58,7 @@ const reconciledSchema = z.object({
   }),
 });
 
+/** Reconcile one source-free browser capture under `${origin}/assets/`. */
 const reconcileThroughCli = async (
   root: string,
   analysis: Awaited<ReturnType<typeof analyzeFixture>>,

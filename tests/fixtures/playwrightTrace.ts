@@ -3,6 +3,7 @@ import { writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createTestTempDirectory } from "./temporaryDirectory.js";
 
+/** Assemble actual recorder text; opaque resource markers deliberately do not claim image validity. */
 export const playwrightTraceFixture = async (
   options: {
     resources?: boolean;
@@ -62,6 +63,7 @@ export const playwrightTraceFixture = async (
   return { root, path, trace, network };
 };
 
+/** Controlled v10 relationships with distinct source names sharing logical paths. */
 export const playwrightTracePathFixture = () => {
   const trace = (resource: string) =>
     [

@@ -9,7 +9,7 @@ import { redactExplicitText } from "../domain/explicitSensitiveValues.js";
 import { formatCliOutput } from "./cliOutputFormatter.js";
 import {
   parseOutputFilter,
-  type OutputFilterSelection,
+  type OutputFilterPath,
   type OutputFilterError,
 } from "./outputFilter.js";
 import type { Result } from "../domain/result.js";
@@ -67,8 +67,8 @@ export type CliOutputArgumentValidation =
 
 interface CliOutputControls {
   readonly filterOutput: string | undefined;
-  readonly filterSelections:
-    | Result<readonly OutputFilterSelection[], OutputFilterError>
+  readonly filterPaths:
+    | Result<readonly OutputFilterPath[], OutputFilterError>
     | undefined;
   readonly columns: readonly string[] | undefined;
   readonly format: CliOutputFormat;
@@ -103,15 +103,12 @@ export const structuredOutputRequested = (
   controls.tokenCount ||
   controls.filterOutput !== undefined;
 
-const nonControlIndices = (global: CliGlobalArguments): ReadonlySet<number> =>
-  new Set([...global.timingIndices, ...global.optionValueIndices]);
-
 export const readCliOutputArguments = (
   global: CliGlobalArguments,
 ): ParsedCliOutputArguments => {
   const tokens = global.arguments;
   const values = new Set(global.outputValues.map(({ index }) => index));
-  const skipped = nonControlIndices(global);
+  const timing = new Set(global.timingIndices);
   const rootVersion = global.flags.has("--version");
   let format: CliOutputFormat = "toon";
   let versionEligible = true;
@@ -126,7 +123,7 @@ export const readCliOutputArguments = (
   let tokenOffset: number | undefined;
   for (let index = 0; index < tokens.length; index += 1) {
     const argument = tokens[index]!;
-    if (values.has(index) || skipped.has(index)) continue;
+    if (values.has(index) || timing.has(index)) continue;
     if (
       argument !== "--version" &&
       argument !== "--json" &&
@@ -170,7 +167,7 @@ export const readCliOutputArguments = (
   const parseError = invalidValue !== undefined;
   const controls: CliOutputControls = {
     filterOutput,
-    filterSelections:
+    filterPaths:
       filterOutput === undefined ? undefined : parseOutputFilter(filterOutput),
     columns,
     format,
@@ -227,7 +224,7 @@ const discoveryRowFormatFlag = (
 const validateCliOutputControls = (
   {
     filterOutput,
-    filterSelections,
+    filterPaths,
     columns,
     format,
     missingValue,
@@ -249,7 +246,7 @@ const validateCliOutputControls = (
   });
   if (invalidValue !== undefined)
     return reject("INVALID_OUTPUT_VALUE", invalidValue);
-  if (filterSelections?.ok === false)
+  if (filterPaths?.ok === false)
     return reject(
       "INVALID_OUTPUT_FILTER",
       {
@@ -263,7 +260,7 @@ const validateCliOutputControls = (
           "The --filter-output expression has a nonnumeric slice bound. Use a number or leave the bound empty.",
         invalid_array_index:
           "The --filter-output expression has an invalid array index. Use a finite integer in [index].",
-      }[filterSelections.error.kind],
+      }[filterPaths.error.kind],
     );
   const delimited = format === "csv" || format === "tsv";
   if (missingValue !== undefined && (delimited || missingValue === "--columns"))

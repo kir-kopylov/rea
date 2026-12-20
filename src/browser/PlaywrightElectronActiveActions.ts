@@ -14,7 +14,6 @@ import {
   AnalysisCancelledError,
   cancelledBy,
   carriedReason,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import { analysisErrorWithCleanupDependencies } from "../domain/analysisErrorCleanup.js";
 import { BrowserObservationError } from "../domain/browserObservationError.js";
@@ -111,7 +110,7 @@ export const runElectronActions = async (
     let target: string | null = null;
     let actionError: string | null = null;
     try {
-      if (isAborted(options.signal))
+      if (options.signal?.aborted === true)
         throw cancelledBy(OPERATION, options.signal);
       selectedWindow =
         windowIndex === null
@@ -249,7 +248,7 @@ const releaseActionWindow = async (
   );
   error.bindCleanupResourceOwner(released.lease);
   released.lease.bindCleanupError(error);
-  if (!isAborted(signal)) return error;
+  if (!signal?.aborted) return error;
   const cancellation = cancelledBy(OPERATION, signal);
   return actionStatus === "failed"
     ? error.retainSecondaryFailure(cancellation)
@@ -353,7 +352,7 @@ const waitForWindow = async ({
   signal,
 }: WaitForWindowContext): Promise<Page> => {
   while (true) {
-    if (isAborted(signal)) throw cancelledBy(OPERATION, signal);
+    if (signal?.aborted === true) throw cancelledBy(OPERATION, signal);
     const window = application.windows()[windowIndex];
     if (window !== undefined) return window;
     await runWithExecutionLimits(
@@ -490,7 +489,7 @@ export const readFinalApplicationState = async (
   signal: AbortSignal | undefined,
 ): Promise<ElectronApplicationState> => {
   const state = readApplicationState(application);
-  if (!isAborted(signal))
+  if (signal?.aborted !== true)
     try {
       return await runWithExecutionLimits(state, signal);
     } catch (cause: unknown) {

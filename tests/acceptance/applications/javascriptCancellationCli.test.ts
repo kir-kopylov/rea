@@ -23,6 +23,8 @@ processTest(
   },
 );
 
+// `analyze` routes a JavaScript directory to the same workflow and must keep
+// its typed cancellation contract.
 processTest.skipIf(process.platform === "win32").for([
   {
     command: "analyze-javascript-application",
@@ -51,6 +53,9 @@ processTest.skipIf(process.platform === "win32").for([
     await writeFile(join(root, "main.js"), "export const observed = 1;\n");
     const nodeArguments: string[] = [];
     if (parsedFiles !== null) {
+      // A tiny graph/hash phase may finish before the parent receives stderr.
+      // Invoke the real signal handler synchronously in the owned CLI child at
+      // that progress boundary; the two early-phase cases still use OS SIGINT.
       const controls = await createTestTempDirectory("rea-cli-cancel-control-");
       const preload = join(controls, "cancel-at-phase.mjs");
       await writeFile(

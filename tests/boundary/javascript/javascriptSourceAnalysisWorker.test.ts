@@ -20,6 +20,7 @@ import { spawnOwnedProviderProcess } from "../../../src/process/ProviderProcess.
 import { javaScriptWorkerMemoryLimitBytes } from "../../../src/process/JavaScriptWorkerMemoryLimit.js";
 import { javaScriptWorkerSource as source } from "../../fixtures/javascriptWorkerSource.js";
 
+/** The Job Object limit the worker requests for its 128 MiB heap budget, if any. */
 const processLimit = javaScriptWorkerMemoryLimitBytes(128);
 
 it("reuses one real owned analyzer while retaining distinct source identities and exported returns", async () => {
@@ -101,6 +102,7 @@ it("reuses one real owned analyzer while retaining distinct source identities an
 
 it("applies a changed member-mutation allowance to the next analysis on the same scope", async () => {
   const scope = new ArtifactResourceScope();
+  // Four conditional self-selections before one member write (#8294).
   const file = source(
     "allowance.js",
     [
@@ -690,6 +692,8 @@ catch (error) {
   }
 });
 
+// The real server reports a parent-declined semantic budget through its
+// resource frame.
 it("formats a real worker's declined semantic budget once", async () => {
   const worker = new JavaScriptAnalysisWorker(
     { heapMb: 128, timeoutMs: 30_000 },
@@ -738,6 +742,7 @@ it("formats a real worker's declined semantic budget once", async () => {
   }
 });
 
+// The handshake mirrors the real server: only Node.js reports an enforced V8 heap limit.
 const resourceFailureWorker = (
   heapLimit: string,
   failure: { readonly resource: string; readonly limits: unknown } = {
@@ -793,6 +798,7 @@ it("reports the worker heap limit only when the runtime enforces V8 heap flags",
 });
 
 it("sends the accepted member-mutation allowance and names its setting on refusal", async () => {
+  // The fixture reports the allowance the parent sent, as the real worker does.
   const worker = new JavaScriptAnalysisWorker(
     {
       heapMb: 128,
@@ -859,6 +865,9 @@ it("rejects a worker heap report that contradicts the launching runtime", async 
   }
 });
 
+// The launcher runs a real child without a job limit, so any artifact can run
+// it, and its handle reports the notification an owned Windows job records
+// before exit. Bun exits 3 (panic) or 1 (exception) at a reached job limit.
 it.each([true, false])(
   "classifies a worker exit by the job memory notification (reached: %s)",
   async (reached) => {
@@ -1005,6 +1014,7 @@ it.each([
       timeoutMs: 30_000,
       memberMutationAllowance: { aliasStates: 8, source: "runtime" } as const,
     };
+    // Four conditional self-selections before one member write (#8294).
     const refused = source(
       "refused.js",
       [
@@ -1034,6 +1044,8 @@ it.each([
             "commonjs",
             purpose,
           );
+        // A refusal of the last discovered source must not discard the
+        // healthy worker either.
         for (const file of order === "before"
           ? [refused, accepted]
           : [accepted, refused]) {
@@ -1044,6 +1056,8 @@ it.each([
       } finally {
         await first.close();
       }
+      // Discovery's refused source is analyzed again by the normal pass, so
+      // only discovery parks its healthy worker; other failures still close it.
       const next = await createJavaScriptSourceAnalysis(limits, 1, {
         scope,
         launcher,

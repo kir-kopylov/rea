@@ -31,7 +31,6 @@ import {
   measuredHeapConstraint,
   cancelledBy,
   carriedReason,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import { projectAnalysisError } from "../domain/analysisErrorProjection.js";
 import { fixedAllowanceOptions } from "../domain/fixedAllowanceRemediation.js";
@@ -68,7 +67,7 @@ export const parseCliJsonInput = async (
       ...projectAnalysisError(cancelledBy(operation, carriedReason(cause))),
     },
   });
-  if (isAborted(signal)) return cancelled(signal.reason);
+  if (signal?.aborted) return cancelled(signal.reason);
   const resources = new ArtifactResourceScope();
   try {
     const inline = safeParseJson(value);
@@ -163,7 +162,7 @@ const readCliJsonStdin = async (
 > => {
   const stream = options?.stdin ?? process.stdin;
   const maxBytes = DEFAULT_MAX_STDIN_BYTES;
-  let buffer = Buffer.alloc(0);
+  const chunks: Buffer[] = [];
   let totalBytes = 0;
   const requireHeadroom = (): void => {
     const heap = getHeapStatistics();
@@ -195,7 +194,6 @@ const readCliJsonStdin = async (
     try {
       for await (const chunk of stream) {
         signal?.throwIfAborted();
-        const offset = totalBytes;
         totalBytes +=
           typeof chunk === "string"
             ? Buffer.byteLength(chunk)
@@ -219,21 +217,7 @@ const readCliJsonStdin = async (
             ),
           );
         requireHeadroom();
-        if (totalBytes > buffer.length) {
-          const capacity = Math.min(
-            maxBytes,
-            Math.max(totalBytes, buffer.length * 2),
-          );
-          const grown = Buffer.alloc(capacity);
-          buffer.copy(grown, 0, 0, offset);
-          buffer = grown;
-        }
-        if (typeof chunk === "string") buffer.write(chunk, offset);
-        else
-          buffer.set(
-            chunk instanceof Uint8Array ? chunk : Buffer.from(chunk),
-            offset,
-          );
+        chunks.push(Buffer.from(chunk));
       }
     } catch (cause: unknown) {
       if (
@@ -249,7 +233,7 @@ const readCliJsonStdin = async (
     signal?.throwIfAborted();
     requireHeadroom();
     const parsed = parseUtf8Json(
-      buffer.subarray(0, totalBytes),
+      Buffer.concat(chunks, totalBytes),
       operation,
       "-",
     );

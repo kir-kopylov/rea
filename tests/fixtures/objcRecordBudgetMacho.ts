@@ -1,5 +1,6 @@
 const base = 0x100000000n;
 
+/** Minimal inert Mach-O with one class instance method and protocol method. */
 export const objcRecordBudgetMacho = (
   owner: "class" | "protocol",
   classMethodOffsets: readonly number[] = [0x700],
@@ -40,6 +41,7 @@ export const objcRecordBudgetMacho = (
   }
 
   pointer(0x180, 0x200);
+  // class_t: zero isa/superclass; class_ro_t is root, named and has one method.
   nullPointer(0x200);
   nullPointer(0x208);
   pointer(0x220, 0x300);
@@ -62,6 +64,7 @@ export const objcRecordBudgetMacho = (
   bytes.write("classMethod\0", 0x920);
   bytes.write("v@:\0", 0x940);
 
+  // Protocol method lists use the same declaration boundary and budget.
   pointer(0x6c0, 0x740);
   pointer(0x748, 0x980);
   pointer(0x758, 0x800);
@@ -74,6 +77,7 @@ export const objcRecordBudgetMacho = (
   return bytes;
 };
 
+/** A class adopts the fixture protocol through a separately counted list. */
 export const objcAdoptedProtocolCountMacho = (count: bigint): Buffer => {
   const bytes = objcRecordBudgetMacho("class");
   bytes.writeBigUInt64LE(base + 0x6b8n, 0x328);

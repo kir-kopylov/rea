@@ -92,6 +92,7 @@ cliTest.skipIf(process.platform === "win32")(
     const alias = registration.args[0];
     expect(alias).toBeDefined();
     if (alias === undefined) throw new Error("Missing registered entrypoint");
+    // Only remove an alias in this test's owned cache, never the source installation.
     expect(alias.startsWith(join(root, "cache") + "/")).toBe(true);
     expect(registration.args.slice(1)).toEqual(["mcp"]);
     const marker = join(root, "project-candidate-called");
@@ -187,6 +188,7 @@ cliTest.skipIf(process.platform === "win32")(
   },
 );
 
+// `npx rea-agents setup` is the onboarding path; npm exec is what npx runs.
 cliTest.skipIf(process.platform === "win32")(
   "real npx setup starts the MCP server and repairs itself after the npx cache is pruned",
   async ({ cli, processes }) => {
@@ -234,6 +236,7 @@ cliTest.skipIf(process.platform === "win32")(
     const [npxRoot, key] = relative(cache, script).split(sep);
     expect(npxRoot).toBe("_npx");
     expect(key).toMatch(/^[0-9a-f]{16}$/u);
+    // npm prunes the whole cache entry; this removes only the test's own cache.
     await rm(join(cache, "_npx", key ?? ""), { recursive: true, force: true });
 
     const doctor = await cli.run({

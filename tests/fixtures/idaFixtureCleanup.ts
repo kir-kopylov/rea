@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises";
 import { afterEach, beforeEach, vi } from "vitest";
 import { WindowsPrivateRuntime } from "../../src/windows/WindowsPrivateRuntime.js";
 
+/** Release fixture-owned Windows workspaces before removing their roots. */
 export const registerIdaFixtureCleanup = (roots: string[]): void => {
   const runtimes = new Set<WindowsPrivateRuntime>();
   beforeEach(() => {

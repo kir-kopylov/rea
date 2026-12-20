@@ -66,6 +66,8 @@ it.each([
         expiresAtMs: performance.now() + 1234,
       },
       launcher: async (options) => {
+        // Real launcher is paused at its first ownership-preparation await;
+        // it must reject before acquiring a child after this cancellation.
         const admission = wrapped
           ? undefined
           : spawnOwnedProviderProcess(options);
@@ -311,6 +313,7 @@ it("rejects a directory configured as the resource limiter executable", async ()
   });
 });
 
+// A launched producer that writes its output, then stops on a limit signal.
 const signalledLauncher = (
   signal: NodeJS.Signals,
   output: { stdout: string; stderr: string },
@@ -337,6 +340,7 @@ const signalledLauncher = (
   stdout.once("end", close);
   stderr.once("end", close);
   return async () => {
+    // Queue output after runFirmwareCommand attaches the supervisor.
     setImmediate(() => {
       stdout.end(output.stdout);
       stderr.end(output.stderr);
@@ -676,6 +680,8 @@ const signalTestGroupKill = (groupId: number): void => {
   }
 };
 
+// The injected launcher runs real owned Node processes on every POSIX host;
+// Linux firmware binaries and prlimit are deliberately outside this lifecycle seam.
 test("refuses an unsupported host before reading the engine configuration", async () => {
   const refusal: unknown = await resolveFirmwareCommand(
     { REA_BINWALK_COMMAND: "/opt/binwalk" },
@@ -687,6 +693,7 @@ test("refuses an unsupported host before reading the engine configuration", asyn
 
   if (!(refusal instanceof AnalysisCapabilityUnavailableError))
     throw new Error("Expected a capability refusal");
+  // The remediation names the host, not the variable that is already set.
   expect(projectAnalysisError(refusal)).toMatchObject({
     code: "capability_unavailable",
     message:
@@ -839,6 +846,8 @@ test.skipIf(process.platform === "win32").each([
           });
           owned.process.once("exit", () => {
             exited = true;
+            // Release descendant diagnostics only after the supervisor has also
+            // observed the root's exit, leaving inherited pipes open until cleanup.
             queueMicrotask(() => {
               void writeFile(tailRelease, "release");
             });

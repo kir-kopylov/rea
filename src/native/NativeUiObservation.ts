@@ -22,7 +22,6 @@ import {
   AnalysisInputError,
   cancelledBy,
   carriedReason,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import { ProviderAdapterError } from "../domain/providerAdapterError.js";
 import { AnalysisError } from "../domain/analysisErrorBase.js";
@@ -60,6 +59,7 @@ const initialSelectionFields = new Map<string, "pid" | "window_id">([
   ["window-mismatch", "window_id"],
   ["ambiguous-window", "window_id"],
 ]);
+/** Narrow process seam preserves the native helper's OS and target failures. */
 export type NativeUiHelper = (
   parameters: Readonly<Record<string, unknown>>,
   signal?: AbortSignal,
@@ -133,6 +133,7 @@ const nativeUiLimitations = (
   return shared;
 };
 
+/** Capture a selected existing app window and run explicitly selected scenarios. */
 export const observeNativeUi = async (
   target: BinaryTarget,
   operation: NativeUiToolName,
@@ -415,7 +416,7 @@ const observeWithHelper = async (
       if (cause instanceof ExecFileOutputCancelledError)
         return err({
           error:
-            (isAborted(signal) && cause.cause === signal.reason
+            (signal.aborted && cause.cause === signal.reason
               ? interruption.error(operation)
               : undefined) ??
             cancelledBy(operation, carriedReason(cause.cause)),
@@ -490,6 +491,7 @@ const observeWithHelper = async (
     : err(terminalFailure.retainPartialObservation(report));
 };
 
+/** A validated report survives cancellation observed at its finalization boundary. */
 export const finishNativeUiObservation = (
   result: Result<z.infer<typeof nativeUiResultSchema>, AnalysisError>,
   operation: string,

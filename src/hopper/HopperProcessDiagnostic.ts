@@ -6,6 +6,7 @@ import type { ProviderProcessDiagnostic } from "../process/ProviderProcess.js";
 import { parseLinuxPrivateDisplayDiagnostic } from "./LinuxPrivateDisplayDiagnostic.js";
 import type { HopperLauncherOutcome } from "./HopperErrors.js";
 
+/** Recognize launcher stderr signatures only with complete, empty stdout. */
 const hasCompleteLauncherOutput = (outcome: HopperLauncherOutcome): boolean =>
   outcome.output_closed &&
   !outcome.diagnostic_truncated &&
@@ -13,6 +14,12 @@ const hasCompleteLauncherOutput = (outcome: HopperLauncherOutcome): boolean =>
   outcome.stdout.bytes === 0 &&
   outcome.stdout.retained_bytes === 0;
 
+/**
+ * Hopper's native helper sends activate before its open-document Apple event.
+ * Recognize its explicit authorization rejection. The launcher must separately
+ * establish that caller arguments could not alter the generated AppleScript.
+ * Other script errors, signals, and incomplete output leave ownership unknown.
+ */
 export const nativeHopperLaunchWasDenied = (
   outcome: HopperLauncherOutcome | undefined,
 ): outcome is HopperLauncherOutcome =>
@@ -24,6 +31,11 @@ export const nativeHopperLaunchWasDenied = (
     outcome.stderr.text,
   );
 
+/**
+ * Recognize the launcher's complete Spotlight diagnostic for actionable setup
+ * guidance. Custom launchers may forward this report after a handoff, so the
+ * report does not establish whether a document exists or release ownership.
+ */
 export const hopperLauncherReportedApplicationNotFound = (
   outcome: HopperLauncherOutcome | undefined,
 ): outcome is HopperLauncherOutcome =>
@@ -35,6 +47,7 @@ export const hopperLauncherReportedApplicationNotFound = (
     outcome.stderr.text,
   );
 
+/** Extract only a matching Linux adapter failure record. */
 export const hopperLauncherFailureDiagnostic = (
   event: Extract<ProviderProcessDiagnostic, { readonly type: "exit" }>,
 ): HopperStartupFailureDiagnostic | undefined => {

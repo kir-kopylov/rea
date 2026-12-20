@@ -4,6 +4,7 @@ import type { ProviderProcessSupervisor } from "./ProviderProcess.js";
 
 type FrameOutcome = "frame" | "failure";
 
+/** Own frame waiters and release the losing output-close wait after each race. */
 export class WorkerFrameSignal {
   readonly #waiters = new Set<(outcome: FrameOutcome) => void>();
 

@@ -1,3 +1,9 @@
+/**
+ * Synthetic Lua precompiled chunks for tests. The writer mirrors the header
+ * and prototype layout of each reference `lundump.c`, so a fixture carries
+ * the structure a real `luac` writes without any third-party bytes.
+ */
+
 export type LuaFixtureVersion = "5.1" | "5.2" | "5.3" | "5.4";
 
 const VERSION_BYTES: Record<LuaFixtureVersion, number> = {
@@ -39,6 +45,7 @@ class Writer {
     for (const byte of buffer) this.bytes.push(byte);
   }
 
+  /** The 5.4 unsigned integer: seven bits per byte, the last marked 0x80. */
   varUnsigned(value: number): void {
     const groups: number[] = [];
     let remaining = value;
@@ -62,6 +69,7 @@ class Writer {
     );
   }
 
+  /** A string as the version writes it, from bytes that need not be UTF-8. */
   textBytes(
     version: LuaFixtureVersion,
     payload: readonly number[] | null,
@@ -99,6 +107,7 @@ class Writer {
 
 export interface LuaPrototypeBuild {
   readonly source?: string | null;
+  /** Source bytes to write instead of `source`, which need not be UTF-8. */
   readonly sourceBytes?: readonly number[];
   readonly linedefined?: number;
   readonly lastlinedefined?: number;
@@ -106,6 +115,7 @@ export interface LuaPrototypeBuild {
   readonly isVararg?: boolean;
   readonly maxStack?: number;
   readonly instructions?: number;
+  /** Constant tags written as nil entries unless a payload is given. */
   readonly constants?: readonly LuaConstantBuild[];
   readonly upvalues?: number;
   readonly lineInfo?: boolean;
@@ -118,11 +128,13 @@ export type LuaConstantBuild =
   | { readonly kind: "number"; readonly value: number }
   | { readonly kind: "integer"; readonly value: number }
   | { readonly kind: "string"; readonly value: string }
+  /** String bytes that need not be UTF-8. */
   | { readonly kind: "raw-string"; readonly bytes: readonly number[] };
 
 export interface LuaChunkBuild {
   readonly version?: LuaFixtureVersion;
   readonly formatByte?: number;
+  /** Declared header widths, to build a chunk this decoder does not honour. */
   readonly sizes?: {
     readonly int?: number;
     readonly size_t?: number;
@@ -130,6 +142,7 @@ export interface LuaChunkBuild {
     readonly integer?: number;
     readonly number?: number;
   };
+  /** Bytes appended after the main prototype. */
   readonly trailing?: readonly number[];
   readonly main?: LuaPrototypeBuild;
 }
@@ -153,6 +166,7 @@ const writeConstant = (
     return;
   }
   if (constant.kind === "integer") {
+    // 5.1 and 5.2 have one number type; 5.3 and 5.4 keep integers apart.
     if (version === "5.3" || version === "5.4") {
       writer.byte(version === "5.4" ? 3 : 0x13);
       writer.uint64(constant.value);
@@ -234,15 +248,16 @@ const writePrototype = (
   if (version === "5.2") writeSource();
   const lineInfo = prototype.lineInfo === true;
   writer.count(version, lineInfo ? instructions : 0);
+  // Line entries are 4-byte ints before 5.4 and one byte from 5.4 on.
   if (lineInfo)
     for (let index = 0; index < instructions; index += 1) {
       if (version === "5.4") writer.byte(1);
       else writer.int32(1);
     }
   if (version === "5.4") {
-    writer.count(version, 0);
+    writer.count(version, 0); // absolute line info
   }
-  writer.count(version, 0);
+  writer.count(version, 0); // local variables
   if (version === "5.4" && upvalues > 0) {
     writer.count(version, upvalues);
     for (let index = 0; index < upvalues; index += 1)
@@ -250,6 +265,7 @@ const writePrototype = (
   } else writer.count(version, 0);
 };
 
+/** A synthetic Lua precompiled chunk for one version. */
 export const luaBytecodeChunk = (build: LuaChunkBuild = {}): Buffer => {
   const version = build.version ?? "5.4";
   const sizes = build.sizes ?? {};
@@ -258,24 +274,25 @@ export const luaBytecodeChunk = (build: LuaChunkBuild = {}): Buffer => {
   writer.byte(VERSION_BYTES[version]);
   writer.byte(build.formatByte ?? 0);
   if (version === "5.1" || version === "5.2") {
-    writer.byte(1);
-    writer.byte(sizes.int ?? 4);
-    writer.byte(sizes.size_t ?? 8);
-    writer.byte(sizes.instruction ?? 4);
-    writer.byte(sizes.number ?? 8);
-    writer.byte(0);
+    writer.byte(1); // little-endian
+    writer.byte(sizes.int ?? 4); // sizeof(int)
+    writer.byte(sizes.size_t ?? 8); // sizeof(size_t)
+    writer.byte(sizes.instruction ?? 4); // sizeof(Instruction)
+    writer.byte(sizes.number ?? 8); // sizeof(lua_Number)
+    writer.byte(0); // integral lua_Number
     if (version === "5.2") for (const byte of LUAC_DATA) writer.byte(byte);
   } else {
     for (const byte of LUAC_DATA) writer.byte(byte);
     if (version === "5.3") {
-      writer.byte(sizes.int ?? 4);
-      writer.byte(sizes.size_t ?? 8);
+      writer.byte(sizes.int ?? 4); // sizeof(int)
+      writer.byte(sizes.size_t ?? 8); // sizeof(size_t)
     }
     const integer = sizes.integer ?? 8;
     const number = sizes.number ?? 8;
-    writer.byte(sizes.instruction ?? 4);
-    writer.byte(integer);
-    writer.byte(number);
+    writer.byte(sizes.instruction ?? 4); // sizeof(Instruction)
+    writer.byte(integer); // sizeof(lua_Integer)
+    writer.byte(number); // sizeof(lua_Number)
+    // The conversion checks are as wide as the types they check.
     if (integer === 4) writer.uint32(LUAC_INT);
     else writer.uint64(LUAC_INT);
     for (const byte of number === 4 ? LUAC_NUM_32 : LUAC_NUM) writer.byte(byte);

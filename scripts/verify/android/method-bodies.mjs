@@ -90,6 +90,7 @@ const cases = [
   },
 ];
 
+/** Verify original method instructions, missing Java and parsed absence through both adapters. */
 export const verifyAndroidMethodBodies = async ({
   apk,
   repository,

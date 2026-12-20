@@ -2,6 +2,7 @@ import type { WebSocket } from "ws";
 
 import type { FakeCdpCommand, FakeOptions } from "./fakeCdpBrowserTypes.js";
 
+/** Synthetic console events with an optional error on the final row. */
 export const consoleEvents =
   (
     count: number,
@@ -515,6 +516,8 @@ const emitCaptureNavigation = (
       : command.method === "Page.captureScreenshot"
         ? options.navigateDuringScreenshotUrl
         : undefined;
+  // Page capture navigation reports its new document's loader, as Chrome
+  // does; the screenshot one omits it, leaving the document unproven.
   if (navigationUrl !== undefined)
     event(socket, "Page.frameNavigated", command.sessionId, {
       frame: {

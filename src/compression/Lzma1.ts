@@ -165,11 +165,11 @@ export interface Lzma1DecodeOptions {
 
 export const decodeLzma1Alone = (
   codec: Lzma1Codec,
-  privateStreamCopy: Buffer,
+  alone: Buffer,
   header: Lzma1AloneHeader,
   options: Lzma1DecodeOptions,
 ): Lzma1Decoded | Lzma1Refusal => {
-  const invalid = checkLzma1AloneHeader(privateStreamCopy);
+  const invalid = checkLzma1AloneHeader(alone);
   if (invalid !== undefined) return invalid;
   const declared =
     header.declared ??
@@ -182,10 +182,10 @@ export const decodeLzma1Alone = (
       `Declared LZMA output exceeds ${String(options.outputLimit)} bytes.`,
       { maximum: options.outputLimit, required: declared },
     );
-  const leadIn = checkLzma1RangeCoderLeadIn(privateStreamCopy);
+  const leadIn = checkLzma1RangeCoderLeadIn(alone);
   if (leadIn !== undefined) return leadIn;
   const bound = declared === null ? options.outputLimit : Number(declared);
-  privateStreamCopy.writeUInt32LE(
+  alone.writeUInt32LE(
     lzma1WindowBytes(header.dictionaryBytes, bound),
     DICTIONARY_OFFSET,
   );
@@ -206,14 +206,14 @@ export const decodeLzma1Alone = (
     codec.decompressFile(
       {
         readByte() {
-          if (position >= privateStreamCopy.length)
+          if (position >= alone.length)
             throw new Lzma1Stop(
               refusal(
                 "truncated",
                 "Compressed stream ends before the decoder can finish.",
               ),
             );
-          return privateStreamCopy[position++]!;
+          return alone[position++]!;
         },
       },
       output,
@@ -252,21 +252,20 @@ export const lzma1AloneFromRaw = (raw: Buffer, size: bigint): Buffer => {
  */
 export const decodeLzma1KnownSize = (
   codec: Lzma1Codec,
-  privateStreamCopy: Buffer,
+  alone: Buffer,
   dictionaryBytes: number,
   expected: number,
 ): Lzma1Decoded | Lzma1Refusal => {
   const options = { outputLimit: expected, expectedOutput: expected };
   for (const size of [BigInt(expected), LZMA1_UNKNOWN_SIZE]) {
-    privateStreamCopy.writeBigUInt64LE(size, SIZE_OFFSET);
+    alone.writeBigUInt64LE(size, SIZE_OFFSET);
     const decoded = decodeLzma1Alone(
       codec,
-      privateStreamCopy,
+      alone,
       lzma1AloneHeader(dictionaryBytes, size),
       options,
     );
-    if (!decoded.ok || decoded.consumed === privateStreamCopy.length)
-      return decoded;
+    if (!decoded.ok || decoded.consumed === alone.length) return decoded;
   }
   return refusal("malformed", "LZMA stream has trailing bytes.");
 };

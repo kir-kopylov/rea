@@ -24,10 +24,12 @@ import { completeEvidenceClient } from "../../lib/complete-evidence.mjs";
 
 const execute = promisify(execFile);
 
+/** Exercise public Electron tools and cancellation using a real owned application. */
 export async function verifyElectronToolContracts({
   executable,
   repositoryRoot,
 }) {
+  // A plain directory: Electron creates its profile directory beneath it.
   const rootFixture = await VerifierFixture.open({
     prefix: "rea-electron-e2e-",
     private: false,
@@ -98,6 +100,7 @@ bridge.exposeInMainWorld("fixture", {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [entrypoint, "mcp"],
+    // Results are validated against the listed complete output contracts.
     env: {
       ...Object.fromEntries(
         ["DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY"].flatMap((name) =>
@@ -119,6 +122,8 @@ bridge.exposeInMainWorld("fixture", {
   });
   let application;
   let stderr = "";
+  // The MCP server and the owned application may still use files under the
+  // root: each confirms cleanup before the root is removed.
   rootFixture.releaseAfter(() => client.close());
   rootFixture.releaseAfter(() => transport.close());
   rootFixture.releaseAfter(async () => {
@@ -410,6 +415,8 @@ async function verifyCancellation({
     child.once("exit", (code, signal) => resolve({ code, signal }));
   });
   let ownership;
+  // The CLI and its Electron application run in the fixture root: the fixture
+  // removes the root only after both confirm, and they still stop early here.
   const stopCli = fixture.releaseAfter(
     onceConfirmed(async () => {
       for (const signal of ["SIGTERM", "SIGKILL"]) {
@@ -481,6 +488,8 @@ async function verifyCancellation({
     }
     assert.ok(ownership, "CLI did not acquire an owned Electron application");
     assert.equal(await readFile(ready, "utf8"), profilePath);
+    // The fixture's readiness precedes Playwright's Inspector acquisition;
+    // interrupt the long action rather than its separate startup boundary.
     await pause(1_000);
     child.kill("SIGTERM");
     let timer;

@@ -16,6 +16,7 @@ export const expectedValueCheck = (
 type Format = DesktopStatePath["format"];
 type Role = DesktopStatePath["role"];
 
+/** A file's state at checkpoint 0 (the seed) and 1 (the end); a null view is a file absent there. */
 export const statePath = (
   role: Role,
   format: Format,
@@ -40,6 +41,7 @@ export const statePath = (
   changes: [],
 });
 
+/** Draft the served files from seed to end using the export's selections and state directories. */
 export const draftOf = (
   files: Record<string, DesktopStatePath>,
   selected: readonly string[] = [],
@@ -55,6 +57,7 @@ export const draftOf = (
   );
 };
 
+/** An XML text's view, which a test's own text always has. */
 export const xml = (text: string): JsonValue => {
   const view = xmlView(text);
   if (view === undefined) throw new Error(`not XML: ${text}`);
@@ -73,6 +76,7 @@ export const draftFile = (
   return drafted;
 };
 
+/** The one drafted file of an XML file's two saves. */
 export const xmlDraft = (
   before: string,
   after: string,
@@ -82,6 +86,7 @@ export const xmlDraft = (
   }: { role?: Role; file?: string } = {},
 ): TaskDraftFile => draftFile(file, "xml", xml(before), xml(after), role);
 
+/** Which checks pass on a file view, in order. */
 export const passing = (
   file: string,
   view: JsonValue,
@@ -93,6 +98,7 @@ export const passing = (
     new Map([[file, { format, view }]]),
   ).map(({ passed }) => passed);
 
+/** The pointer a check reads, when it reads one. */
 export const pointerOf = (check: DesktopTaskCheckInput): string | undefined =>
   "pointer" in check ? check.pointer : undefined;
 

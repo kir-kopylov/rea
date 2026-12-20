@@ -56,6 +56,7 @@ const requestEvents = (
   return events;
 };
 
+/** Capture changing response coverage through the real CDP wire boundary. */
 export const startHttpComparisonBrowser = async (
   initial: readonly HttpRequestObservation[],
 ): Promise<{

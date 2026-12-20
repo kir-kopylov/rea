@@ -28,6 +28,7 @@ const cases = (["frida", "jeb"] as const).flatMap((provider) =>
   })),
 );
 
+/** Copy the actual script; substitute only the engine-facing module boundary. */
 const verifierFixture = async (provider: Provider) => {
   const root = await createTestTempDirectory("rea-provider-verifier-cleanup-");
   const temporary = join(root, "temporary");
@@ -40,6 +41,7 @@ const verifierFixture = async (provider: Provider) => {
     new URL(`../../../scripts/verify-${provider}.mjs`, import.meta.url),
     script,
   );
+  // The verifier's real script-library imports, transitively.
   for (const library of [
     "verifier-cleanup.mjs",
     "verifier-fixture.mjs",
@@ -129,6 +131,8 @@ export const createJebAnalysisProvider = () => ({
   return { root, script, temporary, closeLog: join(root, "close.log") };
 };
 
+// These are simulated provider outcomes exercising real verifier orchestration;
+// they establish no Frida instrumentation or JEB engine behavior.
 processTest.for(cases)(
   "$provider verifier preserves primary=$primary with closeFails=$closeFails",
   async ({ provider, primary, closeFails }, { processes }) => {

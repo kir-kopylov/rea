@@ -1,6 +1,7 @@
 import { fatMethodBody } from "../../scripts/fixtures/managed/pe.mjs";
 import { buildManagedPeFixture } from "../../src/dotnet/ManagedPe.fixture.js";
 
+/** Large member inventories with one small, nonempty type available for selection. */
 export const buildManagedMemberSelectionCapacityFixture = (
   additionalEmptyTypes = 9400,
 ): Buffer =>
@@ -15,6 +16,7 @@ export const buildManagedMemberSelectionCapacityFixture = (
     firstTypeMethodRowCount: 1,
   });
 
+/** Valid dense CIL exceeds the unchanged decoding bound, after TypeDef admission. */
 export const buildManagedMemberCapacityFixture = (
   options: Parameters<typeof buildManagedPeFixture>[0] = {},
 ): Buffer => {

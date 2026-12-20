@@ -6,6 +6,7 @@ import {
   wasmInterfaceByteBudgetLimit,
 } from "./wasmInterface.js";
 
+/** One selected interface allowance, shared by nested producer reads and comparison. */
 export class WasmInterfaceBudget {
   readonly #bytes: Budget;
   readonly maximumBytes: number;

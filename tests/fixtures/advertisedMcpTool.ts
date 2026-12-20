@@ -20,6 +20,11 @@ interface AdvertisedSchemaAssertions {
   ): boolean | Promise<unknown>;
 }
 
+/**
+ * The listed input schema, the canonical input schema it presents, and the
+ * canonical output schema a validating client checks replies against;
+ * callers may own file-local preparation.
+ */
 export const advertisedMcpToolSchemas = async (
   client: Client,
   name: string,
@@ -53,6 +58,7 @@ export const advertisedMcpToolSchemas = async (
   };
 };
 
+/** Call an advertised tool and validate its structured result against its schema. */
 export const callAdvertisedMcpTool = async (
   client: Client,
   name: string,
@@ -72,6 +78,7 @@ export const callAdvertisedMcpTool = async (
   return result.structuredContent;
 };
 
+/** Keep public output, provenance and session retention checks together. */
 export const assertRecordedMcpEvidence = (
   response: Awaited<ReturnType<Client["callTool"]>>,
   name:

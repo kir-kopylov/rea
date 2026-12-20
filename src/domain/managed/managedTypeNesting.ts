@@ -4,6 +4,7 @@ import type { ManagedMetadataLayout } from "./managedMetadataLayout.js";
 import { managedFailure, readManagedValue } from "./managedReaderFailure.js";
 import type { ManagedParseIssue } from "./managedArtifact.js";
 
+/** Parsed NestedClass facts shared by declaring types and signature operands. */
 export interface ManagedTypeNesting {
   readonly enclosing: ReadonlyMap<number, number>;
   readonly complete: boolean;

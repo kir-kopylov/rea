@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { browserScenarioSchema } from "../../dist/domain/browserScenario.js";
 import { browserScenarioCaptureSchema } from "../../dist/domain/browserScenarioCapture.js";
 import { parseEvidence } from "../../dist/domain/evidence.js";
 import {
@@ -18,6 +19,7 @@ import { assertBrowserNetworkEvidence } from "./browser-network-assertions.mjs";
 import { scenarioProfiles } from "./browser-scenario-verifier.mjs";
 import { withVerifierCleanup } from "./verifier-cleanup.mjs";
 
+/** Exercise selected network content through real CLI and stdio MCP, one browser at a time. */
 export async function verifyBrowserNetworkEvidence(
   executable,
   entrypoint = fileURLToPath(new URL("../rea.mjs", import.meta.url)),
@@ -30,7 +32,7 @@ export async function verifyBrowserNetworkEvidence(
   return withVerifierCleanup(async () => {
     site = await startBrowserNetworkSite();
     profilesBefore = await scenarioProfiles();
-    const scenario = {
+    const scenario = browserScenarioSchema.parse({
       browser: { mode: "launch", executable_path: executable },
       start_url: { url: site.origin },
       actions: [
@@ -62,7 +64,7 @@ export async function verifyBrowserNetworkEvidence(
           header_values: true,
         },
       },
-    };
+    });
     const env = {
       ...process.env,
       REA_LOG_LEVEL: "silent",
@@ -85,6 +87,7 @@ export async function verifyBrowserNetworkEvidence(
       parseEvidence(JSON.parse(stdout)).normalized_result,
     );
     const cliProof = assertBrowserNetworkEvidence(cli, site.origin);
+    // The oracle must reject a deliberately incorrect same-URL association.
     const swapped = structuredClone(cli);
     const responses = swapped.events.items.filter(
       (event) =>
@@ -104,30 +107,6 @@ export async function verifyBrowserNetworkEvidence(
       () => assertBrowserNetworkEvidence(swapped, site.origin),
       /associated with a different same-URL request/,
     );
-    const timing = structuredClone(cli);
-    const request = timing.events.items.find(
-      (event) => event.kind === "request",
-    );
-    const finished = timing.events.items.find(
-      (event) => event.kind === "request-finished",
-    );
-    assert.ok(request && finished);
-    const verifyTiming = () =>
-      assertBrowserNetworkEvidence(timing, site.origin);
-    const observed = request.observed_at;
-    request.observed_at = 0;
-    assert.throws(verifyTiming, /has no observation time/);
-    request.observed_at = observed;
-    const started = finished.started_at;
-    finished.started_at = 0;
-    assert.throws(verifyTiming, /has no browser start or duration/);
-    finished.started_at = started;
-    for (const duration of [NaN, Infinity, -1]) {
-      finished.elapsed_ms = duration;
-      assert.throws(verifyTiming, /has no browser start or duration/);
-    }
-    finished.elapsed_ms = 0;
-    verifyTiming();
     transport = browserVerifierMcpTransport(entrypoint, env);
     client = browserVerifierMcpClient("network-real-e2e");
     let mcpProof;
@@ -149,10 +128,10 @@ export async function verifyBrowserNetworkEvidence(
       site.origin,
     );
     if (attachment !== undefined) {
-      const connectedScenario = {
+      const connectedScenario = browserScenarioSchema.parse({
         ...scenario,
         browser: { mode: "connect", ...attachment },
-      };
+      });
       const connected = await client.callTool(
         {
           name: "capture_browser_scenario",

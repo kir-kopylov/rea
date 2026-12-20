@@ -13,6 +13,7 @@ const timingFlags = [
   ["--timings=", false],
 ] as const;
 
+// Observed with Incur 0.6.1 before removing the dependency.
 it.each([
   {
     input: [],

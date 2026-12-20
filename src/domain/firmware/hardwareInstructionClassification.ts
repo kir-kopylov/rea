@@ -20,6 +20,7 @@ export type FixedInstructionTable = Readonly<
   >
 >;
 
+/** Project a control instruction without a separate target. */
 export const untargetedControl = (
   mnemonic: string,
   category: HardwareChannelCategory,

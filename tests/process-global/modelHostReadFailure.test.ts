@@ -87,6 +87,8 @@ mcpTest.for(["gguf", "safetensors"] as const)(
           { code },
         );
         const { error } = parseMcpToolError(await call());
+        // Descriptor pressure is occupied host capacity: the unchanged call
+        // succeeds once it clears, as the accepted retry below shows.
         expect(error).toMatchObject(
           code === "EMFILE"
             ? {
@@ -116,6 +118,8 @@ mcpTest.for(["gguf", "safetensors"] as const)(
         fault.stage = "";
         expect((await call()).isError).not.toBe(true);
       }
+      // Errors about the selected path itself are the shared selected-file
+      // refusal: the caller selects another file.
       for (const code of [
         "ENOENT",
         "ENOTDIR",

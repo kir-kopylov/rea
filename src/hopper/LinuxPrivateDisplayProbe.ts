@@ -68,6 +68,7 @@ export type LinuxPrivateDisplaySelection =
       readonly cleanup?: PendingPrivateDisplayCleanup;
     };
 
+/** Probe the exact Xvfb boundary and select the least-privileged viable strategy. */
 export const selectLinuxPrivateDisplayStrategy = async (options: {
   readonly helperPath: string;
   readonly environment?: Readonly<NodeJS.ProcessEnv>;
@@ -115,6 +116,7 @@ export const selectLinuxPrivateDisplayStrategy = async (options: {
   };
 };
 
+/** Run one helper probe in an owned process group and retain its full diagnostics. */
 export const runLinuxPrivateDisplayProbe: LinuxPrivateDisplayProbeRunner =
   async (strategy, options) => {
     if (isAborted(options.signal)) return emptyProcessResult("cancelled");
@@ -132,6 +134,7 @@ export const runLinuxPrivateDisplayProbe: LinuxPrivateDisplayProbeRunner =
         ...(options.signal === undefined ? {} : { signal: options.signal }),
       });
     } catch (cause: unknown) {
+      // best-effort cleanup: probe spawn failure is reported as launch-failed.
       void cause;
       return emptyProcessResult(
         isAborted(options.signal) ? "cancelled" : "launch-failed",
@@ -240,6 +243,7 @@ const evaluatedProbe = async (
       ...(options.signal === undefined ? {} : { signal: options.signal }),
     });
   } catch (cause: unknown) {
+    // Runner failure is reported with the synthetic probe_failed diagnostic.
     void cause;
     return {
       ok: false,
@@ -338,7 +342,7 @@ const waitForProbeOutputClose = async (
   timeoutMs: number,
   signal: AbortSignal | undefined,
 ): Promise<"exit" | "timeout" | "cancelled"> => {
-  if (isAborted(signal)) return "cancelled";
+  if (signal?.aborted === true) return "cancelled";
   const closed = await supervisor.waitForOutputClose(
     Math.max(1, timeoutMs),
     signal,

@@ -100,9 +100,13 @@ object
 
 | Key         | Value                                    |
 |-------------|------------------------------------------|
-| description | Write measured command timing to stderr. |
 | default     | false                                    |
+| description | Write measured command timing to stderr. |
 | type        | boolean                                  |
+
+## globals.required
+
+\["timings"\]
 
 ## globals.additionalProperties
 

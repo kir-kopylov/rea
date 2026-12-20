@@ -177,6 +177,8 @@ itWithCaptureCapability(
     const retainedRaw = expanded.frames
       .map(({ raw_data, data }) => raw_data ?? data)
       .join("");
+    // PTY read boundaries need not match the child's write. A small chunk can
+    // fit even after another chunk was omitted for exceeding the budget.
     expect(retainedNormalized).toBe(
       retainedRaw.replaceAll("a", "x".repeat(500)),
     );
@@ -209,6 +211,8 @@ itWithCaptureCapability(
     });
 
     const equalSize = await capture("b");
+    // This short-lived target can exit before process sampling finishes.
+    // Assert the terminal coverage that this normalization control exercises.
     expect(equalSize.truncation_details.raw_terminal).toMatchObject({
       observed_bytes: Buffer.byteLength(`${"a".repeat(100)}\r\n`),
       retained_bytes: Buffer.byteLength(`${"a".repeat(100)}\r\n`),

@@ -17,7 +17,6 @@ import {
   readJsonInputFile,
   readJsonObjectFile,
   type JsonObjectMemberReader,
-  type JsonObjectFileReadOptions,
 } from "./JsonInputFile.js";
 import { NonRegularFileReadError } from "../filesystem/RegularFile.js";
 import {
@@ -91,19 +90,11 @@ export const readJsonObjectMembersFile = (
   signal?: AbortSignal,
   resources?: ArtifactResourceScope,
   operation = "read_evidence_file",
-  options?: JsonObjectFileReadOptions,
 ): Promise<Result<void, JsonFileReadFailure>> =>
   readJsonFileInput(
     path,
     (selected) =>
-      readJsonObjectFile(
-        selected,
-        operation,
-        scans,
-        signal,
-        resources,
-        options,
-      ),
+      readJsonObjectFile(selected, operation, scans, signal, resources),
     signal,
     operation,
   );

@@ -37,6 +37,7 @@ import {
 } from "../tests/conformance/ghidra/fixture-toolchain.mjs";
 import { completeEvidenceCliArguments } from "./lib/complete-evidence.mjs";
 
+// Optional cross-target lane. No tool acquisition and no target execution.
 if (process.argv.length !== 2)
   throw new Error("Usage: node scripts/verify-real-ghidra-ppc64.mjs");
 if (!["linux", "darwin"].includes(process.platform))
@@ -46,6 +47,7 @@ if (!["linux", "darwin"].includes(process.platform))
 const installation = await requireVerifierGhidraInstallation(process.env);
 const entrypoint = fileURLToPath(new URL("./rea.mjs", import.meta.url));
 const run = createVerifierRun();
+// Refuse a host without the fixture toolchain before allocating anything.
 await requireLaneToolchain("ppc64");
 const { workspaceFixture, workspace, env } = await openGhidraVerifierWorkspace(
   "rea-ppc64-proof-",
@@ -53,8 +55,11 @@ const { workspaceFixture, workspace, env } = await openGhidraVerifierWorkspace(
   run.run_id,
 );
 
+// Compiler, reader and CLI launches share one command owner. Its process group is what
+// a timeout stops, including a linker that would otherwise outlive Clang.
 const commands = await createVerifierCommands();
 
+/** A position-independent shared object the bounded lane must refuse by name. */
 const buildSharedObject = async (directory) => {
   const path = join(directory, "powerpc64le-unknown-linux-gnu.so");
   await commands.exec(
@@ -94,11 +99,13 @@ try {
   try {
     await client.connect(transport);
 
+    // Shared images stay outside the lane, refused before Ghidra starts.
     const shared = await buildSharedObject(workspace);
     const rejected = await client.callTool({
       name: "open_binary",
       arguments: { path: shared, provider_id: "ghidra" },
     });
+    // powerPc64UnsupportedReason refuses ET_DYN before Ghidra starts.
     const rejectedError = requireMcpToolError(rejected);
     assert.partialDeepStrictEqual(rejectedError, {
       code: "unsupported_target",
@@ -138,6 +145,7 @@ try {
       });
       assert.equal(target.architecture, "powerpc");
       assert.equal(target.sha256, fixture.sha256);
+      // The loaded image reports the language Ghidra actually used.
       const image = await call("inspect_native_load_image");
       assertPowerPc64LoadedImage(image.observations, fixture.sha256, byteOrder);
 
@@ -179,6 +187,8 @@ try {
         Buffer.from("rea-ppc64-source-owned-fixture\0").toString("hex"),
       );
 
+      // ELFv2: the symbol is a thunk to the body at the local entry, and the
+      // body's direct call reaches the leaf's local entry.
       const entry = {
         global: symbols.rea_ppc64_entry,
         local: localEntries.rea_ppc64_entry,
@@ -225,6 +235,7 @@ try {
         );
       await assertReplay(call, fixture.path, snapshotPath, procedures);
 
+      // Same public operation through CLI, not a private injected provider.
       const cli = await commands.exec(
         process.execPath,
         [
@@ -295,6 +306,8 @@ try {
 } catch (cause) {
   primaryFailure = cause;
 }
+// Close the command owner before the parent-tree check. A failed close stays
+// registered for retry and the diagnostic workspace is retained.
 let cleanupFailure;
 try {
   await workspaceFixture.closeEarly([() => commands.close()]);

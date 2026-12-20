@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { valid } from "semver";
 import { z } from "zod";
+import { pinnedSkillText } from "./cursor-plugin-bundle.mjs";
 import {
   githubReleaseReference,
   plainReleaseNumbers,
@@ -111,7 +112,10 @@ export async function readReleaseHistory(run, base, target) {
   return { base: baseSha, target: targetSha, commits };
 }
 
+// GitHub maps these coding-agent trailers to ordinary User actors.
+// Keep those source identities in the inventory while excluding automation credit.
 const AGENT_ACCOUNTS = new Set(["claude", "cursoragent", "codex", "copilot"]);
+// REA's maintainer requested external-contributor thanks without self-credit.
 const MAINTAINER_ACCOUNTS = new Set(["morluto"]);
 const human = (value) =>
   value?.__typename === "User" &&
@@ -176,6 +180,7 @@ export function contributionRecord(raw) {
   return `${lines.join("\n")}\n`;
 }
 
+/** Keep the full authorship snapshot available without duplicating public thanks. */
 export function contributionSummary(raw) {
   const inventory = releaseInventorySchema.parse(raw);
   return `Full contribution record: [${inventory.commits.length} commits and ${inventory.pullRequests.length} merged PR${inventory.pullRequests.length === 1 ? "" : "s"}](https://github.com/${inventory.repository}/blob/rea-agents-${inventory.version}/docs/releases/${inventory.version}.contributions.json).\n`;
@@ -326,6 +331,7 @@ export function verifyReleaseNotes(raw, text, body) {
   const inventory = releaseInventorySchema.parse(raw);
   const { source, blocks } = readReleaseSection(text, inventory.version);
   const notes = source.trim();
+  // Release Please's inline issue/PR body limit (pull-request-overflow-handler).
   if (notes.length > 65_536 || (body !== undefined && body.length > 65_536))
     throw new Error(
       "Release notes exceed GitHub's inline PR body limit; overflow-link bodies are not supported by this checker",
@@ -340,6 +346,8 @@ export function verifyReleaseNotes(raw, text, body) {
     if (!editorial.some((block) => block.heading === `### ${heading}`))
       errors.push(`Missing ${heading} section`);
   if (body !== undefined) {
+    // Use the publisher's parser: finding a heading alone does not establish
+    // that Release Please will extract notes from its PR envelope.
     const { PullRequestBody } = createRequire(import.meta.url)(
       "release-please/build/src/util/pull-request-body.js",
     );
@@ -371,6 +379,7 @@ export function verifyReleaseNotes(raw, text, body) {
 }
 
 const GITHUB_ACTIONS_EXAMPLE = "examples/github-actions/rea-analysis.yml";
+const CURSOR_SKILL = ".cursor-plugin/skills/reverse-engineer-anything/SKILL.md";
 const GITHUB_ACTIONS_EXAMPLE_PIN =
   /(?<=--save-exact rea-agents@)\S+(?= # x-release-please-version$)/mu;
 
@@ -384,6 +393,7 @@ const VERSION_ONLY_PLUGIN_METADATA = new Set([
   ".agents/plugins/marketplace.json",
 ]);
 
+/** Serialize plugin metadata with only its release-owned version fields blanked. */
 function pluginMetadataWithoutVersions(path, text) {
   const manifest = JSON.parse(text);
   if (manifest === null || typeof manifest !== "object") return text;
@@ -401,6 +411,9 @@ function pluginMetadataWithoutVersions(path, text) {
   }
   if ("version" in manifest) manifest.version = "";
   const launch = manifest.mcpServers?.rea?.args;
+  // Only the scalar pinned version is release-owned. Blank that version and
+  // keep a package name such as rea-agents@ so a renamed package still counts
+  // as a product change. The executable and path remain product behavior.
   if (Array.isArray(launch) && typeof launch[1] === "string")
     launch[1] = launch[1].replace(
       /\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?/u,
@@ -409,10 +422,32 @@ function pluginMetadataWithoutVersions(path, text) {
   return JSON.stringify(manifest);
 }
 
+/** Check the release-owned version fields in files that also specify behavior. */
 async function changesOnlyReleaseVersions(run, path, from, to, version) {
   try {
     const before = await run("git", ["show", `${from}:${path}`]);
     const after = await run("git", ["show", `${to}:${path}`]);
+    if (path === CURSOR_SKILL) {
+      const basePackage = z
+        .object({
+          name: z.literal("rea-agents"),
+          version: releaseInventorySchema.shape.version,
+        })
+        .parse(JSON.parse(await run("git", ["show", `${from}:package.json`])));
+      const authored = await run("git", [
+        "show",
+        `${from}:.agents/skills/reverse-engineer-anything/SKILL.md`,
+      ]);
+      // Match the generator's LF comparison without allowing edits to either copy.
+      const normalized = authored.replaceAll("\r\n", "\n");
+      return (
+        basePackage.version !== version &&
+        before.replaceAll("\r\n", "\n") ===
+          pinnedSkillText(normalized, basePackage.name, basePackage.version) &&
+        after.replaceAll("\r\n", "\n") ===
+          pinnedSkillText(normalized, basePackage.name, version)
+      );
+    }
     if (path === GITHUB_ACTIONS_EXAMPLE) {
       const pin = GITHUB_ACTIONS_EXAMPLE_PIN.exec(before)?.[0];
       return (
@@ -431,6 +466,7 @@ async function changesOnlyReleaseVersions(run, path, from, to, version) {
   }
 }
 
+/** Reject stale inventories and product changes made after the editorial target. */
 export async function verifyInventoryHistory(run, raw, source) {
   const inventory = releaseInventorySchema.parse(raw);
   const history = await readReleaseHistory(
@@ -474,7 +510,7 @@ export async function verifyInventoryHistory(run, raw, source) {
       "package-lock.json",
       "server.json",
       "src/generatedPackageMetadata.ts",
-      "docs/installation.md",
+      "docs/installation.md", // Historical releases before documentation organization.
       "docs/getting-started/installation.md",
       `docs/releases/${inventory.version}.contributions.json`,
     ]);
@@ -495,7 +531,8 @@ export async function verifyInventoryHistory(run, raw, source) {
       if (allowed.has(path)) continue;
       if (
         (VERSION_ONLY_PLUGIN_METADATA.has(path) ||
-          path === GITHUB_ACTIONS_EXAMPLE) &&
+          path === GITHUB_ACTIONS_EXAMPLE ||
+          path === CURSOR_SKILL) &&
         (await changesOnlyReleaseVersions(
           run,
           path,

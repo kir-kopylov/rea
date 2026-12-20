@@ -1,3 +1,4 @@
+/** Run platform-specific deep-analysis smoke tests. */
 export async function verifyPackagePlatform({
   commands,
   cli,
@@ -85,6 +86,7 @@ export async function verifyPackagePlatform({
   }
 }
 
+/** One owner for unsupported-launch evidence across package and real-Hopper verification. */
 export const isUnsupportedHopperLaunchFailure = (failure) => {
   const details = failure?.details;
   const unsupportedBuild =
@@ -102,6 +104,7 @@ export const isUnsupportedHopperLaunchFailure = (failure) => {
   );
 };
 
+/** Require an exact pre-execution rejection, observed helper exit, or missing-Xvfb diagnostic. */
 export const assertLinuxPackageProviderFailure = (execution) => {
   const failure = JSON.parse(execution.stdout);
   const details = failure?.details;

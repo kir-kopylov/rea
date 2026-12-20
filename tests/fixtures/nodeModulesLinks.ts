@@ -1,6 +1,7 @@
 import { mkdir, readdir, symlink } from "node:fs/promises";
 import { join } from "node:path";
 
+/** Link local dependencies into an isolated build fixture. */
 export const linkFixtureNodeModules = async (
   sourceRoot: string,
   fixtureRoot: string,

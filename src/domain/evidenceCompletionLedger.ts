@@ -11,6 +11,7 @@ import {
 const evidenceIdSchema = prefixedDigestSchema("ev");
 const claimIdSchema = z.string().regex(IDENTIFIER_PATTERN);
 
+/** Terminal outcome recorded for one verifier claim. */
 export const evidenceCompletionStatusSchema = z.enum([
   "pass",
   "fail",
@@ -19,6 +20,7 @@ export const evidenceCompletionStatusSchema = z.enum([
   "unknown",
 ]);
 
+/** Strict evidence-linked result for one verifier claim. */
 export const evidenceCompletionRecordSchema = z.strictObject({
   claim_id: claimIdSchema,
   status: evidenceCompletionStatusSchema,
@@ -44,6 +46,7 @@ const completionLedgerObjectSchema = z.strictObject({
 export type EvidenceCompletionStatus = z.infer<
   typeof evidenceCompletionStatusSchema
 >;
+/** Readonly verifier result accepted by the canonical ledger builder. */
 export interface EvidenceCompletionRecordInput {
   readonly claim_id: string;
   readonly status: EvidenceCompletionStatus;
@@ -111,6 +114,7 @@ const ledgerIssues = (
     });
 };
 
+/** Strict path-free Evidence completion ledger. */
 export const evidenceCompletionLedgerSchema =
   completionLedgerObjectSchema.superRefine(ledgerIssues);
 
@@ -118,6 +122,7 @@ export type EvidenceCompletionLedger = z.infer<
   typeof evidenceCompletionLedgerSchema
 >;
 
+/** Build a canonical path-independent ledger from verifier claim outcomes. */
 export const createEvidenceCompletionLedger = (
   input: readonly EvidenceCompletionRecordInput[],
 ): EvidenceCompletionLedger => {

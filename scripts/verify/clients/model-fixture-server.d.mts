@@ -11,6 +11,7 @@ export function readModelFixtureBody(
   budgetMessage?: string,
 ): Promise<unknown>;
 
+/** Own the HTTP transport and every admitted protocol handler through finalization. */
 export function createModelFixtureServer(
   handleRequest: (
     request: IncomingMessage,

@@ -25,6 +25,12 @@ import {
   readManagedValue,
 } from "../domain/managed/managedReaderFailure.js";
 
+/**
+ * A MethodSpec row's Method column and instantiation blob: the generic
+ * method it instantiates and the row's byte offset. Shared by the edge
+ * naming below and by callers that resolve a referenced spec before the
+ * edge pass, so both use the same coded-index interpretation.
+ */
 export const methodSpecMethod = (
   bytes: Buffer,
   layout: ManagedMetadataLayout,
@@ -51,6 +57,11 @@ export const methodSpecMethod = (
   };
 };
 
+/**
+ * Index fields, member references, and methods by token, then name each
+ * MethodSpec an inspected body calls after the generic method it instantiates,
+ * so every edge target resolves through one lookup.
+ */
 export const edgeTargets = (
   bytes: Buffer,
   layout: ManagedMetadataLayout,
@@ -64,6 +75,7 @@ export const edgeTargets = (
   const members = new Map(cores.flatMap((core) => [...core]));
   const issues: ManagedParseIssue[] = [];
   const seen = new Set<string>();
+  // Generic arity by method token, so instantiations of one method decode it once.
   const arities = new Map<string, number | null>();
   for (const { tokenInstructions } of methods)
     for (const { opcode, reference } of tokenInstructions) {
@@ -86,6 +98,11 @@ export const edgeTargets = (
   return { members, issues };
 };
 
+/**
+ * Map one MethodSpec to its generic method, then check its instantiation
+ * decodes and matches that method's generic arity. A readable Method column
+ * keeps its name when the rest is malformed; the failure makes coverage partial.
+ */
 const readMethodSpec = (
   {
     bytes,
@@ -124,6 +141,8 @@ const readMethodSpec = (
   const methodReference = method.kind === "valid" ? method : null;
   const target =
     methodReference === null ? undefined : members.get(methodReference.token);
+  // A MethodSpec instantiates a method, so a field target never lends it a
+  // name, even to a field operand.
   if (target !== undefined && target.kind !== "field")
     members.set(token, {
       ...target,
@@ -140,6 +159,8 @@ const readMethodSpec = (
   const { types } = instantiationFacts;
   if (methodReference === null) return;
   const generic = methodReference.token;
+  // Prefer the arity the target's owner decoded; read the raw signature only
+  // for a target nothing decoded, such as a MethodDef outside the selection.
   if (target?.genericArity === undefined && !arities.has(generic))
     arities.set(
       generic,
@@ -182,6 +203,7 @@ const readMethodSpec = (
     });
 };
 
+/** The Signature column of a MethodDef or MemberRef row. */
 const methodSignatureBlob = (
   bytes: Buffer,
   layout: ManagedMetadataLayout,

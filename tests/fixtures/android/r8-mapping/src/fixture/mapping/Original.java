@@ -1,5 +1,6 @@
 package fixture.mapping;
 
+/** Source-owned identities for a real R8 mapping, never executed by verification. */
 public final class Original {
   public int count;
   public String title;

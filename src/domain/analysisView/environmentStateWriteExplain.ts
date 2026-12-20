@@ -1,4 +1,3 @@
-import { appendToMapList } from "../appendToMapList.js";
 import { heldAmpersandSpellings } from "./environmentStateWriteCreateCalls.js";
 import type { JsonValue } from "../jsonValue.js";
 import { compareUnicodeCodePoints as compare } from "../unicodeCodePointOrder.js";
@@ -373,17 +372,11 @@ export const explainCreate = (
   ];
   const constants: string[] = [];
   const composed = createdComposer(evidence.entity, rules, evidence.type);
-  const hints = new Map<string, Extract<FieldRule, { rule: "composed" }>[]>();
-  const indexHints = unexplained.length > 1;
-  if (indexHints)
-    for (const rule of evidence.hints ?? [])
-      if (rule.rule === "composed") appendToMapList(hints, rule.field, rule);
   for (const field of unexplained) {
-    const candidates = indexHints ? hints.get(field) : evidence.hints;
-    const hinted = candidates?.find(
+    const hinted = evidence.hints?.find(
       (rule) =>
-        rule.rule === "composed" &&
         rule.field === field &&
+        rule.rule === "composed" &&
         composedValue(rule.parts, evidence.entity) ===
           ownMember(evidence.entity, field),
     );
@@ -478,8 +471,8 @@ const echoedSlugs = (
 const keptReference = (
   evidence: UpdateEvidence,
   field: string,
-  known: Extract<FieldRule, { rule: "reference" }> | undefined,
 ): FieldRule | undefined => {
+  const known = evidence.references?.find((rule) => rule.field === field);
   if (known === undefined || evidence.named === undefined) return undefined;
   const shown = referenceRule(
     field,
@@ -544,12 +537,6 @@ export const explainUpdate = (
       if (readFields.has(field) && !Object.hasOwn(evidence.after, field))
         unexplained.push(field);
   }
-  const references = new Map<
-    string,
-    Extract<FieldRule, { rule: "reference" }>
-  >();
-  for (const rule of evidence.references ?? [])
-    if (!references.has(rule.field)) references.set(rule.field, rule);
   const shownFields = new Set(evidence.shown);
   const slugs = echoedSlugs(body, echoed);
   for (const field of Object.keys(evidence.after)) {
@@ -561,7 +548,7 @@ export const explainUpdate = (
     if (
       same(ownMember(evidence.before, field), ownMember(evidence.after, field))
     ) {
-      const kept = keptReference(evidence, field, references.get(field));
+      const kept = keptReference(evidence, field);
       if (kept !== undefined) rules.push(kept);
       continue;
     }

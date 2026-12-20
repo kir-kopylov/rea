@@ -67,6 +67,7 @@ it.skipIf(process.platform === "win32")(
   },
 );
 
+// The local framework and these executable shebang fixtures target POSIX hosts.
 it.skipIf(process.platform === "win32").each([
   ["agent-env 0.9.9999", false],
   ["other-runner 0.9.1431", false],

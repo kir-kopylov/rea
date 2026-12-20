@@ -570,6 +570,7 @@ describe("static callee boundary matching", () => {
       ["https://app.example.test", "call:loadURL"],
       ["https://optional.example.test", "call:optional.loadURL"],
     ]);
+    // The document base URL is unknown, so the script path stays unresolved.
     expect(
       analysis.references
         .filter(({ kind }) => kind === "service-worker")

@@ -3,6 +3,11 @@ import { jsonStringByteLength } from "./jsonStringByteLength.js";
 
 const rememberedByteLengths = new WeakMap<object, number>();
 
+/**
+ * Record the exact UTF-8 JSON size of a deeply frozen root whose bytes its
+ * owner already streamed, such as through its digest, so measuring that root
+ * again needs no walk. Only the root is looked up, never its members.
+ */
 export const rememberJsonValueByteLength = (
   frozenRoot: object,
   bytes: number,
@@ -10,19 +15,12 @@ export const rememberJsonValueByteLength = (
   rememberedByteLengths.set(frozenRoot, bytes);
 };
 
-const ROW_KEY_CACHE_ENTRIES = 64;
-const ROW_KEY_CACHE_BYTES = 64;
-
-const measureJsonValueBytes = (
-  value: JsonValue,
-  budget: number,
-  keyLengths?: Map<string, number>,
-): number => {
+const measureJsonValueBytes = (value: JsonValue, budget: number): number => {
   if (typeof value === "string") return jsonStringByteLength(value, budget);
   if (Array.isArray(value)) {
     let bytes = 2 + Math.max(0, value.length - 1);
     for (let index = 0; index < value.length && bytes <= budget; index++) {
-      bytes += measureJsonValueBytes(value[index]!, budget - bytes, keyLengths);
+      bytes += measureJsonValueBytes(value[index]!, budget - bytes);
     }
     return bytes;
   }
@@ -31,20 +29,9 @@ const measureJsonValueBytes = (
     let bytes = 2 + Math.max(0, keys.length - 1);
     for (const key of keys) {
       if (bytes > budget) break;
-      const remaining = budget - bytes;
-      const cached = keyLengths?.get(key);
-      const keyBytes = cached ?? jsonStringByteLength(key, remaining);
-      if (
-        cached === undefined &&
-        keyLengths !== undefined &&
-        keyBytes <= remaining &&
-        keyBytes <= ROW_KEY_CACHE_BYTES &&
-        keyLengths.size < ROW_KEY_CACHE_ENTRIES
-      )
-        keyLengths.set(key, keyBytes);
-      bytes += keyBytes + 1;
+      bytes += jsonStringByteLength(key, budget - bytes) + 1;
       if (bytes <= budget)
-        bytes += measureJsonValueBytes(value[key]!, budget - bytes, keyLengths);
+        bytes += measureJsonValueBytes(value[key]!, budget - bytes);
     }
     return bytes;
   }
@@ -53,22 +40,15 @@ const measureJsonValueBytes = (
     : String(value).length;
 };
 
-const measuredOrRemembered = (
-  value: JsonValue,
-  budget: number,
-  keyLengths?: Map<string, number>,
-): number =>
-  (typeof value === "object" && value !== null
-    ? rememberedByteLengths.get(value)
-    : undefined) ?? measureJsonValueBytes(value, budget, keyLengths);
-
+/**
+ * UTF-8 JSON size of producer-owned JSON, without allocating its serialization.
+ * Above budget, the result only establishes that the value exceeds that budget;
+ * a remembered root returns its exact size.
+ */
 export const jsonValueByteLength = (
   value: JsonValue,
   budget = Number.POSITIVE_INFINITY,
-): number => measuredOrRemembered(value, budget);
-
-export const createJsonValueByteSizer = () => {
-  const keyLengths = new Map<string, number>();
-  return (value: JsonValue, budget = Number.POSITIVE_INFINITY): number =>
-    measuredOrRemembered(value, budget, keyLengths);
-};
+): number =>
+  (typeof value === "object" && value !== null
+    ? rememberedByteLengths.get(value)
+    : undefined) ?? measureJsonValueBytes(value, budget);

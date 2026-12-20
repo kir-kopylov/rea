@@ -23,6 +23,7 @@ type SnapshotFailure<Input> = (
   snapshot: StableArtifactSnapshot | undefined,
 ) => AnalysisError;
 
+/** Admit a selected file once, then decode its verified bytes after descriptor close. */
 export const inspectBufferedArtifact = async <
   Input extends { readonly path: string },
   Report,
@@ -51,6 +52,7 @@ export const inspectBufferedArtifact = async <
   }
 };
 
+/** Keep the artifact scope active through decoding and retain a completed read on failure. */
 export const inspectScopedBufferedArtifact = async <
   Input extends { readonly path: string; readonly max_file_bytes: number },
   Report,

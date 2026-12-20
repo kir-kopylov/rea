@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import { artifactReadCancelledBy } from "../resources/index.js";
 
 export class ArtifactPreparation {
@@ -29,7 +28,7 @@ export class ArtifactPreparation {
         if (this.#pending === pending) this.#pending = undefined;
         if (
           pending.signal !== signal &&
-          !isAborted(signal) &&
+          signal?.aborted !== true &&
           artifactReadCancelledBy(cause, pending.signal)
         ) {
           this.assertOpen(signal);

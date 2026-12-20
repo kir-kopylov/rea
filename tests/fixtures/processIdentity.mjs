@@ -1,6 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 
+// Read the producer's own kernel identity independently of REA's sampler.
 const stat = await readFile("/proc/self/stat", "utf8");
 const fields = stat
   .slice(stat.lastIndexOf(")") + 2)
@@ -14,4 +15,5 @@ const identity = {
 };
 await writeFile(process.argv[2], JSON.stringify(identity));
 process.stdout.write(`${JSON.stringify(identity)}\n`);
+// Remain observable across multiple process-sampling intervals, then exit cleanly.
 await setTimeout(500);

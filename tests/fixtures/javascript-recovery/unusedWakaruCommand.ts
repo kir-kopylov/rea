@@ -1,3 +1,4 @@
+/** The resolver result for tests that supply their own Wakaru execution. */
 export const unusedWakaruCommand = async () => ({
   command: {
     invocationPath: "/unused/wakaru",

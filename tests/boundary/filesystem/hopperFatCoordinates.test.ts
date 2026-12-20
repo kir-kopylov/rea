@@ -178,6 +178,7 @@ it.each([
       littleEndian,
     );
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    // Both headers and ranges remain valid; the first range contains the second.
     if (wide)
       view.setBigUint64(
         8 + 16,
@@ -234,6 +235,7 @@ it("checks all 12 loaded-header bytes after matching its CPU identity", async ()
     thin.byteLength,
   );
   const loadedHeader = Buffer.alloc(12);
+  // A big-endian header claims the same CPU identity but is not the source header.
   loadedHeader.writeUInt32BE(0xfeedfacf, 0);
   loadedHeader.writeUInt32BE(CPU.arm64.type, 4);
   loadedHeader.writeUInt32BE(CPU.arm64.subtype, 8);
@@ -262,6 +264,8 @@ it.each([false, true])(
       littleEndian,
     );
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    // Corrupt unselected slice 0: bad alignment exponent (2^14 does not divide 4096),
+    // nonzero FAT64 reserved word, and mismatched embedded CPU type.
     view.setUint32(8 + 24, 14, littleEndian);
     view.setUint32(8 + 28, 0xdeadbeef, littleEndian);
     view.setUint32(4096 + 4, 0x00000012, true);
@@ -301,6 +305,7 @@ it.each([false, true])(
       },
     });
 
+    // Selected-slice alignment failure must still fail closed in both consumers.
     const badSelectedAlignment = Buffer.from(bytes);
     new DataView(
       badSelectedAlignment.buffer,
@@ -329,6 +334,7 @@ it.each([false, true])(
       },
     });
 
+    // Whole-container bounds failure on an unselected slice must still fail closed.
     const outOfBoundsUnselected = Buffer.from(bytes);
     new DataView(
       outOfBoundsUnselected.buffer,

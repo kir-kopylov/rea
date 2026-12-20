@@ -1,3 +1,4 @@
+/** One file-scoped stdio MCP session. */
 export interface SharedMcpSession<T> {
   call(): Promise<T>;
 }
@@ -5,6 +6,7 @@ export interface SharedMcpSession<T> {
 const sharedMcpSessionClosed = (): Error =>
   new Error("Shared MCP session is closed");
 
+/** Keep the handshake as the caller error and retain the cleanup failure beside it. */
 const startupFailureWithCleanup = (
   startup: unknown,
   cleanup: unknown,
@@ -18,6 +20,12 @@ const startupFailureWithCleanup = (
   });
 };
 
+/**
+ * Start at most one server for the file. Close waits for startup still in
+ * flight. A connector that sees `isClosed` can skip the server; a server
+ * registered after close is still cleaned up. A failed cleanup stays owned,
+ * and the next call does not open another server until that cleanup succeeds.
+ */
 export const createSharedMcpSession = <T>(
   connect: (
     registerCleanup: (cleanup: () => Promise<void>) => void,
@@ -50,6 +58,7 @@ export const createSharedMcpSession = <T>(
           }
         }
         for (const cleanup of retained.reverse()) cleanups.push(cleanup);
+        // A reasonless rejection is `undefined` and still owns the cleanup.
         if (failures.length > 1) {
           throw new AggregateError(
             failures,
@@ -72,6 +81,8 @@ export const createSharedMcpSession = <T>(
           try {
             if (cleanups.length > 0) await drain();
           } catch (cleanupError) {
+            // Close owns cleanup once shutdown has started, so a failed
+            // handshake cannot clear the startup close is awaiting.
             if (!closed) pending = undefined;
             throw cleanupError;
           }
@@ -108,6 +119,8 @@ export const createSharedMcpSession = <T>(
           }
           await drain();
         } catch (error) {
+          // A failed close stays retryable. Completion is cached only after
+          // every retained cleanup has succeeded.
           if (closeGeneration === generation) {
             closing = undefined;
             closeGeneration = undefined;

@@ -216,6 +216,8 @@ describe("application version matching", () => {
       });
     }
 
+    // Permute the already validated graph so matching sees the changed order.
+    // Compare the full result, including item, comparison and change-graph IDs.
     expect(
       compare(
         { ...left, nodes: [...left.nodes].reverse() },
@@ -265,6 +267,7 @@ it("compares handler sources only when both graphs recorded them", () => {
       match.basis,
     ]);
 
+  // Graphs from releases without the digest, for the same and an edited file.
   expect(compared(handlerGraph("b"))).toEqual([
     ["unchanged", "exact-node-identity"],
   ]);
@@ -278,6 +281,7 @@ it("compares handler sources only when both graphs recorded them", () => {
 });
 
 it("keeps a window-scoped handler unknown unless its file is unchanged", () => {
+  // The window's only identity is its constructor's source position.
   const scoped = (artifact: string) =>
     handlerGraph(artifact, "1", ["save"], {
       kind: "web-contents",
@@ -297,6 +301,7 @@ it("keeps a window-scoped handler unknown unless its file is unchanged", () => {
 });
 
 it("does not pair a handler node that also holds a dynamic registration", () => {
+  // A wrapper parameter named like a literal channel gives both one node.
   for (const channels of [
     ["save", null],
     [null, "save"],

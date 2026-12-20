@@ -35,6 +35,7 @@ describe("artifact extraction", () => {
         });
         expect(refused).toMatchObject({
           ok: false,
+          // A refused destination is the caller's output_root.
           error: {
             _tag: "AnalysisInputError",
             issues: [expect.objectContaining({ path: ["output_root"] })],
@@ -102,6 +103,7 @@ describe("artifact extraction", () => {
       ]),
       extraction_manifest: { output_root_alias: "$OUTPUT_ROOT" },
     });
+    // artifacts names every extracted path; the Evidence does not repeat them.
     expect(result.value.locations).toEqual([]);
     expect(await readFile(join(output, "assets", "selected.js"), "utf8")).toBe(
       "selected();\n",
@@ -144,6 +146,7 @@ describe("artifact extraction", () => {
   });
 });
 
+/** A real bundle target has an executable identity distinct from its resource tree. */
 const target = async (path: string): Promise<BinaryTarget> => {
   await writeFile(
     join(path, "Info.plist"),

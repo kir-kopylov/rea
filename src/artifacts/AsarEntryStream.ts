@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import { addAbortListener } from "node:events";
 import type { FileHandle } from "node:fs/promises";
 import type { FileHandleChunkStream } from "../filesystem/readFileHandleChunks.js";
@@ -37,7 +36,7 @@ export const readValidatedAsarRange = (
     output.destroy(asarFailure(archivePath, `read ${entryPath}`, cause));
   };
   const cancelIfAborted = (): boolean => {
-    if (!isAborted(signal)) return false;
+    if (!signal?.aborted) return false;
     fail(asarCancellationFailure(signal.reason));
     return true;
   };
@@ -95,7 +94,7 @@ export const readValidatedAsarRange = (
     ended = true;
     subscription?.[Symbol.dispose]();
   });
-  if (isAborted(signal)) onAbort();
+  if (signal?.aborted) onAbort();
   return output;
 };
 
@@ -122,7 +121,7 @@ export const readValidatedAsarEntry = (
         `ASAR entry size disagrees with its header: ${entryPath}`,
         { integrityCheck: "declared-size" },
       );
-    if (isAborted(signal)) return asarCancellationFailure(signal.reason);
+    if (signal?.aborted) return asarCancellationFailure(signal.reason);
     return undefined;
   };
   const output = Readable.from(
@@ -144,7 +143,7 @@ export const readValidatedAsarEntry = (
               `ASAR entry exceeded its declared size: ${entryPath}`,
               { integrityCheck: "declared-size" },
             );
-          if (coverage.kind === "complete" && isAborted(signal)) {
+          if (coverage.kind === "complete" && signal?.aborted) {
             const failure = completionFailure();
             if (failure !== undefined) throw failure;
           }
@@ -196,6 +195,6 @@ export const readValidatedAsarEntry = (
     subscription?.[Symbol.dispose]();
     if (!source.destroyed) source.destroy();
   });
-  if (isAborted(signal)) onAbort();
+  if (signal?.aborted) onAbort();
   return output;
 };

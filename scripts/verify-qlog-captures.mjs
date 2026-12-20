@@ -22,6 +22,7 @@ import {
 } from "./lib/mcp-verifier-results.mjs";
 import { completeEvidenceClient } from "./lib/complete-evidence.mjs";
 
+// Caller-supplied producer evidence stays local; no fixture capture or secrets are bundled.
 const [controlPath, lossPath, reportPath] = process.argv.slice(2);
 if (
   ![controlPath, lossPath, reportPath].every(
@@ -150,6 +151,7 @@ const report = await withVerifierCleanup(async () => {
         state: "reported",
         value: "5",
       });
+    // Structurally-known secrets may not survive in Evidence, including sidecars.
     const serialized = JSON.stringify(mcp);
     for (const original of raw.traces.flatMap((trace) => trace.events)) {
       if (

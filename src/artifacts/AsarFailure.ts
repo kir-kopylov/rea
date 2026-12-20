@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import {
   ArtifactReaderFailure,
   malformedArtifact,
@@ -13,7 +12,7 @@ export const asarCancellationFailure = (
   });
 
 export const assertAsarReadActive = (signal?: AbortSignal): void => {
-  if (isAborted(signal)) throw asarCancellationFailure(signal.reason);
+  if (signal?.aborted === true) throw asarCancellationFailure(signal.reason);
 };
 
 export const asarFailure = (

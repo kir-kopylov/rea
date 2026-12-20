@@ -11,6 +11,7 @@ interface CleanupRuntime {
   resources(): readonly string[];
 }
 
+/** Keep runtime owners and their cleanup leases available after a failed release. */
 export class NativeRuntimeCleanupError<
   Runtime extends CleanupRuntime,
 > extends ProviderCleanupError {

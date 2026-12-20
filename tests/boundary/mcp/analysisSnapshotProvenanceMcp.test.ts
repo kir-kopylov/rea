@@ -32,6 +32,8 @@ const createSnapshotReplayFixture = async (missingSource: boolean) => {
   const profile = createAnalysisProfile(MANAGED_STATIC_PROVIDER, {
     fixture: "snapshot-source-delivery",
   });
+  // A concrete profile selects the real static reader for this session-boundary
+  // integration. Normal managed composition uses a profileless auxiliary route.
   const session = createTestBinarySession(provider, {
     resolveAnalysisProfile: () => Promise.resolve(ok({ profile })),
   });
@@ -78,6 +80,8 @@ const createSnapshotReplayFixture = async (missingSource: boolean) => {
   const parent = linked(parentFacts, source.evidence_id);
   const exported = session.exportAnalysisSnapshot();
   if (!exported.ok) throw exported.error;
+  // Persist a valid historical snapshot whose primitive entries have source
+  // links. Current record() excludes these because entries alone omit sources.
   const written = await session.writeAnalysisSnapshot(
     {
       ...exported.value,
@@ -129,6 +133,8 @@ for (const missingSource of [false, true])
         historicalBytes,
       } = await createSnapshotReplayFixture(missingSource);
 
+      // Exercise the same named-contract production adapter as the official tools,
+      // directly on the session so managed's independent-service route cannot bypass replay.
       const server = new EvidenceMcpServer(
         { name: "snapshot-source-delivery", version: "1" },
         { capabilities: {} },

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 
+/** Verify numeric/default evidence against independent compiler-byte/source oracles. */
 export function assertSwitchBoundary(boundary, fixture) {
   assert.equal(boundary.available, true);
   assert.equal(boundary.provenance, "ghidra-high-function");
@@ -148,6 +149,7 @@ function assertCaseMappings(table, fixture) {
   return numeric.length;
 }
 
+/** Match typed labels to their explicitly evidenced block and unique dispatch. */
 export function hasTypedSwitchEvidence(evidence, label, target, dispatch) {
   return evidence.some(
     ({ kind, source, detail }) =>
@@ -182,6 +184,7 @@ function assertUnknownTargetEvidence(evidence, target, dispatch) {
   );
 }
 
+/** Fault-injected guard controls only; these records are not real provider acceptance. */
 export function assertSwitchOracleControls(fixtures) {
   const fixture = fixtures.find(({ name }) => name === "holes_shared");
   assert.ok(fixture);

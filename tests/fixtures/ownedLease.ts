@@ -1,6 +1,7 @@
 import { vi } from "vitest";
 import { acquireOwnedLease } from "../../src/process/OwnedLease.js";
 
+/** Fail the next acquired lease's first release, then release normally. */
 export const failNextLeaseRelease = async () => {
   const leases = await vi.importActual<
     typeof import("../../src/process/OwnedLease.js")

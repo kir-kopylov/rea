@@ -30,10 +30,16 @@ import {
 } from "./ownedDebuggerCleanupError.js";
 import { errorMessage } from "../kernel/errorMessage.js";
 
+/**
+ * What a completed stop established about the inferior. An unknown
+ * disposition carries the provider's reason and is never inferred from a PID
+ * or path.
+ */
 export type InferiorDisposition =
   | { readonly state: Exclude<InferiorDispositionState, "unknown"> }
   | { readonly state: "unknown"; readonly reason: string };
 
+/** Result of terminating one debugger process owned by this application. */
 export type OwnedDebuggerStopResult =
   | {
       readonly status: "stopped" | "already_exited";
@@ -41,6 +47,7 @@ export type OwnedDebuggerStopResult =
     }
   | ({ readonly status: "incomplete" } & DebuggerCleanupIncomplete);
 
+/** The reason a completed stop left the inferior's state unknown, if it did. */
 export const inferiorUnknownReason = (
   stopped: OwnedDebuggerStopResult,
 ): string | undefined =>
@@ -48,6 +55,10 @@ export const inferiorUnknownReason = (
     ? stopped.inferior.reason
     : undefined;
 
+/**
+ * A provider's refusal or failure to detach its inferior, naming why. Other
+ * detach errors are reported as `detach-failed`.
+ */
 export class OwnedDebuggerDetachFailure extends Error {
   constructor(
     readonly code: Extract<
@@ -65,6 +76,7 @@ export class OwnedDebuggerDetachFailure extends Error {
   }
 }
 
+/** Structured limit for a debugger budget that update_analysis_settings can change. */
 export const debuggerAnalysisLimit = (admission: DebuggerAdmissionLimit) => {
   const setting = runtimeDebuggerSetting(admission);
   return setting === undefined
@@ -72,6 +84,7 @@ export const debuggerAnalysisLimit = (admission: DebuggerAdmissionLimit) => {
     : analysisSettingLimit(setting, admission.value, admission.source);
 };
 
+/** Structured facts a limit error exposes. The sentence is display text. */
 export const debuggerAdmissionDiagnostics = (
   admission: DebuggerAdmissionLimit,
 ) => {
@@ -93,6 +106,7 @@ export const debuggerAdmissionDiagnostics = (
   };
 };
 
+/** Name the setting, the effective value, its source, and the range. */
 export const debuggerAdmissionRecovery = (
   admission: DebuggerAdmissionLimit,
 ): string => {
@@ -108,6 +122,7 @@ export const debuggerAdmissionRecovery = (
   return `The effective ${identity} value is ${String(admission.value)} ${admission.unit} (source ${admission.source}; default ${String(admission.defaultValue)} ${admission.unit}, floor ${String(admission.minimum)} ${admission.unit}, maximum ${String(admission.maximum)} ${admission.unit}). ${change}`;
 };
 
+/** Fixed startup deadline. Distinct from the shared command deadline setting. */
 export const fixedDeadlineGuidance = (
   what: string,
   timeoutMs: number,
@@ -116,6 +131,7 @@ export const fixedDeadlineGuidance = (
   remediationAction: `This ${String(timeoutMs)} ms deadline has no runtime override. Allow execution, cleanup and delivery headroom in the outer MCP client deadline. Confirm outstanding work and cleanup before retrying.`,
 });
 
+/** Shared command deadline. The setting, not a per-provider constant, owns the cap. */
 export const configurableDeadlineGuidance = (
   what: string,
   admission: DebuggerAdmissionLimit,
@@ -130,6 +146,7 @@ export const configurableDeadlineGuidance = (
   };
 };
 
+/** Capacity refusal whose projection carries the setting, value, source, and range. */
 export const debuggerResourceConstraintError = (
   operation: string,
   resource: "memory" | "transport",
@@ -155,6 +172,16 @@ export const debuggerResourceConstraintError = (
   );
 };
 
+/**
+ * Failure a debugger session keeps while its process is not confirmed stopped.
+ * A later cleanup retry reports it again, so it keeps the primary outcome: a
+ * cancellation stays a cancellation with the caller's reason instead of
+ * becoming a capability refusal for the target.
+ */
+/**
+ * The cleanup observation and diagnostic an incomplete stop adds to any error
+ * that reports it. The code projects as `details.diagnostics.debugger_cleanup`.
+ */
 export const incompleteStopFacts = (
   { code, reason }: DebuggerCleanupIncomplete,
   resources: readonly string[],
@@ -207,8 +234,15 @@ const MAX_LATE_DEBUGGER_OUTPUT_BYTES = 64 * 1024;
 export type OwnedDebuggerDetachResult =
   | { readonly status: "no-inferior" }
   | { readonly status: "detached"; readonly outputSink: "durable" }
+  /** Detach was confirmed and every identified inferior process then ended. */
   | { readonly status: "inferior-ended" }
   | {
+      /**
+       * Serialized detach cannot be performed or verified because the
+       * provider's command transport did not resynchronize. The provider asks
+       * for the owned debugger to be terminated; the inferior's disposition
+       * stays unknown and is never inferred from a PID or path.
+       */
       readonly status: "unavailable";
       readonly reason: string;
     };
@@ -219,6 +253,7 @@ export interface OwnedInferiorIdentity {
 
 export type ProcessStartTimeReader = (pid: string) => Promise<string | null>;
 
+/** Read one Linux identity; absence is distinct from unreadable or malformed data. */
 export const readLinuxProcessStartTime: ProcessStartTimeReader = async (
   pid,
 ) => {
@@ -245,6 +280,7 @@ export const readLinuxProcessStartTime: ProcessStartTimeReader = async (
   return parsed.startTime;
 };
 
+/** Confirm only that every previously identified inferior process has ended. */
 export const verifyOwnedInferiorsEnded = async (
   identities: Iterable<OwnedInferiorIdentity>,
   readStartTime: ProcessStartTimeReader = readLinuxProcessStartTime,
@@ -262,6 +298,7 @@ const detachAttempts = new WeakMap<
   object,
   Promise<OwnedDebuggerDetachResult>
 >();
+/** Inferior states an owned debugger can verify before its process stops. */
 export type VerifiedInferiorDisposition = Exclude<
   InferiorDispositionState,
   "unknown"
@@ -307,6 +344,7 @@ const verifiedDisposition = (
   }
 };
 
+/** Preserve a provider's declaration that only termination remains. */
 const detachOutcomeFor = (result: OwnedDebuggerDetachResult): DetachOutcome =>
   isVerifiedDetachResult(result)
     ? { kind: "confirmed", inferior: verifiedDisposition(result) }
@@ -320,6 +358,7 @@ const waitForInferiorDetach = async (
 ): Promise<OwnedDebuggerDetachResult | undefined> => {
   let attempt = detachAttempts.get(session);
   if (attempt === undefined) {
+    // Providers may use `this` to access their command transport.
     const pending = Promise.resolve().then(() => detach.call(session));
     const tracked = pending.then(
       (result) => {
@@ -352,16 +391,25 @@ const waitForInferiorDetach = async (
 interface OwnedDebuggerProcess {
   readonly id: string;
   readonly exited: boolean;
+  /**
+   * The inferior state the provider verified outside an owned detach attempt,
+   * or undefined while it is unverified. A provider that verifies its inferior
+   * only through `detachInferior` omits it.
+   */
   readonly verifiedInferior?: () => VerifiedInferiorDisposition | undefined;
   readonly verifyInferiorsEndedAfterExit?: () => Promise<boolean>;
   readonly launched: {
     readonly process: { kill(signal: NodeJS.Signals): boolean };
   };
+  /** Must return only after the provider verifies detachment or no inferior. */
+  /** Confirms no inferior, or detaches only after verifying a durable output sink. */
   readonly detachInferior?: () => Promise<OwnedDebuggerDetachResult>;
   readonly supervisor: {
     waitForExit(timeoutMs: number): Promise<boolean>;
+    /** WindowsOwnedProcess closes output only after the whole Job Object settles. */
     waitForOutputClose(timeoutMs: number): Promise<boolean>;
     unrefOutputStreams(): void;
+    /** Cap bytes retained after debugger shutdown while continuing to drain. */
     limitAdditionalOutputBytes(maxBytes: number): void;
     dispose(): void;
   };
@@ -403,6 +451,7 @@ const finishExitedDebuggerSession = async (
   return { status, inferior };
 };
 
+/** The disposition a recorded detach outcome establishes, if it settled one. */
 const recordedDisposition = (
   outcome: DetachOutcome | undefined,
 ): InferiorDisposition | undefined => {
@@ -419,6 +468,14 @@ const recordedDisposition = (
   }
 };
 
+/**
+ * Stop only the directly owned debugger process, never its process group or target.
+ * A provider may declare detach `unavailable` when its command transport cannot
+ * resynchronize; the owned process is then terminated and the inferior's state
+ * and output route remain unknown. The caller must permanently close command
+ * admission before the first attempt; retries retain completed detach facts
+ * while process termination is pending.
+ */
 export const stopOwnedDebuggerProcess = async (
   session: OwnedDebuggerProcess,
   debuggerName: string,
@@ -433,6 +490,8 @@ export const stopOwnedDebuggerProcess = async (
         reason: `Owned ${debuggerName} inferior detach is still pending after the process exited.`,
       };
     const detachOutcome = detachOutcomes.get(session);
+    // A recorded provider declaration that serialized detach is impossible
+    // stays unknown; process exit cannot turn it into a verified one.
     let inferior = recordedDisposition(detachOutcome);
     if (inferior === undefined && detachOutcome === undefined) {
       const verified = session.verifiedInferior?.();
@@ -470,6 +529,13 @@ export const stopOwnedDebuggerProcess = async (
       code: "windows-stop-unsafe",
       reason: `Owned ${debuggerName} process cannot be stopped safely on Windows because job termination can also terminate its inferior processes.`,
     };
+  // Admission remains closed once cleanup starts. A verified detach is an
+  // owned completion fact, even when terminating the debugger later fails.
+  // Retrying the command transport can no longer improve that fact and may
+  // block termination if shutdown already made the transport unavailable.
+  // An `unavailable` declaration is equally final: serialized detach cannot
+  // be performed now, so only terminating the owned process completes
+  // cleanup, with the inferior's disposition left unknown.
   const detachOutcome = detachOutcomes.get(session);
   let inferior = recordedDisposition(detachOutcome);
   if (inferior === undefined) {
@@ -539,6 +605,7 @@ export const stopOwnedDebuggerProcess = async (
   );
 };
 
+/** What closing all sessions needs from a session it may have to retain. */
 interface RetainableDebuggerSession {
   readonly id: string;
   readonly launched: {
@@ -547,6 +614,16 @@ interface RetainableDebuggerSession {
   readonly supervisor: { ref(): void; unref(): void };
 }
 
+/**
+ * Stop every owned session and retain failed sessions for possible recovery.
+ * Callers must block replacement admission and drain in-flight starts until
+ * this settles; incomplete cleanup leaves the old owner in the map for retry.
+ *
+ * Closing all sessions means their owner is finishing, so a retained session
+ * stops holding the host's event loop, as a supervised provider does after
+ * incomplete cleanup. Ownership in this process is unchanged, and a retry
+ * restores the references.
+ */
 export const closeOwnedDebuggerSessions = async <
   Session extends RetainableDebuggerSession,
 >(

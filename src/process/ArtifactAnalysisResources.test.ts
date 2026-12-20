@@ -136,6 +136,7 @@ it("projects the specific reason and member evidence for retained cleanup", asyn
   const producer = Object.assign(new EventEmitter(), {
     stdout: new PassThrough(),
     stderr: new PassThrough(),
+    // The leader exited. Its remaining members still need verification.
     exitCode: 0,
     signalCode: null,
     kill: () => true,
@@ -915,6 +916,7 @@ it.each([false, true])(
       expect(failsClose ? result.error.cleanupPrimary : result.error).toBe(
         primary,
       );
+      // The recorded failure stays primary and keeps the late cancellation.
       expect(primary.secondaryFailures).toEqual([
         expect.objectContaining({
           _tag: "AnalysisCancelledError",
@@ -968,6 +970,7 @@ it("keeps cleanup with no reported capability unresolved instead of clearing it 
     cleanupIncomplete: true,
   });
   expect(result.error.cleanupIncomplete).toBe(true);
+  // No OS resource was supplied. An unresolved observation never grants cleanup authority.
 });
 
 it("retains producer output when a completed read is cancelled during failed close", async () => {

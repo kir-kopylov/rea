@@ -13,6 +13,7 @@ type Processes = NonNullable<ReverseEngineeringServiceOptions["processes"]>;
 type Lookup = Processes["lookup"];
 type RunOwned = typeof runOwnedCommand;
 
+/** What a fake command sees: the command, its arguments and its bounds. */
 export interface FakeCommandOptions {
   readonly env: NodeJS.ProcessEnv;
   readonly signal: AbortSignal | undefined;
@@ -20,6 +21,14 @@ export interface FakeCommandOptions {
   readonly maxBuffer: number | undefined;
 }
 
+/**
+ * A fake command's completed output, as a process that exited 0 leaves it.
+ * Rejecting with a numeric `code` reports that exit status with the error's
+ * `stdout` and `stderr`; `ETIMEDOUT`, `ABORT_ERR` and
+ * `ERR_CHILD_PROCESS_STDIO_MAXBUFFER` are the owned supervisor's deadline,
+ * cancellation and output limit; another string `code` is a launch failure.
+ * Any other rejection reaches the service unchanged.
+ */
 export type FakeCommand = (
   command: string,
   arguments_: readonly string[],
@@ -77,6 +86,10 @@ const failureSnapshot = (cause: Error): ProviderProcessSnapshot => {
   };
 };
 
+/**
+ * Run a fake command under the owned supervisor's contract, so the service's
+ * own capture, exit and failure handling apply to it as to a host command.
+ */
 export const ownedFakeCommand =
   (run: FakeCommand): RunOwned =>
   async (spawn, limits, options = {}) => {
@@ -139,6 +152,7 @@ export const ownedFakeCommand =
           null,
           { cause },
         );
+      // A process that ran and exited, or was signalled, returns its output.
       if (typeof code === "number" || snapshot.signal !== null) return snapshot;
       if (typeof code === "string")
         throw new OwnedCommandFailure("process", cause.message, null, null, {
@@ -148,6 +162,11 @@ export const ownedFakeCommand =
     }
   };
 
+/**
+ * A fake command or owned primitive with the lookup it should use. Without
+ * one it finds nothing, so a fake never consults the host PATH; a lookup alone
+ * would feed real execution and is not accepted.
+ */
 type TestProcesses =
   | {
       readonly run?: undefined;
@@ -172,11 +191,13 @@ type TestServiceOptions = Omit<
   Partial<Pick<ReverseEngineeringServiceOptions, "commands">> &
   TestProcesses;
 
+/** The lookup of a fake process boundary: no host executable is found. */
 export const findsNoExecutable: Lookup = async () => ({
   status: "missing",
   checked: [],
 });
 
+/** Compose the production provider profiles while allowing service-boundary fakes. */
 export class TestReverseEngineeringService extends ReverseEngineeringService {
   constructor(options: TestServiceOptions = {}) {
     const { run, runOwned, lookup = findsNoExecutable, ...rest } = options;

@@ -9,6 +9,7 @@ const SECTION_BYTES = 0x800;
 const HEADER_BYTES = 0x400;
 const SPLIT_GAP_BYTES = 0x200;
 
+/** File offset of an RVA in an unsplit fixture image. */
 export const peImportFixtureOffset = (rva: number): number =>
   rva - SECTION_RVA + SECTION_OFFSET;
 
@@ -31,6 +32,14 @@ interface PeImportFixtureDll {
   readonly functions: readonly PeImportFixtureFunction[];
 }
 
+/**
+ * Minimal PE32/PE32+ image whose `.idata` section holds IMAGE_IMPORT_DESCRIPTOR
+ * and optional IMAGE_DELAYLOAD_DESCRIPTOR tables at RVA 0x1000.
+ *
+ * `splitAt` keeps the RVA layout but moves section bytes from that section
+ * offset onward into a second section at a later, discontiguous file offset,
+ * filling the vacated file bytes with 0xcc.
+ */
 export const peImportImage = (
   options: {
     readonly bits?: 32 | 64;
@@ -169,6 +178,7 @@ export const peImportImage = (
   return split;
 };
 
+/** A two-byte hint ends one section; its name begins at the next RVA in another file span. */
 export const peImportHintBoundaryImage = (
   bits: 32 | 64,
   kind: "standard" | "delay",
@@ -201,6 +211,7 @@ export const peImportHintBoundaryImage = (
     SECTION_OFFSET + sectionBytes + SPLIT_GAP_BYTES,
     "ascii",
   );
+  // Aligned PE section layout; a DLL need not declare an entry point.
   bytes.writeUInt16LE(0x2002, 150);
   bytes.writeUInt32LE(0x1000, 152 + 32);
   bytes.writeUInt32LE(0x200, 152 + 36);
@@ -211,9 +222,11 @@ export const peImportHintBoundaryImage = (
   return bytes;
 };
 
+/** PE image whose optional header admits no import data directory. */
 export const peWithoutImportTableFixture = (bits: 32 | 64 = 64): Buffer =>
   peImportImage({ bits, importDirectory: false, delayDlls: [] });
 
+/** Add a file-backed PE32+ range while preserving the ordinary low-RVA payload. */
 const withHighImportRange = (
   source: Buffer,
   rva: number,
@@ -234,6 +247,7 @@ const withHighImportRange = (
   return bytes;
 };
 
+/** Directory descriptor/terminator whose mapped range crosses the uint32 RVA end. */
 export const peImportDirectoryAtRva = (
   kind: "standard" | "delay",
   rva: number,
@@ -256,6 +270,7 @@ export const peImportDirectoryAtRva = (
   return bytes;
 };
 
+/** A directory starts in a gap, or its first descriptor is followed by a gap. */
 export const peImportDirectoryMappingStops = (
   kind: "standard" | "delay",
   retained: 0 | 1,
@@ -268,6 +283,7 @@ export const peImportDirectoryMappingStops = (
   return bytes;
 };
 
+/** A DLL name whose NUL lies outside the uint32 RVA space. */
 export const peImportNameAtRva = (rva: number): Buffer => {
   const bytes = withHighImportRange(
     peImportImage(),
@@ -278,6 +294,7 @@ export const peImportNameAtRva = (rva: number): Buffer => {
   return bytes;
 };
 
+/** Later import section behind an empty or suspicious first section header. */
 export const peImportLeadingSectionImage = (suspicious: boolean): Buffer => {
   const bytes = peImportImage();
   const section = 152 + 240;
@@ -292,6 +309,7 @@ export const peImportLeadingSectionImage = (suspicious: boolean): Buffer => {
   return bytes;
 };
 
+/** Independent PE32+ mappings with imports in the last section, for capacity checks. */
 export const peImportManySectionsImage = (
   sectionCount: number,
   functionCount: number,

@@ -13,7 +13,6 @@ import {
   AnalysisCancelledError,
   cancelledBy,
   carriedReason,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import { safeParseJson } from "../domain/safeJson.js";
 import { regularFileCancellation } from "../filesystem/OwnedRegularFile.js";
@@ -465,7 +464,7 @@ const solveEndpoint = async (
   input: DesktopBuildFactsInput,
   runner: DesktopBuildCommand,
 ): Promise<string | null | undefined> => {
-  if (isAborted(input.signal)) throw cancelledBy("doctor", input.signal);
+  if (input.signal.aborted) throw cancelledBy("doctor", input.signal);
   if (runner.status !== "found") return null;
   const discovery = await attempt(input, runner.path, [
     "config",
@@ -557,9 +556,9 @@ const canReadModelConfig = async (
   input: DesktopBuildFactsInput,
 ): Promise<boolean> => {
   try {
-    if (isAborted(input.signal)) throw cancelledBy("doctor", input.signal);
+    if (input.signal.aborted) throw cancelledBy("doctor", input.signal);
     const candidate = await stat(path);
-    if (isAborted(input.signal)) throw cancelledBy("doctor", input.signal);
+    if (input.signal.aborted) throw cancelledBy("doctor", input.signal);
     if (!candidate.isFile() || candidate.size > CONFIG_BYTES) return false;
     await readRegularFileText(path, {
       signal: input.signal,
@@ -586,7 +585,7 @@ const canReadModelConfig = async (
       );
     }
     if (cause instanceof AnalysisCancelledError) throw cause;
-    if (isAborted(input.signal)) throw cancelledBy("doctor", input.signal);
+    if (input.signal.aborted) throw cancelledBy("doctor", input.signal);
     return false;
   }
 };

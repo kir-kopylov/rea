@@ -163,6 +163,7 @@ describe("tRPC procedure recognition", () => {
   });
 
   it("requires corroboration for request methods shared with Apollo, RxJS and stores", () => {
+    // The source carries a tRPC marker, so only the call shape can decide.
     expect(
       rpcEndpoints(`
         class TRPCClientError extends Error {}

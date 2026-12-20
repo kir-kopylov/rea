@@ -104,6 +104,7 @@ const refusedBy = async (
   return projectAnalysisError(result.error);
 };
 
+/** Stub writing a real-shaped decoded workspace into the -o directory. */
 const decodeStub = (
   options: {
     readonly withStrings?: boolean;
@@ -276,6 +277,8 @@ it("publishes Apktool 3 producer-escaped metadata through the shared evidence wo
       version: "3.0.3",
     })(path),
   );
+  // A synthetic decoded workspace using the released 3.0.3 writer's format;
+  // this exercises the production provider, not a real Apktool decoder.
   await writeFile(
     join(root, "producer.yml"),
     String.raw`version: 3.0.3
@@ -811,6 +814,8 @@ it("rejects a target that is not a readable file", async () => {
     operation: "decode_android_resources",
     input: { path: join(root, "absent.apk"), include_strings: true },
   });
+  // A missing APK is the shared selected-file refusal, which names its own
+  // next step rather than pointing at the input schema.
   expect(projected).toMatchObject({
     code: "invalid_request",
     remediation: {
@@ -1632,6 +1637,7 @@ it("reports launcher disappearance after version admission as apktool unavailabl
       input: { path: apk.path, include_strings: true },
     });
     if (result.ok) throw new Error("Expected missing launcher");
+    // The shared launch owner classifies the real ENOENT spawn failure.
     expect(result.error).toMatchObject({
       _tag: "AnalysisCapabilityUnavailableError",
       providerId: "apktool",
@@ -1898,7 +1904,9 @@ it("reports the owned-process prerequisite as Apktool unavailability, not a prob
 
 it("matches the launcher variable by the selected host's environment rules", async () => {
   const stub = await writeApktoolStub(() => VERSION_BLOCK);
+  // A double leading slash gives Win32 a UNC root and still opens the POSIX fixture.
   const command = `/${stub.command}`;
+  // Windows environment names are case-insensitive; POSIX names are exact.
   const environment = { rea_apktool_command: command, PATH: "" };
   const windows = new ApktoolProvider({ environment, platform: "win32" });
   onTestFinished(() => windows.close());

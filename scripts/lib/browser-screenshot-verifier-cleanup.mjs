@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { completeVerifierRun } from "./verifier-run.mjs";
 
+/** Finish every owned resource and verify lineage before releasing fixture inputs. */
 export async function finishScreenshotVerifier(
   run,
   fixture,

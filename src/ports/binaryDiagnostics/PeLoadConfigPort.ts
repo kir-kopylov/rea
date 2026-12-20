@@ -9,6 +9,7 @@ import type {
 } from "../../domain/native/peLoadConfig.js";
 import type { Result } from "../../domain/result.js";
 
+/** Stable read and PE TLS/load-config-table decoding, independent of a disassembler session. */
 export interface PeLoadConfigPort {
   readonly identity: ProviderIdentity;
   close?(): Promise<void>;

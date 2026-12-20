@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { expect } from "vitest";
 import { readArtifactExtraction } from "../support/cli/artifactExtraction.js";
 import { cliTest } from "../support/cli/cliFixture.js";
-import { callOk } from "../support/mcp/toolResult.js";
 import { createTestTempDirectory } from "../fixtures/temporaryDirectory.js";
 import { expectCarrierProbes } from "../fixtures/nativeCarrierProbes.js";
 import { createApplicationMcpHarness } from "../fixtures/applicationMcpHarness.js";
@@ -22,7 +21,6 @@ import { DEFAULT_BUN_READER_LIMITS } from "../../src/domain/artifactReaderLimits
 import { CPU_ARM64, universalMacho } from "../fixtures/universalMacho.js";
 import { parseEvidence } from "../../src/domain/evidence.js";
 import { artifactInspectionResultSchema } from "../../src/domain/artifactInspection.js";
-import { artifactInventorySummaryViewResultSchema } from "../../src/domain/analysisView/summarySchemas/artifactInventorySummarySchema.js";
 import { artifactInventoryResultSchema } from "../../src/domain/artifactGraph.js";
 
 cliTest(
@@ -43,7 +41,11 @@ cliTest(
       session: createTestBinarySession(new ArtifactProvider({})),
       clientIdentity: { name: "bun-layout-budget", version: "1" },
     });
-    await callOk(client, "open_binary", { path });
+    const open = await client.callTool({
+      name: "open_binary",
+      arguments: { path },
+    });
+    expect(open.isError).not.toBe(true);
     for (const moduleCount of [9, 13]) {
       const artifactLimits = { bun: { module_count: moduleCount } };
       const expected = {
@@ -167,7 +169,7 @@ cliTest(
 );
 
 cliTest(
-  "compares Bun graph metadata across CLI and MCP and extracts the entry point",
+  "inventories and extracts Bun source from its carrier",
   async ({ cli }) => {
     const root = await createTestTempDirectory("rea-bun-cli-");
     const source = join(root, "app");
@@ -200,26 +202,16 @@ cliTest(
       )?.evidence.normalized_result,
     );
     expect(graph.manifest.root_format).toBe("bun-standalone");
+    // The ELF carrier's readers follow the package reader.
     expectCarrierProbes(inspection.next_probes, "elf", ["extract_artifact"]);
-    const rootMetadata = graph.occurrences.find(
-      (row) => row.logical_path === ".",
-    )?.format_metadata;
-    expect(rootMetadata).toMatchObject({
+    expect(
+      graph.occurrences.find((row) => row.logical_path === ".")
+        ?.format_metadata,
+    ).toMatchObject({
       kind: "bun-standalone",
-      module_count: 1,
       entry_point_id: 0,
-      entry_point_source_name: "/$bunfs/root/main.js",
       entry_point_logical_path: "$bunfs/root/main.js",
     });
-
-    const call = await cli.sharedMcpCall!();
-    await callOk(call, "open_binary", { path: source });
-    const reply = await callOk(call, "inspect_artifact", { detail: "summary" });
-    const summary = artifactInventorySummaryViewResultSchema.parse(
-      parseEvidence(reply.structuredContent).normalized_result,
-    );
-    expect(summary.summary.root_format_metadata).toEqual(rootMetadata);
-
     const module = graph.occurrences.find(
       (row) => row.logical_path === "$bunfs/root/main.js",
     );

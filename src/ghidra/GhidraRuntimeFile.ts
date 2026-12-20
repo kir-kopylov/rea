@@ -2,6 +2,7 @@ import { basename, dirname } from "node:path";
 import writeFileAtomic from "write-file-atomic";
 import { windowsPrivateRuntime } from "../windows/WindowsPrivateRuntime.js";
 
+/** Runtime-owned configuration text: private native handle on Windows, private atomic write on POSIX. */
 export const writeGhidraRuntimeFile = async (
   path: string,
   content: string,

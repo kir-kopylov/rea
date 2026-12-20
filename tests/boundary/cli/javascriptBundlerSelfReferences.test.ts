@@ -10,6 +10,7 @@ import {
   writeFixtureFiles,
 } from "../../support/javascriptApplicationFixture.js";
 
+/** Analyze one fixture and check the graph-wide self-reference invariants. */
 const analyzeBundle = async (
   cli: TestCli,
   prefix: string,

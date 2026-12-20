@@ -3,6 +3,7 @@ import type { ServerResponse } from "node:http";
 import { createDeferred } from "./binarySession.js";
 import { startFakeCdpBrowser } from "./fakeCdpBrowser.js";
 
+/** Two allowed maps and one excluded map, with the second HTTP response held open. */
 export const startSourceMapCancellationBrowser = async () => {
   const mapText = JSON.stringify({
     version: 3,

@@ -6,6 +6,7 @@ import type {
 
 export const CONTENT_TYPE_HEADER = "content-type";
 
+/** An HTTP singleton media type can contain commas only inside a quoted parameter. */
 const isSingleMediaType = (value: string): boolean => {
   if (/[\r\n]/u.test(value) || mediaTypeEssence(value) === null) return false;
   let quoted = false;
@@ -22,6 +23,7 @@ export type BrowserContentType =
   | { readonly state: "absent" | "uncertain" }
   | { readonly state: "known"; readonly value: string };
 
+/** Interpret declarations without selecting an arbitrary occurrence or a masked value. */
 export const browserContentType = (
   declarations: Iterable<string | null>,
 ): BrowserContentType => {
@@ -47,11 +49,13 @@ function* retainedDeclarations(
       yield item.redacted ? null : item.value;
 }
 
+/** Project a retained type without inferring certainty from a legacy flattened header. */
 export const retainedNetworkMediaType = (
   body: BrowserNetworkBody | undefined,
   headers: BrowserNetworkHeaders | undefined,
 ): string | undefined => {
   const captured = body?.state === "captured" ? body : undefined;
+  // Newly retained body metadata includes the provenance of an explicit unknown.
   if (captured?.media_type_source !== undefined)
     return captured.media_type ?? undefined;
   if (headers?.state === "captured") {

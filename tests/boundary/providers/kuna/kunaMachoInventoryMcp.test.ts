@@ -36,6 +36,7 @@ const UNREADABLE =
 const classificationCaveats = (limitations: readonly string[]) =>
   limitations.filter((limitation) => limitation.includes("Mach-O"));
 
+/** An MCP session on a Kuna-backed synthetic Mach-O. */
 const machoSession = async (
   mcp: TestMcp,
   prefix: string,
@@ -107,6 +108,8 @@ test("keeps Mach-O data symbols out of listings, overviews and decompile_all", a
     ),
   });
 
+  // Composed workflows count and decompile only the listed entries, and
+  // keep the listing's account of what it omitted.
   const overview = await observe("binary_overview", {});
   expect(overview.normalized_result).toMatchObject({ procedure_count: 5 });
   expect(overview.limitations).toContainEqual(
@@ -126,11 +129,13 @@ test("keeps Mach-O data symbols out of listings, overviews and decompile_all", a
     "0x100000400.c",
     "0x100000440.c",
   ]);
+  // Only the real functions reached Kuna's single-function decompiler.
   expect(
     (await fakeKunaCalls(kuna))
       .filter(({ argv }) => argv[0] === "decompile")
       .map(({ argv }) => argv[2]),
   ).not.toContain("0x100008000");
+  // Each function's record keeps the caveats of the reads it used.
   const index = decompileDirectoryIndexSchema.parse(
     JSON.parse(
       await readFile(join(output, DECOMPILE_DIRECTORY_INDEX_NAME), "utf8"),
@@ -149,6 +154,7 @@ test("keeps an unplaced entry's classification caveat on direct answers", async 
   mcp,
 }) => {
   const { observe } = await machoSession(mcp, "rea-kuna-macho-unplaced-mcp-");
+  // Waiting for assembly completes the export, so later text reads use it.
   const assembly = await observe("procedure_assembly", { procedure: "main" });
   expect(classificationCaveats(assembly.limitations)).toEqual([]);
   const code = await observe("procedure_pseudo_code", { procedure: "main" });
@@ -171,6 +177,8 @@ test("keeps an unplaced entry's classification caveat on direct answers", async 
 test("keeps an unreadable section table's caveat on direct answers", async ({
   mcp,
 }) => {
+  // Admission accepts the image, but its section table claims __text runs
+  // into __stubs, so REA cannot say which content an address holds.
   const image = machoInventoryImage();
   const text = image.indexOf("__text\0", 0, "latin1");
   image.writeBigUInt64LE(0x90n, text + 40);

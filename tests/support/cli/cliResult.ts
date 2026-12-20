@@ -1,6 +1,7 @@
 import { isRecord } from "../../../src/kernel/isRecord.js";
 import type { ProcessResult } from "../process/processFixture.js";
 
+/** Normalized result from the compiled REA CLI. */
 export interface CliResult extends ProcessResult {
   readonly json: unknown | undefined;
 }
@@ -20,6 +21,7 @@ export const withParsedStdout = (result: ProcessResult): CliResult => ({
   json: parseCliStdout(result.stdout),
 });
 
+/** Read the Evidence result object from a parsed CLI document. */
 export const normalizedResult = (value: unknown): Record<string, unknown> => {
   if (!isRecord(value) || !isRecord(value.normalized_result))
     throw new TypeError("Missing CLI normalized result");

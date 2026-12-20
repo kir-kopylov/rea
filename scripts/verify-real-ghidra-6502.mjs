@@ -45,6 +45,8 @@ const ca65 = process.env.REA_CA65 ?? "ca65";
 const ld65 = process.env.REA_LD65 ?? "ld65";
 const toolchain = {};
 let workspaceFixture;
+// The same owner serves the pre-workspace probes. Its Windows launcher resolves
+// bare ca65/ld65 names; the shared owned-command runner requires a drive path.
 const commands = await createVerifierCommands();
 try {
   for (const [name, command] of Object.entries({ ca65, ld65 })) {
@@ -120,6 +122,7 @@ workspaceFixture.releaseAfter(async () => {
     "Owned Ghidra runtime survived close",
   );
   verifierRun = await completeVerifierRun(run);
+  // Windows has no retained Job Object lease, so lineage observation is unavailable.
   if (process.platform !== "win32")
     assertVerifierCleanupComplete(verifierRun.process_lineage);
 });
@@ -143,6 +146,7 @@ await withVerifierFixture(workspaceFixture, async () => {
       { timeout: 10000 },
     );
     const bytes = await readFile(path);
+    // Independently known opcodes and link addresses from the source fixture.
     assert.equal(
       bytes.toString("hex"),
       "a907201080c90ad003a92a60a9006018690360",
@@ -223,6 +227,7 @@ await withVerifierFixture(workspaceFixture, async () => {
         entry_point: "0xffff",
       },
     });
+    // admitRawBinary rejects an image that does not fit the 6502 address width.
     const rejectedError = requireMcpToolError(rejected);
     assert.partialDeepStrictEqual(rejectedError, {
       code: "invalid_request",
@@ -293,6 +298,8 @@ await withVerifierFixture(workspaceFixture, async () => {
     assert.deepEqual(await readFile(path), bytes);
     assert.deepEqual(await readdir(runtime), []);
     const lowMemory = [];
+    // BinaryLoader maps file bytes before trying processor-defined blocks. Prove
+    // that overlapping zero-page/stack definitions never overlay the selected image.
     for (const [entry, fullAddressSpace] of [
       [0xff, false],
       [0, true],
@@ -418,6 +425,7 @@ await withVerifierFixture(workspaceFixture, async () => {
       await symlink(workspace, junction, "junction");
       try {
         const linkedPath = join(junction, "image.bin");
+        // Reopening the same bytes through a junction must replace the direct session.
         await call("open_binary", {
           path,
           format: "raw-binary",
@@ -438,6 +446,7 @@ await withVerifierFixture(workspaceFixture, async () => {
           entry_point: "0x8001",
           provider_id: "ghidra",
         });
+        // open_binary selects a lazy session; the first analysis admits the snapshot.
         const linkedImage = await client.callTool(
           {
             name: "inspect_native_load_image",
@@ -445,6 +454,7 @@ await withVerifierFixture(workspaceFixture, async () => {
           },
           { timeout: 240000 },
         );
+        // Native Windows admission refuses the junction before Ghidra imports it.
         const linkedError = requireMcpToolError(linkedImage);
         assert.partialDeepStrictEqual(linkedError, {
           code: "execution_failure",
@@ -502,6 +512,7 @@ await withVerifierFixture(workspaceFixture, async () => {
           ),
         );
         assert.deepEqual(await readdir(runtime), []);
+        // Replaying a matching snapshot must still reach native path admission.
         await assert.rejects(
           commands.exec(process.execPath, await cliArgs(linkedPath), {
             env,
@@ -571,6 +582,7 @@ await withVerifierFixture(workspaceFixture, async () => {
 verifierRun = await completeVerifierRun(run);
 if (process.platform !== "win32")
   assertVerifierCleanupComplete(verifierRun.process_lineage);
+// Keep the workspace for diagnosis unless verification and cleanup both pass.
 process.stdout.write(
   JSON.stringify({ verifier_run: verifierRun, ...report }) + "\n",
 );

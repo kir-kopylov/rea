@@ -10,6 +10,7 @@ import {
   type FileIdentity,
 } from "./SafeOutputTreeIdentity.js";
 
+/** Remove only tracked files and empty directories, preserving successful progress. */
 export const removeOwnedTree = async (input: {
   readonly outputRoot: string;
   readonly rootIdentity: DirectoryIdentity;

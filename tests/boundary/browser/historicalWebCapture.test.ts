@@ -7,6 +7,7 @@ import { webNetworkCaptureSchema } from "../../../src/domain/webNetworkCapture.j
 import { cliTest, type TestCli } from "../../support/cli/cliFixture.js";
 import { parseMcpToolError } from "../../fixtures/mcpToolError.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
+/** Run the public CLI with complete Evidence, whatever its exit status. */
 const inspectCapture = async (
   cli: TestCli,
   path: string,
@@ -26,6 +27,7 @@ const inspectCapture = async (
   return { ok: result.exitCode === 0, stdout: result.stdout };
 };
 
+/** The file's stdio MCP session; each test passes its own capture path. */
 const sharedMcp = async (cli: TestCli) => {
   const call = await cli.sharedMcpCall?.();
   if (call === undefined) throw new Error("Expected a stdio MCP session");
@@ -277,6 +279,7 @@ cliTest(
       sha256: digest,
     });
     for (const literal of ["12345", "2345"]) {
+      // Only the derived count matches, so this cannot pass via another exclusion.
       expect(content).not.toContain(literal);
       expect(digest).not.toContain(literal);
       const fromCli = await inspectCapture(cli, path, "har", [
@@ -525,6 +528,7 @@ cliTest(
             ];
       expect(limitation).toMatch(new RegExp(`^${String(expected.length)} `));
       for (const pointer of expected) expect(limitation).toContain(pointer);
+      // The decoder already excluded the standard credential and declared values.
       expect(limitation).not.toContain("Authorization");
       expect(limitation).not.toContain("Accept");
       if (sensitive.length > 0) {

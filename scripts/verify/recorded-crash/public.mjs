@@ -12,6 +12,7 @@ import { completeEvidenceClient } from "../../lib/complete-evidence.mjs";
 
 const execute = promisify(execFile);
 
+/** Exercise the public installed CLI and SDK transport with the same selected environment. */
 export async function connectRecordedCrash({ entrypoint, environment }) {
   const client = completeEvidenceClient(
     new Client({ name: "recorded-crash-verifier", version: "1" }),
@@ -25,6 +26,7 @@ export async function connectRecordedCrash({ entrypoint, environment }) {
   try {
     await client.connect(transport);
   } catch (cause) {
+    // Keep the connect failure when closing the transport also fails.
     try {
       await transport.close();
     } catch (closeCause) {

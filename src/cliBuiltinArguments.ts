@@ -55,70 +55,16 @@ export interface CliGlobalArguments {
     readonly flag: string;
     readonly index: number;
   }[];
-  readonly optionValueIndices: ReadonlySet<number>;
   readonly timingIndices: readonly number[];
   readonly timings: boolean;
 }
 
-export type CliOptionValueFlags = (
-  command: string,
-) => ReadonlySet<string> | undefined;
-
-const takesOptionValue = (token: string, flags: ReadonlySet<string>): boolean =>
-  token.startsWith("--")
-    ? flags.has(token)
-    : token.length >= 2 &&
-      token.startsWith("-") &&
-      flags.has(`-${token.at(-1)}`);
-
-const optionValuePositions = (
-  arguments_: readonly string[],
-  valueFlags: CliOptionValueFlags | undefined,
-): ReadonlySet<number> => {
-  const positions = new Set<number>();
-  if (valueFlags === undefined) return positions;
-  let flags: ReadonlySet<string> | undefined;
-  let commandFound = false;
-  for (let index = 0; index < arguments_.length; index += 1) {
-    const argument = arguments_[index]!;
-    if (VALUED_OUTPUT_FLAGS.has(argument)) {
-      index += 1;
-      continue;
-    }
-    if (!commandFound) {
-      if (argument.startsWith("-")) continue;
-      commandFound = true;
-      flags = valueFlags(argument);
-      continue;
-    }
-    if (
-      flags !== undefined &&
-      index + 1 < arguments_.length &&
-      takesOptionValue(argument, flags)
-    ) {
-      positions.add(index + 1);
-      index += 1;
-    }
-  }
-  return positions;
-};
-
-const normalizeCliArguments = (
-  arguments_: readonly string[],
-  optionValues: ReadonlySet<number>,
-): { readonly arguments: string[]; readonly optionValues: Set<number> } => {
+const normalizeCliArguments = (arguments_: readonly string[]): string[] => {
   const normalized: string[] = [];
-  const values = new Set<number>();
   const updates = new Set<number>();
   let rootUpdate = true;
   for (let index = 0; index < arguments_.length; index += 1) {
     const argument = arguments_[index]!;
-    if (optionValues.has(index)) {
-      values.add(normalized.length);
-      rootUpdate = false;
-      normalized.push(argument);
-      continue;
-    }
     const outputValue = spacedOutputValue(argument, arguments_[index + 1]);
     if (outputValue !== undefined) {
       normalized.push(argument, outputValue);
@@ -139,25 +85,15 @@ const normalizeCliArguments = (
       normalized.push(argument);
     }
   }
-  if (!rootUpdate || updates.size === 0)
-    return { arguments: normalized, optionValues: values };
-  return {
-    arguments: [
-      "update",
-      ...normalized.filter((_, index) => !updates.has(index)),
-    ],
-    optionValues: values,
-  };
+  return rootUpdate && updates.size > 0
+    ? ["update", ...normalized.filter((_, index) => !updates.has(index))]
+    : normalized;
 };
 
 export const parseCliGlobalArguments = (
   arguments_: readonly string[],
-  valueFlags?: CliOptionValueFlags,
 ): CliGlobalArguments => {
-  const { arguments: normalized, optionValues } = normalizeCliArguments(
-    arguments_,
-    optionValuePositions(arguments_, valueFlags),
-  );
+  const normalized = normalizeCliArguments(arguments_);
   const command: string[] = [];
   const commandIndices: number[] = [];
   const flags = new Set<string>();
@@ -165,11 +101,6 @@ export const parseCliGlobalArguments = (
   for (let index = 0; index < normalized.length; index += 1) {
     const argument = normalized[index]!;
     const next = normalized[index + 1];
-    if (optionValues.has(index)) {
-      command.push(argument);
-      commandIndices.push(index);
-      continue;
-    }
     if (
       (CLI_BUILTIN_FLAGS.has(argument) && argument !== "--timings") ||
       (argument === "--version" && (next === undefined || next.startsWith("-")))
@@ -191,27 +122,22 @@ export const parseCliGlobalArguments = (
   const remainingIndices: number[] = [];
   const timingIndices: number[] = [];
   command.forEach((token, position) => {
-    const index = commandIndices[position]!;
-    if (token === "--" && !optionValues.has(index)) globalsEnded = true;
-    const value =
-      globalsEnded || optionValues.has(index)
-        ? undefined
-        : cliTimingFlagValue(token);
+    if (token === "--") globalsEnded = true;
+    const value = globalsEnded ? undefined : cliTimingFlagValue(token);
     if (value === undefined) {
       remaining.push(token);
-      remainingIndices.push(index);
+      remainingIndices.push(commandIndices[position]!);
       return;
     }
     flags.add(token);
     timings = value;
-    timingIndices.push(index);
+    timingIndices.push(commandIndices[position]!);
   });
   return {
     arguments: normalized,
     command: remaining,
     commandIndices: remainingIndices,
     flags,
-    optionValueIndices: optionValues,
     outputValues,
     timingIndices,
     timings,

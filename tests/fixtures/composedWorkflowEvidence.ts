@@ -14,6 +14,7 @@ import { ok } from "../../src/domain/result.js";
 import { createTestBinarySession } from "./binarySession.js";
 import { createTestTempDirectory } from "./temporaryDirectory.js";
 
+/** Real session/ledger with a deterministic provider that never launches a target. */
 export const composedWorkflowFixture = async (
   options: {
     readonly profiled?: boolean;
@@ -78,6 +79,7 @@ export const composedWorkflowFixture = async (
         });
       },
       close: async () => {
+        // DirectAnalysis clears the ledger only after this legitimate close.
         closedRecords = session.exportEvidenceBundle().records;
         return ok(null);
       },

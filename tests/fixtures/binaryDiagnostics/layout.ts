@@ -1,5 +1,6 @@
 import type { BinaryLayout } from "../../../src/domain/native/binaryLayout.js";
 
+/** Small source-owned provider observation for validation and transport tests. */
 export const binaryLayoutFixture = (
   path = "/artifacts/source-owned.elf",
 ): BinaryLayout => ({
@@ -39,6 +40,7 @@ export const binaryLayoutFixture = (
   limitations: ["Runtime addresses remain unknown."],
 });
 
+/** Producer identity belongs to the test seam, not a simulated installed engine claim. */
 export const BINARY_LAYOUT_TEST_PROVIDER = {
   id: "fixture-layout",
   name: "Source-owned layout seam",

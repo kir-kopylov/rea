@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import { createHash } from "node:crypto";
 import { open } from "node:fs/promises";
 import type { ArtifactResourceScope } from "../resources/index.js";
@@ -19,6 +18,7 @@ export interface HopperImageCopyOptions {
 }
 const defaultFileSystem: HopperImageCopyFileSystem = { open };
 
+/** Bind ordinary executable opens to the selected digest before Hopper sees a path. */
 export const prepareHopperExecutableImage = async (
   sourcePath: string,
   sourceSha256: string,
@@ -46,7 +46,7 @@ export const prepareHopperExecutableImage = async (
         userMessage: `Executable source ${sourcePath} changed before launch: expected SHA-256 ${sourceSha256}, observed ${observed}. Open the stable source again.`,
       }),
     );
-  return isAborted(options.signal)
+  return options.signal?.aborted
     ? err(new HopperCancelledError(options.signal.reason))
     : ok(destination);
 };
@@ -84,6 +84,7 @@ interface HopperImageCopyFinalization {
   readonly retained: readonly HopperImageCleanupAttempt[];
 }
 
+/** Own source/output handles and copy finalization for every prepared executable layout. */
 export const copyHopperSource = async (options: {
   readonly sourcePath: string;
   readonly destination: string;
@@ -93,18 +94,19 @@ export const copyHopperSource = async (options: {
   readonly selectBytes: (chunk: Buffer, position: number) => Buffer | undefined;
   readonly failureContext: string;
 }): Promise<Result<number, HopperStartError | HopperCancelledError>> => {
-  if (isAborted(options.signal))
+  if (options.signal?.aborted)
     return err(new HopperCancelledError(options.signal.reason));
   const operation = await performHopperImageCopy(options);
   const cancellationBeforeFinalization = operation.cancelled.cancelled
     ? operation.cancelled
-    : isAborted(options.signal)
+    : options.signal?.aborted === true
       ? { cancelled: true as const, reason: options.signal.reason }
       : { cancelled: false as const };
   const finalization = await closeHopperImageHandles(operation, options);
   const cancelled =
     cancellationBeforeFinalization.cancelled ||
-    (finalization.closeFailures.length === 0 && isAborted(options.signal));
+    (finalization.closeFailures.length === 0 &&
+      options.signal?.aborted === true);
   const cancelReason = cancellationBeforeFinalization.cancelled
     ? cancellationBeforeFinalization.reason
     : options.signal?.reason;
@@ -160,7 +162,7 @@ const performHopperImageCopy = async (options: {
   try {
     let position = 0;
     for await (const bytes of readFileHandleChunks(source.handle)) {
-      if (isAborted(options.signal))
+      if (options.signal?.aborted)
         return {
           copied,
           operationFailure: { failed: false },

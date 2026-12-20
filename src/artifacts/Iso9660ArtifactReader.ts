@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import type { Readable } from "node:stream";
 import { setImmediate } from "node:timers/promises";
 
@@ -159,7 +158,7 @@ export class Iso9660ArtifactReader extends PositionalArtifactReader<
         onStateChange("pending");
         let chunk: Buffer;
         try {
-          if (isAborted(signal)) throw cancellationFailure(signal.reason);
+          if (signal.aborted) throw cancellationFailure(signal.reason);
           chunk = await readArtifactFileBytes(
             "iso9660",
             handle,
@@ -175,7 +174,7 @@ export class Iso9660ArtifactReader extends PositionalArtifactReader<
             throw cancellationFailure(signal.reason);
           throw cause;
         }
-        if (isAborted(signal)) throw cancellationFailure(signal.reason);
+        if (signal.aborted) throw cancellationFailure(signal.reason);
         offset += chunk.length;
         yield chunk;
       }

@@ -20,12 +20,19 @@ import { PRODUCT_IDENTITY } from "../../src/identity.js";
 import { snapshotEnvironment } from "../../src/process/snapshotEnvironment.js";
 import { createTestTempDirectory } from "../fixtures/temporaryDirectory.js";
 
+/**
+ * Which cached versions and environments produce the terminal update notice,
+ * and when that decision schedules the detached registry refresh. The refresh
+ * child is replaced by an inert process; no test reaches a registry.
+ */
+
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const SCRIPT = resolve("scripts/rea.mjs");
 const argv = process.argv;
 let spawn: MockInstance<typeof childProcess.spawn>;
 
 beforeEach(() => {
+  // The notice names the package that provides the running `rea` script.
   process.argv = [process.execPath, SCRIPT];
   spawn = vi
     .spyOn(childProcess, "spawn")
@@ -53,6 +60,7 @@ interface Decision {
   readonly cache: string | undefined;
 }
 
+/** Decide the notice for `current` against a cache written as `cache`. */
 const decide = async ({
   current,
   cache,
@@ -136,6 +144,7 @@ it.each([
     refreshes: 0,
     cache: JSON.stringify(stale),
   });
+  // Nor does a missing cache start the first registry check.
   const missing = await decide({ current: "7.0.0", variables });
   expect(missing).toEqual({
     update: undefined,
@@ -187,6 +196,7 @@ it("announces a stale cached release while refreshing it once in a detached chil
   expect(executable).toBe(process.execPath);
   expect(args?.slice(-2)).toEqual([SCRIPT, UPDATE_CHECK_FLAG]);
   expect(options).toMatchObject({ detached: true, stdio: "ignore" });
+  // The cache is marked checked now and keeps the last known release.
   const written = JSON.parse(decision.cache!) as {
     readonly checkedAt: number;
     readonly latest: string;

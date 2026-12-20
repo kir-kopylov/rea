@@ -17,6 +17,7 @@ export interface GhidraVerifierMcpClient<Reply> {
   ): Promise<Reply>;
 }
 
+/** Bind every verifier MCP operation to the same owned request budget. */
 export function createGhidraVerifierMcpOperations<Reply>(
   client: GhidraVerifierMcpClient<Reply>,
   requestOptions: GhidraVerifierRequestOptions,
@@ -29,6 +30,7 @@ export function createGhidraVerifierMcpOperations<Reply>(
   ): (name: Name, args?: Record<string, unknown>) => Promise<Awaited<Value>>;
 };
 
+/** Set up a verifier connection and retain only the trailing child diagnostics. */
 export function createGhidraVerifierMcpSession(
   entrypoint: string,
   env: Readonly<NodeJS.ProcessEnv>,

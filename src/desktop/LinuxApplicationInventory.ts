@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import { decodeStrictUtf8 } from "../domain/strictUtf8.js";
 import { desktopLibraryPolicy } from "../domain/desktop/libraryPolicy.js";
 import { lstat, realpath, stat } from "node:fs/promises";
@@ -454,7 +453,7 @@ const envApplicationDirectory = async (
     assertArtifactReadActive(signal);
     return directory.isDirectory() ? ok(physical) : err(invalidDirectory);
   } catch (cause: unknown) {
-    if (!isRefusedRead(cause) || isAborted(signal)) throw cause;
+    if (!isRefusedRead(cause) || signal?.aborted === true) throw cause;
     return err(invalidDirectory);
   }
 };

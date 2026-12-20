@@ -156,6 +156,7 @@ def main():
                             (line.split() for line in (group / event_file).read_text().splitlines())
                         )
                 except FileNotFoundError:
+                    # A completed transient scope can disappear between reads.
                     pass
             if peak > 3 * gib:
                 abort = 'scope_memory_early_stop'
@@ -167,6 +168,7 @@ def main():
                 stop_owned_scope(unit, process, group)
                 break
             time.sleep(0.1)
+        # Read while the owned group still exists, before wait/cleanup can remove it.
         final_events = final_resource_events(group)
         code = process.wait()
         if receipt_path is not None and payload_observation is None:

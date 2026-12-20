@@ -8,7 +8,6 @@ import { AnalysisError } from "../domain/analysisErrorBase.js";
 import { analysisErrorWithCleanupFailure } from "../domain/analysisErrorCleanup.js";
 import {
   AnalysisCancelledError,
-  isAborted,
   OwnerCancellation,
 } from "../domain/analysisErrorCore.js";
 import type { BrowserObservationOperation } from "../domain/browserObservationErrors.js";
@@ -232,7 +231,7 @@ export const openCdpEndpoint = async (
       } catch (cause: unknown) {
         const releaseLeaseOnly =
           reuseBrowserSocket &&
-          isAborted(deadlineSignal) &&
+          deadlineSignal.aborted &&
           cause instanceof AnalysisCancelledError &&
           acquired.connection.isReusable();
         return await failCdpOpenAfterCleanup(
@@ -386,9 +385,9 @@ const cleanupCdpTargetCommands = async (
   );
   timeout.unref();
   try {
-    if (!isAborted(signal)) {
+    if (signal?.aborted !== true) {
       for (const command of [...targetSession.domainCleanup].reverse()) {
-        if (isAborted(domainSignal)) break;
+        if (domainSignal.aborted) break;
         try {
           await connection.send(command, {}, sessionId, domainSignal);
         } catch {
@@ -397,7 +396,7 @@ const cleanupCdpTargetCommands = async (
       }
     }
     if (sessionId === undefined) return true;
-    if (isAborted(cleanup.signal)) return false;
+    if (cleanup.signal.aborted) return false;
     try {
       await connection.send(
         "Target.detachFromTarget",

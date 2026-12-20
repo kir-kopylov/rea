@@ -457,6 +457,7 @@ describe("Objective-C category ownership joins", () => {
             evidence,
           },
           {
+            // A binary class identity does not declare a category.
             class_name: `${className}(Legacy)`,
             selector: "buildTapped:",
             method_type: "instance" as const,

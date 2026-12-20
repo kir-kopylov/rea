@@ -93,6 +93,7 @@ const run = (
   ...overrides,
 });
 
+/** Records the request and returns a canned run or failure. */
 class FixtureTracer implements NativeCallTracer {
   readonly requests: Parameters<NativeCallTracer["trace"]>[0][] = [];
 
@@ -145,6 +146,7 @@ const observe = async (
     .createClient(target ?? (await fixtureTarget()))
     .execute(
       "observe_native_calls",
+      // The provider parses JSON-like parameters itself.
       JSON.parse(JSON.stringify(parameters)),
       signal === undefined ? undefined : { signal },
     );

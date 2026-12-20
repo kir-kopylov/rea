@@ -13,7 +13,6 @@ import {
   AnalysisCapabilityUnavailableError,
   AnalysisInputError,
   cancelledBy,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import { analysisErrorWithCleanupDependencies } from "../domain/analysisErrorCleanup.js";
 import { ProviderAdapterError } from "../domain/providerAdapterError.js";
@@ -55,6 +54,7 @@ import { nativeUiCapabilities } from "./NativeUiProviderMetadata.js";
 
 const IDENTITY = NATIVE_UI_PROVIDER_IDENTITY;
 
+/** Cross-platform provider owning native desktop window observation and UI scenarios. */
 export class NativeUiProvider implements AnalysisProvider {
   readonly #environment: Readonly<NodeJS.ProcessEnv>;
   readonly #capabilities: readonly CapabilityDescriptor[];
@@ -118,7 +118,7 @@ class NativeUiClient implements AnalysisClient {
           ),
         ),
       );
-    if (isAborted(options?.signal))
+    if (options?.signal?.aborted === true)
       return Promise.resolve(err(cancelledBy(operation, options.signal)));
     if (operation === "health") {
       return Promise.resolve(

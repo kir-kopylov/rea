@@ -210,6 +210,7 @@ try {
     );
     cases++;
   }
+  // Verify Python float spellings through the actual native producer and both public adapters.
   for (const mode of ["cli", "mcp"]) {
     for (const marked of [false, true]) {
       const value = await inspect(mode, {
@@ -902,6 +903,7 @@ try {
 } catch (cause) {
   failures.push(cause);
 } finally {
+  // The root is removed only after the client and transport confirm.
   runtime.releaseAfter(() => client.close());
   runtime.releaseAfter(() => transport.close());
   try {
@@ -930,6 +932,7 @@ if (failures.length > 0) {
       failures,
       "Historical capture verification failed; analysis and cleanup failures are retained.",
     ),
+    // The caller can retry the retained root from the final failure.
     runtime.released ? {} : { cleanupLeases: [runtime] },
   );
 }
@@ -973,6 +976,7 @@ async function inspect(mode, input, errorCategory) {
         },
       });
       if ((input.sensitive_values ?? []).length > 0) {
+        // Derived view text cannot be checked against undisclosed declarations.
         requireMcpToolError(surface);
         const refused = JSON.parse(mcpTextValue(surface));
         for (const literal of input.sensitive_values)

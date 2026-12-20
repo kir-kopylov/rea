@@ -4,6 +4,7 @@ import { createServer } from "../../../src/server/createServer.js";
 import { createTestBinarySession } from "../../fixtures/binarySession.js";
 import { connectFixtureClient } from "./mcpFixture.js";
 
+/** Connect a fresh firmware inspection session with schema validation and ordered teardown. */
 export const connectFirmwareInspectionClient = (
   name: string,
   environment: NodeJS.ProcessEnv = {},

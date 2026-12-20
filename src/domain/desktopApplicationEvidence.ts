@@ -9,6 +9,7 @@ import type {
   InspectDesktopApplicationInput,
 } from "./desktopApplication.js";
 
+/** One Evidence interpretation for complete and interrupted directory observations. */
 export const createDesktopApplicationEvidence = (
   input: InspectDesktopApplicationInput,
   report: DesktopApplication,

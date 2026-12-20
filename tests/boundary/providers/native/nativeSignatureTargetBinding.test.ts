@@ -39,6 +39,7 @@ import { createTestTempDirectory } from "../../../fixtures/temporaryDirectory.js
 
 const CONTENT = "registered executable bytes";
 const runFile = promisify(execFile);
+// Respect the caller's selected developer tools without passing the ambient environment.
 const realXcrunRunner = () =>
   new XcrunCommandRunner(
     process.env.DEVELOPER_DIR === undefined
@@ -180,6 +181,8 @@ const registerSignatureIdentityGuardCases = () => {
         else if (change === "rewrite") {
           const before = await lstat(path);
           await writeFile(path, CONTENT);
+          // Identical writes may share a filesystem clock tick. Make the
+          // metadata change observed by the target guard explicit.
           await utimes(path, before.atimeMs / 1000, before.mtimeMs / 1000 + 1);
         } else {
           const replacement = `${path}.replacement`;

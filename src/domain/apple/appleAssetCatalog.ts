@@ -20,7 +20,6 @@ const RESOURCE_KEY_FIELDS = new Set([
   "UIImageName",
   "NSImageName",
   "NSResourceName",
-  "UIResourceName",
 ]);
 
 export const appleResourceKeyFields = (

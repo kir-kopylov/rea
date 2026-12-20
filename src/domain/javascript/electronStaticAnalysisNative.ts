@@ -39,6 +39,7 @@ interface NativeBindingInput {
   readonly dynamicMemberAccess: boolean;
 }
 
+/** Inspect JavaScript-side imports and re-exports of native .node addons. */
 export const inspectElectronNativeNode = (
   node: t.Node,
   context: JavaScriptFindingContext,
@@ -53,6 +54,7 @@ export const inspectElectronNativeNode = (
     const value = nativeCallReceiver(
       t.isVariableDeclarator(node) ? node.init : node.right,
     );
+    // Admission is syntax only; the shared call owner proves loader and arguments later.
     if (
       value !== undefined &&
       value.arguments.some((argument) =>
@@ -67,6 +69,7 @@ export const inspectElectronNativeNode = (
   }
 };
 
+/** Shared loader, argument and receiver facts settle before native projection. */
 export function* finishElectronNativeBindingsSteps(
   context: JavaScriptFindingContext,
   index: JavaScriptReceiverIndex,
@@ -98,6 +101,7 @@ const inspectStaticBinding = (
   let namespaceAccess = false;
   if (t.isExportAllDeclaration(node)) namespaceAccess = true;
   else {
+    // Type-only bindings do not request native-addon members.
     let hasRuntimeSpecifier = node.specifiers.length === 0;
     for (const specifier of node.specifiers) {
       if (
@@ -173,6 +177,7 @@ const inspectReExport = (
     context.accumulator.unknownFindings += 1;
     return;
   }
+  // The export owner leaves arithmetic/logical stores without a selected RHS.
   const value = exported.value;
   if (value == null) return;
   const required = nativeRequire(value, context, index);
@@ -192,6 +197,8 @@ const addBinding = (input: NativeBindingInput): void => {
   const members = uniqueSorted(input.members);
   addLocatedFinding(context, {
     collection: context.accumulator.nativeAddonBindings,
+    // Members are a variable-length source-derived list: compositeKey keeps
+    // ["a\0b"] distinct from ["a", "b"] instead of collapsing one binding.
     key: compositeKey([
       "native-addon-binding",
       kind,
@@ -244,6 +251,7 @@ const nativeRequire = (
   while (t.isMemberExpression(node) || t.isOptionalMemberExpression(node)) {
     if (!t.isNode(node.object)) return undefined;
     const property = semanticStaticPropertyKey(node.property, node.computed);
+    // Walking inward leaves the first member consumed from the addon itself.
     member = property;
     hasMemberAccess = true;
     node = unwrapJavaScriptExpression(node.object).node;
@@ -314,5 +322,6 @@ const isNativeSpecifier = (
 ): boolean => {
   const path =
     moduleKind === "require" ? specifier : stripQueryAndFragment(specifier);
+  // Extension dispatch uses exact spelling, independently of filesystem casing.
   return path.endsWith(".node");
 };

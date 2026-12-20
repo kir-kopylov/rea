@@ -63,6 +63,7 @@ interface AlignedStepComparison {
   readonly totalArtifactDiffs: number;
 }
 
+/** Compare scenario steps by stable step ID and apply only committed literal rules. */
 export const compareBrowserScenarios = (
   input: CompareBrowserScenariosInput,
 ): BrowserScenarioDiff => {
@@ -432,6 +433,7 @@ const digestScenarioEvents = (
   return digestCanonicalValue(
     {
       ordinary_events_sha256: ordinaryEventsDigest,
+      // These are already normalized SHA-256 transaction fingerprints.
       network_transactions: parsed.network_transactions,
     },
     "Browser scenario",

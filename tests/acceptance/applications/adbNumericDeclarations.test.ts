@@ -9,12 +9,7 @@ import { adbDisplayPartialObservationSchema } from "../../../src/domain/adb/adbD
 import { connectLocalToolsMcp } from "../../fixtures/localToolsMcp.js";
 import { parseMcpToolError } from "../../fixtures/mcpToolError.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
-import {
-  cliTest,
-  type CliInvocation,
-  type SharedMcpCall,
-  type TestCli,
-} from "../../support/cli/cliFixture.js";
+import { cliTest } from "../../support/cli/cliFixture.js";
 
 const SERIAL = "numeric-declarations-device";
 const PACKAGE = "com.example.numeric";
@@ -56,23 +51,6 @@ process.stdout.write(require('node:fs').readFileSync(path));
   };
   const { call } = await connectLocalToolsMcp(environment);
   return { environment, size, density, packageDetails, call };
-};
-
-const inspectThroughBoth = async (
-  cli: TestCli,
-  invocation: CliInvocation,
-  call: () => ReturnType<SharedMcpCall>,
-) => {
-  const results = await Promise.allSettled([cli.run(invocation), call()]);
-  const [output, reply] = results;
-  if (output.status === "rejected" || reply.status === "rejected")
-    throw new AggregateError(
-      results.flatMap((result) =>
-        result.status === "rejected" ? [result.reason] : [],
-      ),
-      "ADB numeric parity probes did not complete",
-    );
-  return [output.value, reply.value] as const;
 };
 
 const invalidPhysical = " \tPhysical size: portrait  \t";
@@ -247,11 +225,10 @@ cliTest.skipIf(process.platform === "win32")(
         arguments: ["inspect-adb-display", SERIAL, "--json"],
         environment: fixture.environment,
       };
-      const [output, reply] = await inspectThroughBoth(
-        cli,
-        { ...invocation, freshProcess: scenario === displayScenarios[0] },
-        () => fixture.call("inspect_adb_display", { serial: SERIAL }),
-      );
+      const output = await cli.run({
+        ...invocation,
+        freshProcess: scenario === displayScenarios[0],
+      });
       expect(output.exitCode, `${scenario.name}: ${output.stderr}`).toBe(0);
       const evidence = contract.outputSchema.parse(output.json);
       expect(evidence.parameters).toEqual({ serial: SERIAL });
@@ -266,6 +243,9 @@ cliTest.skipIf(process.platform === "win32")(
           total: scenario.issues.length,
         },
         coverage: scenario.coverage,
+      });
+      const reply = await fixture.call("inspect_adb_display", {
+        serial: SERIAL,
       });
       expect(reply.isError).not.toBe(true);
       const structured = contract.outputSchema.parse(reply.structuredContent);
@@ -303,11 +283,10 @@ cliTest.skipIf(process.platform === "win32")(
         arguments: ["inspect-adb-display", SERIAL, "--json"],
         environment: fixture.environment,
       };
-      const [output, reply] = await inspectThroughBoth(
-        cli,
-        { ...invocation, freshProcess: value === null },
-        () => fixture.call("inspect_adb_display", { serial: SERIAL }),
-      );
+      const output = await cli.run({
+        ...invocation,
+        freshProcess: value === null,
+      });
       expect(output.exitCode, output.stderr).toBe(1);
       const projected = analysisErrorProjectionSchema.parse(output.json);
       expect(projected.code).toBe("unreadable_output");
@@ -341,6 +320,9 @@ cliTest.skipIf(process.platform === "win32")(
           },
           coverage: "partial",
         },
+      });
+      const reply = await fixture.call("inspect_adb_display", {
+        serial: SERIAL,
       });
       const mcpError = parseMcpToolError(reply).error;
       expect(mcpError).toEqual(projected);
@@ -471,15 +453,10 @@ cliTest.skipIf(process.platform === "win32")(
         arguments: ["inspect-adb-package", SERIAL, PACKAGE, "--json"],
         environment: fixture.environment,
       };
-      const [output, reply] = await inspectThroughBoth(
-        cli,
-        { ...invocation, freshProcess: scenario === packageScenarios[0] },
-        () =>
-          fixture.call("inspect_adb_package", {
-            serial: SERIAL,
-            package: PACKAGE,
-          }),
-      );
+      const output = await cli.run({
+        ...invocation,
+        freshProcess: scenario === packageScenarios[0],
+      });
       expect(output.exitCode, `${scenario.name}: ${output.stderr}`).toBe(0);
       const evidence = contract.outputSchema.parse(output.json);
       expect(evidence.parameters).toEqual({ serial: SERIAL, package: PACKAGE });
@@ -495,6 +472,10 @@ cliTest.skipIf(process.platform === "win32")(
           total: scenario.issues.length,
         },
         coverage: scenario.issues.length === 0 ? "complete" : "partial",
+      });
+      const reply = await fixture.call("inspect_adb_package", {
+        serial: SERIAL,
+        package: PACKAGE,
       });
       expect(reply.isError).not.toBe(true);
       const structured = contract.outputSchema.parse(reply.structuredContent);
@@ -519,18 +500,10 @@ cliTest.skipIf(process.platform === "win32")(
         "",
       ].join("\n"),
     );
-    const [result, reply] = await inspectThroughBoth(
-      cli,
-      {
-        arguments: ["inspect-adb-package", SERIAL, PACKAGE, "--json"],
-        environment: fixture.environment,
-      },
-      () =>
-        fixture.call("inspect_adb_package", {
-          serial: SERIAL,
-          package: PACKAGE,
-        }),
-    );
+    const result = await cli.run({
+      arguments: ["inspect-adb-package", SERIAL, PACKAGE, "--json"],
+      environment: fixture.environment,
+    });
     expect(result.exitCode, result.stderr).toBe(0);
     const schema = toolContract("inspect_adb_package").outputSchema;
     const evidence = schema.parse(result.json);
@@ -552,6 +525,10 @@ cliTest.skipIf(process.platform === "win32")(
           },
         ],
       },
+    });
+    const reply = await fixture.call("inspect_adb_package", {
+      serial: SERIAL,
+      package: PACKAGE,
     });
     expect(reply.isError).not.toBe(true);
     expect(schema.parse(reply.structuredContent).normalized_result).toEqual(

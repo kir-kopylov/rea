@@ -9,10 +9,17 @@ import { currentAnalysisOperationSnapshot } from "../domain/analysisOperationSna
 import { DEFAULT_JEB_MCP_TIMEOUT_MS } from "../domain/analysisResourceLimits.js";
 import { ProviderStartupDeadline } from "../process/ProviderDeadline.js";
 
+/** Which JEB MCP phase consumed `REA_JEB_MCP_TIMEOUT_MS`. */
 export type JebMcpDeadlinePhase = "discovery" | "tools/call";
 
+/** Where the JEB deadline in force was selected. */
 export type JebMcpTimeoutSource = "default" | "setting" | "runtime";
 
+/**
+ * Runtime override, then the launch setting, then the built-in default.
+ * An invalid launch value is omitted by the caller so this can still select
+ * the override.
+ */
 export const selectedJebMcpTimeout = (
   launchMs: number | undefined,
 ): { readonly ms: number; readonly source: JebMcpTimeoutSource } => {
@@ -23,6 +30,7 @@ export const selectedJebMcpTimeout = (
   return { ms: DEFAULT_JEB_MCP_TIMEOUT_MS, source: "default" };
 };
 
+/** Name the deadline that both JEB phases share. */
 export const jebMcpTimeoutGuidance = (
   phase: JebMcpDeadlinePhase,
   timeoutMs: number,
@@ -36,8 +44,16 @@ export const jebMcpTimeoutGuidance = (
   };
 };
 
+/** Who interrupted a JEB MCP phase before its deadline elapsed. */
 export type JebMcpCancellation = "caller" | "owner";
 
+/**
+ * One JEB MCP phase's deadline. It reports its own interruption when it
+ * aborts: a timeout when its budget elapsed, otherwise a cancellation by the
+ * caller's or the connection owner's signal. SDK 2.3.1 rejects an aborted
+ * request with an `SdkError` abort reason by identity, so that identity maps
+ * back to the report.
+ */
 export class JebMcpDeadline {
   readonly #deadline: ProviderStartupDeadline;
   readonly #controller = new AbortController();
@@ -52,6 +68,7 @@ export class JebMcpDeadline {
     if (this.#deadline.interruption === "timeout")
       this.#reported = this.#timeout(this.#deadline.signal.reason);
     else {
+      // The caller's own signal decides whose cancellation this is.
       this.#cancelledBy = this.#caller?.aborted === true ? "caller" : "owner";
       this.#reported = cancelledBy(this.operation, this.#deadline.signal);
     }
@@ -64,9 +81,12 @@ export class JebMcpDeadline {
   constructor(
     selected: ReturnType<typeof selectedJebMcpTimeout>,
     readonly phase: JebMcpDeadlinePhase,
+    /** The phase operation its interruption is reported under. */
     readonly operation: string,
     signals: {
+      /** The caller's cancellation, when the phase has its own caller. */
       readonly caller?: AbortSignal | undefined;
+      /** The connection owner's invalidation or close. */
       readonly owner: AbortSignal;
     },
   ) {
@@ -92,6 +112,7 @@ export class JebMcpDeadline {
   remainingMs(): number {
     return this.#deadline.remainingMs();
   }
+  /** Whose signal cancelled this phase; undefined unless one did. */
   get cancelledBy(): JebMcpCancellation | undefined {
     return this.#cancelledBy;
   }
@@ -103,6 +124,11 @@ export class JebMcpDeadline {
     });
   }
 
+  /**
+   * This deadline's own report for an SDK rejection it caused: its recorded
+   * interruption, or the SDK's request timeout under this deadline's budget.
+   * Undefined for any other SDK failure.
+   */
   interruption(rejection: SdkError): AnalysisError | undefined {
     if (rejection === this.#interruption) return this.#reported;
     if (rejection.code === SdkErrorCode.RequestTimeout)

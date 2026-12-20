@@ -465,12 +465,14 @@ const isExternalForeignBinding = (
     isKnownForeignPackage(origin.specifier),
   );
 
+/** Preserve the SDK's configured URL separately from its origin. */
 const extractHttpBase = (
   raw: string,
 ): { readonly origin: string; readonly base_url: string } | undefined => {
   if (!/^https?:\/\//iu.test(raw)) return undefined;
   const parsed = parseRecordedTransportUrl(raw);
   if (parsed.origin === null || parsed.credentials !== null) return undefined;
+  // Supabase resolves each service against the configured URL with a trailing slash.
   const base = URL.parse(raw.endsWith("/") ? raw : `${raw}/`);
   return base === null
     ? undefined
@@ -480,6 +482,7 @@ const extractHttpBase = (
 const extractHttpOrigin = (raw: string): string | undefined =>
   extractHttpBase(raw)?.origin;
 
+/** Recognize a hosted Supabase project URL (excluding marketing/docs domains). */
 const isHostedSupabaseOrigin = (origin: string): boolean => {
   try {
     const { hostname } = new URL(origin);
@@ -499,6 +502,7 @@ const looksLikeSupabaseKey = (value: string | undefined): boolean =>
     value.startsWith("sb_publishable_") ||
     value.startsWith("sb_secret_"));
 
+/** Iteratively resolve stable identifier aliases within the configured expression depth budget. */
 const resolveStableExpression = (
   node: t.Node | null | undefined,
   index: JavaScriptBindingIndex,
@@ -698,6 +702,7 @@ interface ChainStep {
   readonly method: string;
 }
 
+/** Collect a fluent method call chain from innermost call outward, stopping at a recognized client factory call. */
 const collectCallChain = (
   outermost: CallNode,
   isFactoryCall: (node: CallNode) => boolean,
@@ -722,6 +727,7 @@ const PROMISE_TERMINATORS: ReadonlySet<string> = new Set([
   "finally",
 ]);
 
+/** Whether `node` is the object of an enclosing chained call (`node.next(...)`), stopping before Promise `.then/.catch/.finally`. */
 const isInnerChainedCall = (
   node: CallNode,
   parents: { get(node: t.Node): t.Node | undefined },
@@ -745,6 +751,7 @@ const isInnerChainedCall = (
   return nextMethod === null || !PROMISE_TERMINATORS.has(nextMethod);
 };
 
+/** Inspect whether a call/new expression constructs a Supabase client. */
 const classifyClientFactoryCall = (
   node: t.Node,
   index: JavaScriptBindingIndex,
@@ -757,6 +764,7 @@ const classifyClientFactoryCall = (
   const shortName = name.slice(name.lastIndexOf(".") + 1);
   if (NON_FACTORY_CALLEES.has(shortName)) return undefined;
 
+  // Reject factories whose callee or root object belongs to a foreign package.
   const calleeNode = unwrapJavaScriptExpression(unwrapped.callee).node;
   const calleeRoot = isMemberNode(calleeNode)
     ? unwrapJavaScriptExpression(calleeNode.object).node
@@ -791,6 +799,7 @@ const classifyClientFactoryCall = (
     SUPABASE_EXPLICIT_FACTORIES.has(shortName) ||
     shortName === "createClient"
   ) {
+    // Names and unrelated file markers cannot establish a locally bound factory.
     if (
       hostedOrigin ||
       looksLikeSupabaseKey(secondArg) ||
@@ -805,6 +814,7 @@ const classifyClientFactoryCall = (
       };
     return undefined;
   }
+  // Minified factory call: Ve("https://<ref>.supabase.co", "eyJ...")
   if (
     hostedOrigin &&
     (unwrapped.arguments.length >= 2 || looksLikeSupabaseKey(secondArg))
@@ -824,6 +834,7 @@ interface ReceiverResolution {
   readonly mentionsSupabase: boolean;
 }
 
+/** Build the supabase-js client SDK profile scanner for one parsed source. */
 export const createSupabaseSdkScan = (
   source: string,
   index: JavaScriptBindingIndex,
@@ -909,6 +920,7 @@ export const createSupabaseSdkScan = (
     if (fact.origin !== null) discoveredOrigins.add(fact.origin);
   };
 
+  // Pre-index client bindings from semantic binding initializers.
   for (const binding of index.bindings.bindingsById.values()) {
     if (foreignBindings.has(binding.bindingId)) continue;
     const init = semanticStableInitializer(binding, index.bindings);
@@ -1153,6 +1165,8 @@ export const createSupabaseSdkScan = (
     const value = resolveStableExpression(node, index);
     if (value === undefined || !isCallNode(value)) return;
     const callee = resolveStableExpression(value.callee, index);
+    // A marker can corroborate an opaque factory, but not a known local value
+    // or an unresolved imported factory whose module was never identified.
     if (
       callee !== undefined &&
       t.isIdentifier(callee) &&
@@ -1388,6 +1402,7 @@ export const createSupabaseSdkScan = (
         return;
       }
       if (isCallNode(node)) {
+        // Also collect literal origins from standalone createClient(...) calls.
         const factory = classifyClientFactoryCall(
           node,
           index,
@@ -1463,6 +1478,8 @@ export const createSupabaseSdkScan = (
         path: string,
         resolution: ReceiverResolution,
       ): { readonly value: string; readonly origin: string | null } => {
+        // Keep local factory origins (including explicit null) and imported
+        // bindings unknown until cross-chunk resolution resolves their export.
         const origin =
           resolution.client !== undefined
             ? resolution.client.origin
@@ -1515,6 +1532,7 @@ export const createSupabaseSdkScan = (
         if (steps.length === 0) continue;
         if (isExcludedGlobalReceiver(root, index)) continue;
 
+        // Pattern 1: client.functions.invoke("<name>", { body, method })
         const firstStep = steps[0]!;
         if (firstStep.method === "invoke") {
           const unwrappedRoot = unwrapJavaScriptExpression(root).node;
@@ -1567,6 +1585,7 @@ export const createSupabaseSdkScan = (
           }
         }
 
+        // Pattern 2: client.storage.from("<bucket>").<storageMethod>(...)
         if (firstStep.method === "from") {
           const unwrappedRoot = unwrapJavaScriptExpression(root).node;
           if (
@@ -1657,12 +1676,14 @@ export const createSupabaseSdkScan = (
           }
         }
 
+        // Optional leading .schema("<schema>")
         const offset = firstStep.method === "schema" ? 1 : 0;
         const entry = steps[offset];
         if (entry === undefined) continue;
         const resolution = resolveReceiver(root);
         if (resolution.foreign) continue;
 
+        // Pattern 3: client[.schema(...)].from("<table>").select/.insert/.update/.upsert/.delete(...)
         if (entry.method === "from") {
           const table = resolveLiteralString(entry.call.arguments[0], index);
           if (table === undefined || !VALID_IDENTIFIER_TARGET.test(table))
@@ -1761,6 +1782,7 @@ export const createSupabaseSdkScan = (
           continue;
         }
 
+        // Pattern 4: client[.schema(...)].rpc("<fn>", { ... }, { get?, head? })
         if (entry.method === "rpc") {
           const fnName = resolveLiteralString(entry.call.arguments[0], index);
           if (fnName === undefined || !VALID_IDENTIFIER_TARGET.test(fnName))

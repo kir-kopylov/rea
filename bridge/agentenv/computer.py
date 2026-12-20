@@ -72,6 +72,7 @@ def main(argv: list[str]) -> int:
     signal_requested = False
 
     def request_stop(*_) -> None:
+        # Python can run a handler while this thread owns the EOF event's lock.
         nonlocal signal_requested
         signal_requested = True
 

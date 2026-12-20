@@ -42,6 +42,7 @@ export const localVariableSchema = z
       ),
   })
   .strict();
+/** Provider-neutral procedure metadata, including exact body ranges. */
 export const procedureInfoSchema = z.object({
   name: z.string(),
   symbol: nativeSymbolMetadataSchema.nullable().exactOptional(),

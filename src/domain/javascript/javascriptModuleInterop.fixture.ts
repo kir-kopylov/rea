@@ -1,3 +1,5 @@
+// Rolldown runtime from the public T3 Code nightly 20261011.2967 main.cjs.
+// The input is inert source: none of these helpers or Electron APIs is executed.
 export const ROLLDOWN_MODULE_INTEROP = `
 var __create = Object.create;
 var __defProp = Object.defineProperty;

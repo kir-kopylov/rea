@@ -4,6 +4,7 @@ import {
   type WindowsNativeLoadResult,
 } from "../windows/WindowsNativeLoader.js";
 
+/** Windows controls are proven by the packaged native boundary, not POSIX flags. */
 export type WindowsNativeCapability =
   | {
       readonly available: true;
@@ -26,12 +27,14 @@ export type WindowsNativeCapability =
       readonly remediation: string;
     };
 
+/** Security controls required before REA may claim Windows isolation. */
 export interface WindowsNativeCapabilitySet {
   readonly job_object_process_ownership: WindowsNativeCapability;
   readonly private_runtime_dacl: WindowsNativeCapability;
   readonly reparse_safe_path_admission: WindowsNativeCapability;
 }
 
+/** One readiness observation, shared by diagnostics and security controls. */
 export type WindowsNativeReadiness =
   | { readonly available: true }
   | {
@@ -50,6 +53,7 @@ export type WindowsNativeReadiness =
       readonly proof: "not-proven" | "not-applicable";
     };
 
+/** Interpret the loader's tagged failure without guessing from OS error text. */
 export const inspectWindowsNativeReadiness = (
   platform: NodeJS.Platform,
   observation?: WindowsNativeLoadResult,
@@ -82,6 +86,10 @@ export const inspectWindowsNativeReadiness = (
   };
 };
 
+/**
+ * Describe native Windows controls without inferring them from taskkill,
+ * chmod, symlink creation, or a numeric POSIX open flag.
+ */
 export const windowsNativeCapabilities = (
   platform: NodeJS.Platform,
   readiness: WindowsNativeReadiness = inspectWindowsNativeReadiness(platform),

@@ -1,3 +1,4 @@
+/** Raw slices around the program, plus the host's interpretation. */
 export const DESKTOP_LAUNCH_CASES: readonly {
   name: string;
   prefix: string;

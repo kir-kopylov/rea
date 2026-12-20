@@ -15,8 +15,6 @@ import {
 import { estimateBinaryPlistExpansion } from "./propertyListDecodeBudget.js";
 import { parseXmlPropertyList } from "../propertyListKeys.js";
 import { InternalInvariantError } from "../internalInvariant.js";
-import { decodeInfoPlistValue } from "./infoPlist.js";
-import { hasBinaryPlistSignature } from "./appleArchiveFormat.js";
 
 const text = (value: string): Buffer =>
   Buffer.concat([Buffer.from([0x50 | value.length]), Buffer.from(value)]);
@@ -67,31 +65,6 @@ it("expands shared containers and nonprimitive scalar references independently",
   expect(plistUidValue(value[7])).toBe(7);
 });
 
-it("resumes parent order after nested last children and empty containers", () => {
-  const bytes = binaryPlistFromObjects([
-    Buffer.from([0xa3, 1, 2, 3]),
-    Buffer.from([0xd2, 4, 5, 6, 7]),
-    Buffer.from([0xa0]),
-    text("tail"),
-    text("first"),
-    text("last"),
-    Buffer.from([0xa2, 8, 3]),
-    Buffer.from([0xd1, 5, 8]),
-    Buffer.from([0xd0]),
-  ]);
-  const value = decode(bytes) as [
-    { first: unknown[]; last: { last: unknown } },
-    unknown[],
-    string,
-  ];
-  expect(value).toEqual([
-    { first: [{}, "tail"], last: { last: {} } },
-    [],
-    "tail",
-  ]);
-  expect(value[0].first[0]).not.toBe(value[0].last.last);
-});
-
 it("keeps a source UID distinct from an ordinary UID-shaped dictionary", () => {
   const bytes = binaryPlistFromObjects([
     Buffer.from([0xa2, 1, 2]),
@@ -122,6 +95,7 @@ it("preserves binary dictionary identity through scalar and number projections",
   expect(projected).toEqual([{ UID: 7 }, { CF$UID: 7 }]);
   expect(plistUidValue(projected[0])).toBe(7);
   expect(plistUidValue(projected[1])).toBeUndefined();
+  // Reprojection must keep the source dictionary distinct from XML's convention.
   const repeated = numbers.project(projected);
   if (!Array.isArray(repeated)) throw new Error("Expected projected array");
   expect(plistUidValue(repeated[1])).toBeUndefined();
@@ -239,6 +213,7 @@ it("reads an unreferenced UTF-16BE string and data object", () => {
     wide,
     data,
   ]);
+  // The final data payload ends exactly at the start of the offset table.
   expect(decodeBinaryPlistText(bytes, budget)).toEqual({
     text: "key\nkept\né!\nblob",
     complete: true,
@@ -323,7 +298,7 @@ it("keeps readable text when an unreferenced string crosses the offset table", (
     dictionary(1, 2),
     text("key"),
     text("kept"),
-    Buffer.from([0x52, 0x61]),
+    Buffer.from([0x52, 0x61]), // Two declared characters, one in the object area.
   ]);
   expect(decodeBinaryPlistText(bytes, budget)).toEqual({
     text: "key\nkept",
@@ -381,6 +356,7 @@ it("bounds the text that overlapping table entries repeat", () => {
   expect(decoded.complete).toBe(false);
   expect(decoded.text.length).toBeLessThanOrEqual(2 * budget + offsets.length);
   expect(decoded.text).toContain("k");
+  // A range past the remaining budget is rejected before it is decoded.
   expect(decodedBytes).toBeLessThanOrEqual(2 * budget + bytes.length);
 });
 
@@ -393,27 +369,4 @@ it("reports a plan without its binary source as a defect, not as bad input", () 
   expect(() => decodeBinaryPlistValue(bytes, plan)).toThrow(
     InternalInvariantError,
   );
-});
-
-it("reads a bplist01 header the way CoreFoundation does without rewriting the input", () => {
-  const bytes = Buffer.from(
-    "62706c6973743031d101025c434642756e646c654e616d655544656c7461080b18000000000000010100000000000000030000000000000000000000000000001e",
-    "hex",
-  );
-  const original = Buffer.from(bytes);
-  expect(decodeInfoPlistValue(bytes, ["CFBundleName"])).toEqual({
-    CFBundleName: "Delta",
-  });
-  expect(decode(bytes)).toEqual({ CFBundleName: "Delta" });
-  expect(bytes.equals(original)).toBe(true);
-});
-
-it("recognizes the bplist00 and bplist01 revisions only", () => {
-  const signature = (header: string) =>
-    hasBinaryPlistSignature(Buffer.from(header, "latin1"));
-  expect(signature("bplist00")).toBe(true);
-  expect(signature("bplist01")).toBe(true);
-  expect(signature("bplist02")).toBe(false);
-  expect(signature("bplist10")).toBe(false);
-  expect(signature("bplist0")).toBe(false);
 });

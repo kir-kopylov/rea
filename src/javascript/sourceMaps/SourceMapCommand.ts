@@ -10,7 +10,6 @@ import {
   type SourceMapLimits,
 } from "../../domain/sourceMapLimits.js";
 import { randomUUID } from "node:crypto";
-import { addAbortListener } from "node:events";
 import { unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -69,17 +68,21 @@ import { errorMessage } from "../../kernel/errorMessage.js";
 
 const OPERATION = "trace_web_source_location";
 const PROVIDER = "source-map-decoder";
+/** Launcher seam retains the actual codec protocol and ownership supervisor. */
 export type SourceMapCodecLauncher = (
   options: OwnedProviderProcessSpawnOptions,
 ) => Promise<SpawnedOwnedProviderProcess>;
+/** Runtime implementations establish privacy before returning an owned directory. */
 export interface SourceMapCodecRuntime {
   readonly path: string;
   close(): Promise<void>;
 }
+/** Replaceable acquisition boundaries for an owned codec operation. */
 export interface SourceMapDecoderDependencies {
   readonly launcher?: SourceMapCodecLauncher;
   readonly createRuntime?: () => Promise<SourceMapCodecRuntime>;
   readonly environment?: Readonly<NodeJS.ProcessEnv>;
+  /** Prepare host inspection outside the codec deadline, using its typed cancellation outcome. */
   readonly prepareOwnership?: (signal?: AbortSignal) => Promise<void>;
 }
 
@@ -91,6 +94,7 @@ export interface SourceMapCleanupOwner {
   close(): Promise<ProviderCleanupError | undefined>;
 }
 
+/** The caller retains retry authority independently of the returned error. */
 export interface SourceMapCleanupRetention {
   owner?: SourceMapCleanupOwner | undefined;
 }
@@ -123,6 +127,7 @@ export class SourceMapCleanupFailure extends ProviderCleanupError {
   }
 }
 
+/** Interpret a trusted codec reply, then release its process and private root. */
 export const runSourceMapCommand = async (
   request: string,
   path: string,
@@ -256,6 +261,7 @@ export const runSourceMapCommand = async (
       );
 };
 
+/** Keep the exact Darwin helper owner available after failed preparation cleanup. */
 class PreparationCleanup implements SourceMapCleanupOwner {
   constructor(
     readonly preparation: DarwinProcessOwnershipInspectionError,
@@ -307,11 +313,12 @@ class OwnedCodec implements SourceMapCleanupOwner {
     this.#resolveReply = resolve;
   });
   #requestPath: string | undefined;
+  /** Reported by every close failure until a later close releases the codec. */
   #cleanupRelease: AnalysisCleanupRelease | undefined;
   #outcome: CodecOutcome | undefined;
   #drainStop: CodecPhysicalObservation | undefined;
   readonly #wakeController = new AbortController();
-  #abortSubscription: Disposable | undefined;
+  readonly #onInterruption: () => void;
   constructor(
     readonly path: string,
     readonly dependencies: SourceMapDecoderDependencies,
@@ -320,16 +327,17 @@ class OwnedCodec implements SourceMapCleanupOwner {
     readonly limits: SourceMapLimits,
     readonly persistent: boolean,
   ) {
+    this.#onInterruption = () => this.#observeInterruption();
     if (deadline.signal.aborted) this.#observeInterruption();
     else
-      this.#abortSubscription = addAbortListener(deadline.signal, () =>
-        this.#observeInterruption(),
-      );
+      deadline.signal.addEventListener("abort", this.#onInterruption, {
+        once: true,
+      });
   }
 
+  /** Stop recording event order after an outcome has been selected. */
   dispose(): void {
-    this.#abortSubscription?.[Symbol.dispose]();
-    this.#abortSubscription = undefined;
+    this.deadline.signal.removeEventListener("abort", this.#onInterruption);
   }
 
   canReuse(limits: SourceMapLimits): boolean {
@@ -432,6 +440,7 @@ class OwnedCodec implements SourceMapCleanupOwner {
     } catch (cause: unknown) {
       this.#observeInterruption();
       if (this.#outcome?.kind === "timeout") return err(this.failure(cause));
+      // Only the process owner can say the rejection was caused by cancellation.
       return err(
         isProcessOwnershipInspectionCancellation(cause)
           ? cancelledBy(OPERATION, carriedReason(cause.reason))
@@ -534,6 +543,7 @@ class OwnedCodec implements SourceMapCleanupOwner {
     }
     this.check();
     const snapshot = supervisor.snapshot();
+    // No partial codec result exists; a reached limit fails the whole trace.
     if (snapshot.memoryLimitReached === true)
       throw this.#memoryLimitFailure(snapshot);
     return snapshot.stdout.text;
@@ -750,6 +760,7 @@ class OwnedCodec implements SourceMapCleanupOwner {
     );
   }
 
+  /** Current ownership, independent of historical cleanup diagnostics. */
   get cleanupResources(): readonly string[] {
     return [
       ...(this.#supervisor === undefined ? [] : [this.#runId]),

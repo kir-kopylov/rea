@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 
+/** Compare public searches and composed traces with their provider inventory rows. */
 export async function verifyGhidraSearchFacts(
   call,
   { strings, procedures, entryAddress },

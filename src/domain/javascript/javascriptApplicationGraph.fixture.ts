@@ -15,6 +15,7 @@ export const APPLICATION_GRAPH_DIGESTS = {
   capture: "4".repeat(64),
 } as const;
 
+/** Coverage block asserting nothing was truncated or omitted. */
 export const completeCoverage = {
   status: "complete",
   truncated: false,
@@ -152,6 +153,7 @@ export const canonicalModuleNode = (
     artifactEvidence(artifactSha, path),
   );
 
+/** Build a complete graph whose root is the first authored module. */
 export const canonicalModuleGraphFixture = <Name extends string>(
   artifactSha: string,
   names: readonly [Name, ...Name[]],
@@ -448,6 +450,7 @@ const buildEdges = (nodes: FixtureNode[]) => {
   ];
 };
 
+/** Build a synthetic cross-layer Electron graph without proprietary artifacts. */
 export const buildSyntheticJavaScriptApplicationGraph =
   (): JavaScriptApplicationGraph => {
     const nodes = [
@@ -472,6 +475,7 @@ export const buildSyntheticJavaScriptApplicationGraph =
     });
   };
 
+/** Find the fixture node carrying an observation with the given label. */
 export const nodeByLabel = (
   graph: JavaScriptApplicationGraph,
   label: string,
@@ -483,6 +487,7 @@ export const nodeByLabel = (
   return node;
 };
 
+/** Return the first value, failing loudly when a fixture is empty. */
 export const firstOf = <Value>(
   values: readonly Value[],
   label: string,
@@ -492,6 +497,7 @@ export const firstOf = <Value>(
   return value;
 };
 
+/** Shared fixture helper. */
 export const graphForNode = (
   node: ApplicationNode,
 ): JavaScriptApplicationGraph =>
@@ -504,6 +510,7 @@ export const graphForNode = (
     limitations: [],
   });
 
+/** Shared fixture helper. */
 export const unknownEvidence = (
   limitations: string[] = ["The extractor could not classify this fact."],
 ): ApplicationGraphEvidence => ({
@@ -536,6 +543,7 @@ export const unknownEvidence = (
   evidence_ids: [],
 });
 
+/** Shared fixture helper. */
 export const contentNode = (
   evidence: ApplicationGraphEvidence,
   properties: Record<string, unknown> = {},

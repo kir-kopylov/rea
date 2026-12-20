@@ -6,12 +6,14 @@ import type {
   UnverifiedProcessCapture,
 } from "./processCapture.js";
 
+/** Project normalized PTY facts without source text used only for audit. */
 export const comparableTerminalFrame = (frame: TerminalFrame) => ({
   sequence: frame.sequence,
   at_ms: frame.at_ms,
   data: frame.data,
 });
 
+/** Process-capture observation families shared by live drivers and trace assertions. */
 export const processObservationSourceSchema = z.enum([
   "terminal_raw",
   "terminal_rendered",
@@ -24,6 +26,7 @@ export type ProcessObservationSource = z.infer<
   typeof processObservationSourceSchema
 >;
 
+/** Stable raw-record location within one Process Capture observation journal. */
 export const processObservationLocationSchema = z.strictObject({
   collection: z.enum([
     "frames",
@@ -40,6 +43,7 @@ export type ProcessObservationLocation = z.infer<
   typeof processObservationLocationSchema
 >;
 
+/** Provider-neutral event projected into an offline trace assertion. */
 export interface ProcessObservation {
   readonly event_id: string;
   readonly source: ProcessObservationSource;
@@ -51,6 +55,7 @@ export interface ProcessObservation {
   readonly payload: JsonValue;
 }
 
+/** Remove only explicitly declared top-level volatile fields before matching. */
 export const comparableProcessObservationPayload = (
   value: unknown,
   ignoredFields: readonly string[] = [],
@@ -83,6 +88,7 @@ const atMilliseconds = (value: unknown): number | null => {
 const isSafeMillisecond = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value);
 
+/** Derive the stable capture-local identity for one normalized observation. */
 export const processObservationSubject = (
   source: ProcessObservationSource,
   value: unknown,
@@ -158,6 +164,7 @@ const projectedRecord = (
   };
 };
 
+/** Project one validated capture-journal reference into the shared observation shape. */
 export const projectProcessObservation = (
   capture: UnverifiedProcessCapture,
   location: ProcessObservationLocation,

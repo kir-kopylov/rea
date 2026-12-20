@@ -1,3 +1,4 @@
+/* Cross-compiled for inspection only; never load or execute these images. */
 static void local_ctor(void) {}
 void defined_ctor(void) {}
 extern void external_ctor(void);

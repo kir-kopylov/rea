@@ -52,6 +52,7 @@ const pause = (step_id) => ({
   duration_ms: 1100,
 });
 
+/** A recording that writes two scratch items and reads each write back at once, as an environment needs. */
 const writeSession = (executable, origin) =>
   browserScenarioSchema.parse({
     browser: { mode: "launch", executable_path: executable },
@@ -109,6 +110,7 @@ const writeSession = (executable, origin) =>
     },
   });
 
+/** Run the CLI under the owner, which stops it and every browser it launched on timeout or failure. */
 const cliOf = (commands, entrypoint) => async (args, maxBuffer) =>
   (
     await commands.exec(process.execPath, [entrypoint, ...args, "--json"], {
@@ -138,6 +140,7 @@ const captureOf = async (cli, scenario, maxBuffer) => {
   };
 };
 
+/** Every request step completed and sent exactly its own request. */
 const assertRequestsAttributed = (scenario, capture) => {
   const steps = capture.steps.filter(
     (step) => step.step_id !== "scenario_start",
@@ -164,7 +167,9 @@ const assertRequestsAttributed = (scenario, capture) => {
   });
 };
 
+/** The CSRF cookie and stored token reached the server but no record keeps them. */
 const assertPageValuesRedacted = (evidence, capture) => {
+  // Bodies are base64 in the Evidence, so decode them before looking for the values.
   const contents = capture.events.items.filter(
     (event) => event.kind === "network-content",
   );
@@ -200,6 +205,7 @@ const assertPageValuesRedacted = (evidence, capture) => {
   );
 };
 
+/** A status outside expected_status fails the step and cancels the rest; a redirect to another origin is not followed. */
 const assertUnexpectedStatusFails = async (cli, scenario, site) => {
   const failing = browserScenarioSchema.parse({
     ...scenario,
@@ -272,6 +278,8 @@ const assertQueuedWritesStopped = async (executable, site) => {
       });
       const secrets = BrowserScenarioSecrets.resolve(scenario, {});
       if (!secrets.ok) throw secrets.error;
+      // A preceding evaluation monopolizes the page thread while Node can
+      // still cancel. Its protocol request is queued before the request step.
       const busy = page.evaluate(() => {
         const until = Date.now() + 300;
         while (Date.now() < until) {}
@@ -310,6 +318,12 @@ const assertQueuedWritesStopped = async (executable, site) => {
   }
 };
 
+/**
+ * Record a write session through request steps in a real browser, then build
+ * an environment from it: every request lands in its own step, the page's
+ * CSRF cookie and stored token authenticate the writes and never reach the
+ * Evidence, and the build serves the recorded writes.
+ */
 export async function verifyBrowserRequestSteps(
   executable,
   entrypoint = fileURLToPath(new URL("../rea.mjs", import.meta.url)),
@@ -371,6 +385,7 @@ export async function verifyBrowserRequestSteps(
       queued_writes_refused: 2,
     };
   };
+  // The owner stops its commands' processes before removing the root; a failed stop keeps the root and is reported.
   return withVerifierCleanup(proof, [
     () => (commands === undefined ? root?.close() : commands.close()),
     () => site.close(),

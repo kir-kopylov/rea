@@ -1,3 +1,4 @@
+/** Verify that an unknown --provider is rejected by the packaged CLI. */
 export async function verifyUnknownProvider({ commands, cli, environment }) {
   const unknownProviderExecution = await commands.runWithStatus(
     cli,

@@ -34,6 +34,7 @@ import {
   semanticArrayPatternCanResumeAfterClose,
 } from "./javascriptSemanticReferenceSources.js";
 
+/** Recover bounded static property reads, writes, spreads, and destructuring. */
 export const collectJavaScriptSemanticObjects = (
   program: t.Program,
   state: JavaScriptSemanticAnalysisState,
@@ -141,6 +142,8 @@ const collectMember = (
   context: ObjectCollectionContext,
 ): void => {
   const { state, output } = context;
+  // A chain is one property access; retaining every prefix duplicates work and
+  // would make full paths quadratic in deeply nested producer expressions.
   if (
     (t.isMemberExpression(parent) || t.isOptionalMemberExpression(parent)) &&
     parent.object === node
@@ -184,6 +187,7 @@ const collectMember = (
   );
 };
 
+/** Distinguish null from undefined because only undefined selects a default. */
 const destructuringNullishKind = (
   expression: t.Node,
   state: JavaScriptSemanticAnalysisState,
@@ -231,6 +235,8 @@ const collectDestructuring = (
   let ownSlot = sourcePresence?.read;
   let assignmentBlocked = false;
   let abrupt = false;
+  // A null path keeps a target in evaluation order without emitting an
+  // operation for a source slot we cannot identify.
   const pending: (
     | {
         readonly pattern: t.Node | undefined;
@@ -264,6 +270,8 @@ const collectDestructuring = (
       (next.lookup === "own" && selected === undefined)
     )
       ownSlot = undefined;
+    // Elision still advances the iterator and can read a property. It
+    // contributes no binding once the shared slot check has run.
     if (next.pattern === undefined) continue;
     const occurrence = unwrapJavaScriptExpression(next.pattern).node;
     const hasDefault = t.isAssignmentPattern(occurrence);
@@ -271,6 +279,7 @@ const collectDestructuring = (
       ? unwrapJavaScriptExpression(occurrence.left).node
       : occurrence;
     const plainObjectPath = next.plainObjectPath === true && !hasDefault;
+    // A bounded evaluation can prove the original data slot nullish.
     const nullish =
       selected !== undefined &&
       (t.isObjectPattern(pattern) || t.isArrayPattern(pattern))
@@ -302,6 +311,7 @@ const collectDestructuring = (
       continue;
     }
     if (t.isObjectPattern(pattern)) {
+      // Later siblings require the nested receiver check to complete.
       if (
         ownSlot !== sourcePresence?.read ||
         (pattern !== root &&
@@ -326,6 +336,8 @@ const collectDestructuring = (
           });
           continue;
         }
+        // Computing a known key with effects (for example, void call())
+        // can still invalidate the source slots before the property lookup.
         const ownLookup =
           !prop.computed ||
           t.isPureish(unwrapJavaScriptExpression(prop.key).node);
@@ -355,6 +367,8 @@ const collectDestructuring = (
                 pattern,
               )
             : undefined;
+        // Resume only after all inner bindings retained their proof and the
+        // native close cannot run a hook. Assignment targets can still throw.
         if (ownSlot !== undefined)
           pending.push(
             parentRead !== undefined &&

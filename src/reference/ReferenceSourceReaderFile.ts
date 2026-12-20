@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import { sameFileStatStamp } from "../filesystem/FileStatStamp.js";
 import { regularFileCancellation } from "../filesystem/OwnedRegularFile.js";
 import type { BigIntStats } from "node:fs";
@@ -19,7 +18,10 @@ import {
   filesystemFailureDetail,
   safeSize,
 } from "./ReferenceSourceReaderErrors.js";
-import { validateDirectory } from "./ReferenceSourceReaderValidate.js";
+import {
+  isAborted,
+  validateDirectory,
+} from "./ReferenceSourceReaderValidate.js";
 import type { ReferenceSourceEntry } from "./ReferenceSourceReaderTypes.js";
 import type { StableFileRequest } from "./ReferenceSourceReaderTraversal.js";
 
@@ -82,6 +84,7 @@ const prepareFileRead = async (
   return { status: "ready", before };
 };
 
+/** Read a stable-size file through its borrowed descriptor; growth is a change. */
 export const readFileContents = async (request: {
   readonly handle: {
     read(
@@ -110,6 +113,7 @@ export const readFileContents = async (request: {
           total,
         ),
       };
+    // One extra byte detects growth without allocating a full chunk at EOF.
     const remaining = request.expectedSize - BigInt(total);
     const chunkBytes =
       remaining >= BigInt(READ_CHUNK_BYTES)

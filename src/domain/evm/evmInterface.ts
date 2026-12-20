@@ -11,6 +11,7 @@ import {
   resolveProducerLimits,
 } from "../producerResourceLimits.js";
 
+/** EVM advertises only producer controls it actually enforces. */
 export const evmProducerLimitsSchema = producerResourceLimitsSchema.omit({
   command_timeout_ms: true,
 });
@@ -35,6 +36,7 @@ export const selectedEvmProducerLimits = (
   );
 export type EvmProducerLimits = ReturnType<typeof selectedEvmProducerLimits>;
 
+/** Recover the exact producer budget; inherited OS restrictions remain external. */
 export const evmProducerLimitRecovery = (
   limits: EvmProducerLimits,
   field: keyof EvmProducerLimits,
@@ -43,8 +45,10 @@ export const evmProducerLimitRecovery = (
 
 const byteOffset = z.int().nonnegative();
 const sha256 = z.string().regex(/^[a-f0-9]{64}$/);
+/** Owned EVMole worker deadline. Omission keeps this value. */
 export const DEFAULT_EVM_TIMEOUT_MS = 30_000;
 
+/** Select the carrier representation explicitly; no RPC or deployed-contract lookup is implied. */
 export const inspectEvmInterfaceInputSchema = z.strictObject({
   path: absoluteLocalPathStringSchema.describe(
     "Absolute path to caller-selected local bytecode carrier",
@@ -66,6 +70,7 @@ export const inspectEvmInterfaceInputSchema = z.strictObject({
     ),
 });
 
+/** Recovered interface candidates are inferences, independently of observed byte identity. */
 export const evmInterfaceSchema = z
   .strictObject({
     artifact: z.strictObject({

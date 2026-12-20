@@ -2,6 +2,7 @@ import type * as t from "@babel/types";
 import type { JavaScriptModuleOrigin } from "./javascriptSemanticIr.js";
 import type { JavaScriptSemanticAnalysisState } from "./javascriptSemanticState.js";
 
+/** An unshadowed literal require and the member path selected from its result. */
 export interface JavaScriptRequireOrigin {
   readonly origin: JavaScriptModuleOrigin;
   readonly call: t.CallExpression | t.OptionalCallExpression;
@@ -25,6 +26,11 @@ type RequireLoaderReader = (
   factoryBindingIds: ReadonlySet<string>,
 ) => JavaScriptRequireLoaderFact;
 
+/**
+ * Require-origin queries are owned by javascriptSemanticRequireOrigin.ts, which
+ * also depends on evaluation. Lower layers read them through this slot so the
+ * import edge stays one way. The owner assigns both readers when it loads.
+ */
 export const semanticRequireOriginReaders: {
   origin: RequireOriginReader | undefined;
   candidate: RequireOriginReader | undefined;
@@ -34,6 +40,7 @@ export const semanticRequireOriginReaders: {
 export const readSemanticRequireOrigin: RequireOriginReader = (node, state) =>
   semanticRequireOriginReaders.origin?.(node, state);
 
+/** Includes conditional requests whose unbound wrapper is not established. */
 export const readSemanticRequireOriginCandidate: RequireOriginReader = (
   node,
   state,

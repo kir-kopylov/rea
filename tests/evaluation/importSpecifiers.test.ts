@@ -7,6 +7,7 @@ import {
   readImportSpecifiers,
 } from "../../scripts/lib/import-specifiers.mjs";
 
+// Convert only compiler options; this does not discover or compile the project.
 const configuration = ts.readConfigFile(
   fileURLToPath(new URL("../../tsconfig.json", import.meta.url)),
   ts.sys.readFile.bind(ts.sys),
@@ -87,6 +88,7 @@ import "node:fs";
     expect(compilerOptions.options.verbatimModuleSyntax).toBe(true);
     const emitted = ts.transpileModule(source, {
       compilerOptions: compilerOptions.options,
+      // NodeNext emits import-equals through createRequire in an ESM file.
       fileName: fileURLToPath(new URL("./import-owner.mts", import.meta.url)),
       reportDiagnostics: true,
     });

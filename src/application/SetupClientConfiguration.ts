@@ -444,6 +444,8 @@ const persistClientConfiguration = async ({
       clientServerPath(parsed, PRODUCT_IDENTITY.mcpServerKey),
       ...(legacyPath === undefined ? [] : [legacyPath]),
       ...(enableOmp ? [[OMP_DISABLED_SERVERS_KEY]] : []),
+      // Muse Code requires the numeric version at the root, so it is written with
+      // the registration rather than only living in the in-memory document.
       ...(parsed.dialect === "muse" ? [["schema_version"]] : []),
     ],
     { removeShadowedMembersAt: legacyPath === undefined ? [] : [legacyPath] },
@@ -1337,6 +1339,8 @@ const registrationCurrent = (
   desired: unknown,
 ): boolean =>
   parsed.requiresRewrite !== true &&
+  // Muse Code rejects a settings file without the required numeric version, so a
+  // document that lacks it is not current even when its server row already matches.
   (parsed.dialect !== "muse" ||
     typeof parsed.document.schema_version === "number") &&
   (parsed.dialect !== "dsh" || dshDocument(parsed.document).ready) &&

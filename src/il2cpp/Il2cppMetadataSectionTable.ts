@@ -9,6 +9,7 @@ interface SectionDeclaration<Name extends string = string> {
   readonly count: number | null;
 }
 
+/** Section table framing, after the owner of the header layout admits its extent. */
 export function readIl2cppSectionTable<Name extends string>(
   bytes: Buffer,
   names: readonly Name[],
@@ -44,6 +45,7 @@ type SectionIssue =
       readonly current: SectionDeclaration;
     };
 
+/** Shared geometry for counted and fixed tables. Layout-specific rules stay with their callers. */
 export const firstIl2cppSectionIssue = (
   sections: readonly SectionDeclaration[],
   headerBytes: number,
@@ -60,6 +62,7 @@ export const firstIl2cppSectionIssue = (
     if (section.size > 0 && section.offset < headerBytes)
       return { kind: "header", section };
   }
+  // Empty sections may share offsets with their neighbors.
   const occupied = sections
     .filter((section) => section.size > 0)
     .sort((a, b) => a.offset - b.offset);

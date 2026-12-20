@@ -4,6 +4,7 @@ import {
   binaryPlistUid,
 } from "./binaryPlistObjectTable.js";
 
+/** NSKeyedArchiver with a caller-sized UID for `$top.root`. */
 export const keyedArchiveUidBytes = (
   width = 3,
   uidValue = 0x010203n,

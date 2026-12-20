@@ -8,6 +8,7 @@ import {
   type GhidraExtensionResult,
 } from "./GhidraExtensions.js";
 
+/** Preserve unsupported recovery separately from malformed or failed producers. */
 export const ghidraExtensionFailure = (
   extensions: readonly GhidraExtension[],
   results: readonly GhidraExtensionResult[],

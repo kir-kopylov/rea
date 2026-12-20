@@ -28,21 +28,21 @@ const ending = (text: string, limit: number): string => {
 };
 
 const stderrEnding = (stderr: string): string => {
-  const text = stderr.trim();
-  let end = text.length;
+  const lines = stderr.trim().split("\n");
   const kept: string[] = [];
   let size = 0;
-  while (end > 0 && kept.length < STDERR_QUOTE.lines) {
-    const start = text.lastIndexOf("\n", end - 1) + 1;
-    const line = text.slice(start, end);
+  for (const line of lines.toReversed()) {
     const grown = size + line.length + 1;
-    if (kept.length > 0 && grown > STDERR_QUOTE.characters) break;
+    if (
+      kept.length === STDERR_QUOTE.lines ||
+      (kept.length > 0 && grown > STDERR_QUOTE.characters)
+    )
+      break;
     kept.unshift(line);
-    end = start - 1;
     size = grown;
   }
   const quoted = ending(kept.join("\n"), STDERR_QUOTE.characters);
-  return end > 0 ? `…\n${quoted}` : quoted;
+  return kept.length < lines.length ? `…\n${quoted}` : quoted;
 };
 
 const lastProgress = (progress: string | undefined): string | undefined => {

@@ -109,6 +109,7 @@ const wheelFailure = (
   );
 };
 
+/** Portable parser over one bounded, identity-checked regular file. */
 export class PythonWheelProvider {
   readonly identity = PYTHON_WHEEL_PROVIDER_IDENTITY;
   readonly #resources = new ArtifactResourceScope();

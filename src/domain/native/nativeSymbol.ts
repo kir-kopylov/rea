@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+/** Native producer facts about the exact reported symbol, independent of display spelling. */
 export const nativeSymbolMetadataSchema = z.object({
   primary: z.boolean(),
   dynamic: z.boolean(),
@@ -18,6 +19,7 @@ export const nativeSymbolOrigin = (
       ? "generated"
       : "named";
 
+/** Unknown origin never makes an arbitrary display label a cross-artifact identity. */
 export const hasStableNativeSymbol = (
   name: string,
   symbol: NativeSymbolMetadata | null | undefined,

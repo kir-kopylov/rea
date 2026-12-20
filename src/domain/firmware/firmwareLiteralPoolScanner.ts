@@ -61,6 +61,7 @@ const BASE_ACCESS_JSON_BYTES = 420;
 const BASE_REPORT_JSON_BYTES = 1024;
 const REPRESENTATION_YIELD_BYTES = 262_144;
 
+/** Validate caller-selected base_address and scan_offset alignment before or during scanning. */
 export const validateLiteralPoolAddressAlignment = (params: {
   readonly architecture: FirmwareLiteralPoolArchitecture;
   readonly baseAddressHex: string;
@@ -159,6 +160,7 @@ function* filterPoolSlotOverlapsSteps(
       confirmedPoolBytes.markWord(candidates.poolOffsetAt(i));
     }
   }
+  // Count surviving entries before materializing any Reference objects or strings.
   let retainedCount = 0;
   for (let i = 0; i < candidates.length; i += 1) {
     if (i > 0 && i % CANDIDATE_COOPERATIVE_STEP === 0) yield "step";
@@ -246,6 +248,11 @@ const classificationGroup = (
     regionKind: classified.regionKind,
   });
 
+/**
+ * Measure the UTF-8 bytes of the access rows and anomalies a collection pass
+ * would emit, plus an upper bound for each peripheral group they form. Name
+ * byte lengths are computed once per name, not once per access.
+ */
 function* measureRepresentationBytesSteps(
   context: CandidateScanContext,
 ): Generator<"step", number, void> {
@@ -424,6 +431,7 @@ const buildScanLimitations = (params: {
   return limitations;
 };
 
+/** Cooperative generator disassembling PC-relative literal-pool loads and classifying MMIO constants. */
 export function* scanFirmwareLiteralPoolsSteps(
   options: ScanFirmwareLiteralPoolsOptions,
 ): Generator<
@@ -484,6 +492,7 @@ export function* scanFirmwareLiteralPoolsSteps(
     );
   }
   const collected = yield* collectAccessesSteps(context);
+  // The measured total already includes each group's upper bound.
   const peripheralGroups = buildMmioPeripheralGroups(
     collected.accesses,
     () => undefined,
@@ -539,6 +548,7 @@ export function* scanFirmwareLiteralPoolsSteps(
   });
 }
 
+/** Synchronous drain of `scanFirmwareLiteralPoolsSteps` for callers without an event loop. */
 export const scanFirmwareLiteralPools = (
   options: ScanFirmwareLiteralPoolsOptions,
 ): Result<FirmwareMmioReport, FirmwareLiteralPoolScanError> => {

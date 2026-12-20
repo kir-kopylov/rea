@@ -20,18 +20,23 @@ const integer128 = (value: bigint): Buffer => {
 };
 
 const keyedIntegerArchivePrefix = (objectReferences: Buffer): Buffer[] => [
-  Buffer.from([0xd3, 1, 3, 4, 2, 8, 5]),
+  Buffer.from([0xd3, 1, 3, 4, 2, 8, 5]), // root dict: three key/value pairs
   binaryPlistAscii("$archiver"),
   binaryPlistAscii("NSKeyedArchiver"),
   binaryPlistAscii("$objects"),
   binaryPlistAscii("$top"),
-  Buffer.from([0xd1, 6, 7]),
+  Buffer.from([0xd1, 6, 7]), // $top.root -> UID 1
   binaryPlistAscii("root"),
   Buffer.from([0x80, 1]), // UID 1
-  objectReferences,
+  objectReferences, // $objects refs
   binaryPlistAscii("$null"),
 ];
 
+/**
+ * Minimal valid NSKeyedArchiver whose object-table entries 10 and 11 both
+ * point at one Int64 record, beside an unrelated Int64 sibling (entry 12).
+ * The shared record is encoded once; only its offset is listed twice.
+ */
 const sharedEntryArchiveBytes = (): Buffer => {
   const objects = [
     ...keyedIntegerArchivePrefix(Buffer.from([0xa4, 9, 10, 11, 12])),
@@ -44,6 +49,7 @@ const sharedEntryArchiveBytes = (): Buffer => {
     offsets.push(position);
     position += object.length;
   }
+  // Entries 10 and 11 share the first Int64 record; entry 12 is the sibling.
   const [shared, sibling] = [offsets[10] ?? 0, offsets[11] ?? 0];
   offsets.splice(11, 1, shared, sibling);
   const bytes = Buffer.concat([
@@ -67,6 +73,7 @@ export const keyedArchiveSharedEntryFixture = async () => {
   return archiveFixture(root, path, bytes);
 };
 
+/** Minimal valid NSKeyedArchiver with a 16-byte integer and an Int64 control. */
 const archiveBytes = (): Buffer =>
   binaryPlistFromObjects([
     ...keyedIntegerArchivePrefix(Buffer.from([0xa3, 9, 10, 11])),

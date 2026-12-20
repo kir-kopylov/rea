@@ -11,6 +11,7 @@ import { cliTest } from "../../support/cli/cliFixture.js";
 import { analysisRefusalRemediation } from "../../../src/domain/analysisRefusal.js";
 import type { FixedAllowanceKind } from "../../../src/domain/fixedAllowanceRemediation.js";
 
+/** Guidance for a 64 MiB plist ceiling, from the refusal's owning formatter. */
 const fixedCeilingRemediation = (name: string, kind: FixedAllowanceKind) =>
   analysisRefusalRemediation({
     kind: "fixed_ceiling",
@@ -34,6 +35,7 @@ const capturedDiagnostic = (value: unknown): string => {
   return `${stdout}\n${stderr}`;
 };
 
+/** An app bundle whose Contents holds a directory and a non-plist file. */
 const fixtureApp = async () => {
   const app = join(await createTestTempDirectory("rea-plist-fail-"), "A.app");
   const contents = join(app, "Contents");
@@ -88,6 +90,7 @@ describe.skipIf(process.platform !== "darwin")(
       },
     );
 
+    // Root bypasses file modes, so the denial is only observable otherwise.
     cliTest.skipIf(process.getuid?.() === 0)(
       "reports a permission denial instead of a malformed plist",
       async ({ cli, onTestFinished }) => {
@@ -141,6 +144,7 @@ describe.skipIf(process.platform !== "darwin")(
           },
           details: {
             operation: "inspect_plist",
+            // The message names the contract field; the CLI renders its flag.
             related_parameters: ["path"],
             related_cli_flags: { path: "--relative-path" },
             reason: expect.stringContaining(
@@ -247,6 +251,7 @@ describe.skipIf(process.platform !== "darwin")(
         const root = await createTestTempDirectory("rea-plist-target-input-");
         const path = join(root, "chosen.plist");
         await writeFile(path, source);
+        // The target alone selects the plist, so the target is what failed.
         const direct = await cli.run({
           arguments: ["inspect-plist", path, "--json"],
           environment,
@@ -400,6 +405,7 @@ describe.skipIf(process.platform !== "darwin")(
       async ({ cli }) => {
         const root = await createTestTempDirectory("rea-plist-decode-limit-");
         const path = join(root, "large.plist");
+        // The decode estimate exceeds 64 MiB below the 64 MiB input ceiling.
         const source = buildBinary({
           data: Buffer.alloc(22 * 1024 * 1024, 0x78),
         });

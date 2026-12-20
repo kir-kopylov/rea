@@ -255,6 +255,7 @@ it.each([
         version: process.versions.bun,
         node_compatibility_version: process.versions.node,
         v8_heap_limit_bytes: null,
+        // Windows enforces a Job Object commit limit in place of the heap flags.
         process_memory_limit_bytes:
           process.platform === "win32"
             ? (effectiveHeap + 512) * 1024 * 1024
@@ -674,6 +675,8 @@ it.each([true, false])(
         expect(memoryLimitBytes).toBe(
           expectedProcessMemoryLimitBytes ?? undefined,
         );
+        // Without a job limit any artifact runs the child; its handle reports
+        // the notification an owned Windows job records before exit.
         const spawned = await spawnOwnedProviderProcess({
           ...options,
           arguments: [
@@ -765,6 +768,7 @@ it("applies new maps and a reduced decode limit without relaunching the session 
     });
     expect(launcher).toHaveBeenCalledOnce();
 
+    // A refused request ends the session, so recovery starts a fresh codec.
     expect(await decoder.trace(next)).toEqual(second);
     expect(launcher).toHaveBeenCalledTimes(2);
   } finally {

@@ -35,6 +35,7 @@ cliTest.for(cases)(
       bytes.write("PE\0\0", 128, "binary");
       bytes = bytes.subarray(0, 132);
     }
+    // A recognized two-byte signature needs no PE COFF header to refuse it.
     if (format === "LE") bytes = bytes.subarray(0, 130);
     await writeFile(path, bytes);
     const mcp =
@@ -55,6 +56,7 @@ cliTest.for(cases)(
         error = parseMcpToolError(response).error;
       }
       expect(error).toMatchObject({
+        // Malformed bytes and unsupported layouts are both target refusals.
         code: "unsupported_target",
         category: "unsupported_target",
         retryable: false,

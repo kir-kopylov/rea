@@ -40,12 +40,14 @@ interface VariantPair {
   readonly discriminant: Discriminant;
 }
 
+/** Unique-only return-variant pairings plus every unpaired retained variant. */
 export interface JavaScriptExportShapePairing {
   readonly pairs: readonly VariantPair[];
   readonly unpairedLeft: readonly number[];
   readonly unpairedRight: readonly number[];
 }
 
+/** Pair variants only through reciprocal unique exact literal discriminants. */
 export const pairJavaScriptExportShapeVariants = (
   left: readonly Shape[],
   right: readonly Shape[],
@@ -84,6 +86,7 @@ interface ChangeBuildInput {
   readonly evidenceLinks: [string, string];
 }
 
+/** Build bounded-ready field and unpaired-variant changes before caller slicing. */
 export const buildJavaScriptExportShapeChanges = (
   input: ChangeBuildInput,
 ): JavaScriptExportShapeComparisonChange[] => {
@@ -127,6 +130,7 @@ export const buildJavaScriptExportShapeChanges = (
   return paired;
 };
 
+/** List observed property names per retained variant, including unknown values. */
 export const buildJavaScriptExportShapeInventories = (input: {
   readonly pairing: JavaScriptExportShapePairing;
   readonly leftShapes: readonly Shape[];
@@ -171,6 +175,7 @@ const inventoryFor = (
   })),
 });
 
+/** Report whether any retained shape lacks complete property coverage. */
 export const hasPartialJavaScriptExportPropertyCoverage = (
   shapes: readonly Shape[],
 ): boolean =>
@@ -198,6 +203,7 @@ const discriminantOccurrences = (
         discriminant,
         "JavaScript export shape comparison",
       );
+      // A repeated discriminant remains ambiguous, even within one variant.
       output.set(key, output.has(key) ? null : { discriminant, index });
     }
   });

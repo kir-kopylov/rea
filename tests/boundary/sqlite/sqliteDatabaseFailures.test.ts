@@ -160,6 +160,7 @@ it.each(["/selected.db", "./Database files/another.db"])(
         reported_limits: { javascript_heap_bytes: 256 * 1024 * 1024 },
         diagnostics: {
           selected_path: path,
+          // The runtime's report survives even when retention dropped it.
           runtime_exhaustion_report: {
             runtime: "v8",
             area: "heap",
@@ -192,6 +193,8 @@ it("does not infer cancellation from a later signal when cleanup carries no canc
   });
 });
 
+// A worker launch failure reaches the shared launch owner even though the
+// SQLite dialect describes no command reports.
 it.each([
   ["EAGAIN", "resource_constraint", { resource: "capacity" }],
   ["E2BIG", "resource_constraint", { resource: "transport" }],

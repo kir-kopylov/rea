@@ -67,6 +67,7 @@ it.each(
       if (bits === 64) encoded.writeBigUInt64LE(0n, noteSection + 32);
       else encoded.writeUInt32LE(0, noteSection + 20);
     }
+    // Engine metadata parsing also requires a program directory.
     const compressed = appendElfRanges(encoded, "program", [
       { type: 1, offset: 0, size: 0 },
     ]);
@@ -107,6 +108,8 @@ it.each(
 )(
   "keys shared $bits-bit note ranges by effective alignment (p_align $program, sh_addralign $section)",
   async ({ bits, program, section, reads }) => {
+    // 24-byte IDs pad identically at four and eight bytes, so only the range
+    // key decides whether the second declaration is read.
     const ids = ["11".repeat(24), "22".repeat(24)];
     const image = elfNoteFixture({
       bits,
@@ -133,6 +136,7 @@ it.each(
         candidates: ids,
         failures: [],
       });
+      // Header prefix, both tables, then one read per distinct note range.
       expect(read.mock.calls.length).toBe(reads);
     } finally {
       await file.close();

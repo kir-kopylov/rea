@@ -79,19 +79,7 @@ export interface StateIndex {
   readonly incompleteThrough: readonly number[];
 }
 
-export const indexState = (
-  capture: DesktopApplicationCapture,
-  selectedPaths?: readonly string[],
-): StateIndex => {
-  const relatedPaths =
-    selectedPaths === undefined
-      ? undefined
-      : new Set(
-          selectedPaths.flatMap((path) => [
-            path,
-            ...SQLITE_SIDECARS.map(({ suffix }) => `${path}${suffix}`),
-          ]),
-        );
+export const indexState = (capture: DesktopApplicationCapture): StateIndex => {
   const changes = new Map<
     string,
     { readonly index: number; readonly change: DesktopStateChange }[]
@@ -100,8 +88,7 @@ export const indexState = (
   let lastIncomplete = -1;
   capture.state.checkpoints.forEach((checkpoint, position) => {
     for (const change of checkpoint.changes)
-      if (relatedPaths === undefined || relatedPaths.has(change.path))
-        appendToMapList(changes, change.path, { index: position, change });
+      appendToMapList(changes, change.path, { index: position, change });
     if (
       checkpoint.truncated ||
       checkpoint.unreadable_directories > 0 ||
@@ -112,10 +99,6 @@ export const indexState = (
     incompleteThrough.push(lastIncomplete);
   });
   const first = capture.state.checkpoints[0];
-  const baseline = new Map<string, string>();
-  for (const { path, sha256 } of first?.retained ?? [])
-    if (relatedPaths === undefined || relatedPaths.has(path))
-      baseline.set(path, sha256);
   const complete =
     first !== undefined &&
     !first.truncated &&
@@ -124,7 +107,9 @@ export const indexState = (
     capture.state.excluded !== undefined;
   return {
     changes,
-    baseline,
+    baseline: new Map(
+      (first?.retained ?? []).map((file) => [file.path, file.sha256]),
+    ),
     baselineNonFiles: new Map(
       capture.state.baseline_non_files.map(({ path, type }) => [path, type]),
     ),
@@ -250,16 +235,15 @@ export const pathVersions = (
   return versions;
 };
 
-const isFileChange = ({ change }: { readonly change: DesktopStateChange }) =>
-  change.before?.type === "file" || change.after?.type === "file";
-
-export const hasStatePath = (index: StateIndex, path: string): boolean =>
-  index.baseline.has(path) ||
-  index.changes.get(path)?.some(isFileChange) === true;
-
 export const statePaths = (index: StateIndex): readonly string[] => {
   const paths = new Set(index.baseline.keys());
   for (const [path, entries] of index.changes)
-    if (entries.some(isFileChange)) paths.add(path);
+    if (
+      entries.some(
+        ({ change }) =>
+          change.before?.type === "file" || change.after?.type === "file",
+      )
+    )
+      paths.add(path);
   return [...paths].sort();
 };

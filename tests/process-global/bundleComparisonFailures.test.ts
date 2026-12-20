@@ -32,13 +32,13 @@ import { createMcpSchemaValidation } from "../fixtures/mcpSchemaValidation.js";
 
 const unexpectedBundleFailure = new TypeError("bundle authentication failed");
 
-const injectBundleAuthenticationFailure = (failure: Error): void => {
-  const authenticate = vi
-    .spyOn(evidenceDomain, "authenticateParsedEvidence")
+const spyOnBundleParse = (failure: Error): void => {
+  const parser = vi
+    .spyOn(evidenceBundleDomain.evidenceBundleSchema, "parse")
     .mockImplementation(() => {
       throw failure;
     });
-  onTestFinished(() => authenticate.mockRestore());
+  onTestFinished(() => parser.mockRestore());
 };
 
 const validBundleFile = async (directory: string, name = "bundle.json") => {
@@ -96,6 +96,8 @@ it.each(["missing", "invalid", "cleanup"])(
     expect(owners.size).toBe(leftFailure === "cleanup" ? 2 : 1);
     expect([...owners].every((owner) => owner.handle.fd >= 0)).toBe(true);
 
+    // Retry the exact leases carried through the combined failure, rather than
+    // closing an independently reconstructed descriptor owner.
     close.mockRestore();
     const retry = async (cause: unknown): Promise<void> => {
       if (cause instanceof RetainedRegularFileCleanupFailure) {
@@ -141,7 +143,7 @@ it.each([
   },
 );
 
-it("propagates the original bundle authentication defect from read, comparison and write", async () => {
+it("propagates the original bundle parser defect from read, comparison and write", async () => {
   const directory = await createTestTempDirectory("rea-bundle-reader-failure-");
   const { bundle, path } = await validBundleFile(directory);
   const outputPath = join(directory, "output.json");
@@ -149,7 +151,7 @@ it("propagates the original bundle authentication defect from read, comparison a
   onTestFinished(async () => {
     await resources.close();
   });
-  injectBundleAuthenticationFailure(unexpectedBundleFailure);
+  spyOnBundleParse(unexpectedBundleFailure);
 
   await expect(readEvidenceBundle(path)).rejects.toBe(unexpectedBundleFailure);
   await expect(readImmutableEvidenceBundle(path)).rejects.toBe(
@@ -179,7 +181,7 @@ it("preserves unexpected bundle authentication failures through SDK import", asy
   );
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();
-  injectBundleAuthenticationFailure(failure);
+  spyOnBundleParse(failure);
   try {
     await server.connect(serverTransport);
     await client.connect(clientTransport);
@@ -220,7 +222,7 @@ it("preserves the session ledger when bundle authentication throws", async () =>
   });
   expect(session.recordEvidence(existing).ok).toBe(true);
   const before = session.exportEvidenceBundle();
-  injectBundleAuthenticationFailure(failure);
+  spyOnBundleParse(failure);
 
   expect(() => session.importEvidenceBundle(bundle)).toThrow(failure);
   expect(session.exportEvidenceBundle()).toEqual(before);
@@ -262,6 +264,8 @@ it.each([
         evidenceBundleDomain.createEvidenceBundle([]),
       ),
     );
+    // Reach output validation through the actual command, reader, authentication
+    // and comparison. This fault is generated output, not the caller's bundle.
     const output = vi
       .spyOn(bundleComparisonResultSchema, "parse")
       .mockImplementation(() => {
@@ -401,6 +405,8 @@ it.each([
         true,
       );
       const result = JSON.parse(stdout);
+      // A read which failed to complete its own cleanup remains a failed read;
+      // final cleanup resolves resource ownership rather than inventing data.
       expect(result).toMatchObject({ code: "execution_failure" });
       expect(result.details?.cleanup_incomplete).not.toBe(true);
       expect(await readdir(directory)).toEqual(["bundle.json"]);
@@ -598,6 +604,7 @@ it("reports an unconfirmed read cleanup after a completed comparison as cleanup_
   });
   if (result.ok) throw new Error("Expected an unconfirmed cleanup");
   expect(result.error.cleanupIncomplete).toBe(true);
+  // The completed comparison stays with the cleanup failure.
   expect(result.error.diagnostics).toMatchObject({
     completed_result: bundleComparison.compareBundles(bundle, bundle),
   });

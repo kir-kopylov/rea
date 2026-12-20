@@ -1,6 +1,6 @@
-function initializePercentDemo() {
-  let t = (message) => message;
+import { t } from "./i18n.js";
 
+function initializePercentDemo() {
   const demo = document.querySelector("[data-percent-demo]");
   if (demo === null) return;
   const display = demo.querySelector("[data-percent-display]");
@@ -49,23 +49,12 @@ function initializePercentDemo() {
       const key = button.getAttribute("data-percent-key");
       stage =
         key === "reset" ? "input" : key === "percent" ? "percent" : "result";
-      if (stage === "result" && document.activeElement === equals)
-        demo.querySelector('[data-percent-key="reset"]').focus();
       render();
     });
   });
   demo.querySelector(".percent-operation").hidden = false;
   demo.querySelector(".percent-controls").hidden = false;
   render();
-  import("./i18n.js").then(
-    ({ t: translate }) => {
-      t = translate;
-      render();
-    },
-    (cause) => {
-      console.error("Percent demo translation failed", cause);
-    },
-  );
 }
 
 function initializeHomeNavigation() {
@@ -74,16 +63,10 @@ function initializeHomeNavigation() {
   const currentLabel = menu.querySelector("[data-home-nav-current]");
   if (currentLabel === null) return;
   const entries = Array.from(menu.querySelectorAll('a[href^="#"]'))
-    .map((link) => {
-      const fragment = link.getAttribute("href").slice(1).split(":~:", 1)[0];
-      let target = document.getElementById(fragment);
-      if (target === null) {
-        try {
-          target = document.getElementById(decodeURIComponent(fragment));
-        } catch {}
-      }
-      return { link, target };
-    })
+    .map((link) => ({
+      link,
+      target: document.getElementById(link.getAttribute("href").slice(1)),
+    }))
     .filter((entry) => entry.target !== null);
   if (entries.length === 0) return;
 
@@ -117,22 +100,15 @@ function initializeHomeNavigation() {
       else entry.link.removeAttribute("aria-current");
     });
     currentLabel.textContent = current.link.textContent;
-    return current.link;
   };
-  const summary = menu.querySelector("summary");
   const updateLayout = () => {
     const nextSidebarLayout =
       window.getComputedStyle(menu).position === "fixed";
-    const summaryBecomesHidden =
-      nextSidebarLayout && !sidebarLayout && document.activeElement === summary;
     if (nextSidebarLayout !== sidebarLayout) {
       sidebarLayout = nextSidebarLayout;
-      if (!sidebarLayout && menu.contains(document.activeElement))
-        summary?.focus({ preventScroll: true });
       menu.open = sidebarLayout;
     }
-    const currentLink = updatePosition();
-    if (summaryBecomesHidden) currentLink.focus();
+    updatePosition();
   };
   let scheduled = false;
   const schedulePosition = () => {
@@ -143,34 +119,17 @@ function initializeHomeNavigation() {
       updateLayout();
     });
   };
-  const sameTabTarget = (link) => {
-    const target =
-      link.getAttribute("target") ||
-      document.querySelector("base[target]")?.target;
-    return (
-      !target || ["_self", "_top", "_parent"].includes(target.toLowerCase())
-    );
-  };
-  const isPlainClick = (event) =>
-    !event.defaultPrevented &&
-    sameTabTarget(event.currentTarget) &&
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey;
   entries.forEach(({ link, target }) => {
-    link.addEventListener("click", (event) => {
-      if (!isPlainClick(event)) return;
+    link.addEventListener("click", () => {
       if (!sidebarLayout) menu.open = false;
       const heading = target.querySelector("h2") ?? target;
-      if (heading.tabIndex < 0 && !heading.hasAttribute("tabindex"))
-        heading.setAttribute("tabindex", "-1");
+      heading.setAttribute("tabindex", "-1");
       window.requestAnimationFrame(() =>
         heading.focus({ preventScroll: true }),
       );
     });
   });
+  const summary = menu.querySelector("summary");
   const dismiss = () => {
     if (sidebarLayout || !menu.open) return false;
     menu.open = false;
@@ -179,37 +138,25 @@ function initializeHomeNavigation() {
   menu.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && dismiss()) summary?.focus();
   });
-  const dismissOutside = (event) => {
+  document.addEventListener("pointerdown", (event) => {
     if (!menu.contains(event.target)) dismiss();
-  };
-  document.addEventListener("pointerdown", dismissOutside);
-  document.addEventListener("focusin", dismissOutside);
+  });
   window.addEventListener("scroll", schedulePosition, { passive: true });
   window.addEventListener("resize", schedulePosition, { passive: true });
   window.addEventListener("hashchange", schedulePosition);
   window.addEventListener("load", schedulePosition);
-  document.addEventListener("toggle", schedulePosition, true);
   updateLayout();
-}
-
-function listenForMotionChanges(media, listener) {
-  if (typeof media.addEventListener === "function")
-    media.addEventListener("change", listener);
-  else media.addListener(listener);
 }
 
 function initializeShowcaseTabs() {
   const root = document.querySelector("[data-showcase-tabs]");
   if (root === null) return;
-  const tablist = root.querySelector('[role="tablist"]');
-  if (tablist === null) return;
-  const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+  const tabs = [...root.querySelectorAll('[role="tab"]')];
   const progress = root.querySelector(".showcase-progress");
   const still = window.matchMedia("(prefers-reduced-motion: reduce)");
   const duration = 7000;
   let current = 0;
   let animation = null;
-  let stoppedForInteraction = false;
 
   const select = (index, focus) => {
     current = (index + tabs.length) % tabs.length;
@@ -224,21 +171,13 @@ function initializeShowcaseTabs() {
   };
 
   const stop = () => {
-    if (animation === null) return;
-    animation.onfinish = null;
-    animation.cancel();
+    animation?.cancel();
     animation = null;
-  };
-
-  const stopForInteraction = () => {
-    stoppedForInteraction = true;
-    stop();
   };
 
   const play = () => {
     stop();
-    if (still.matches || stoppedForInteraction || document.hidden) return;
-    if (typeof progress?.animate !== "function") return;
+    if (still.matches) return;
     animation = progress.animate(
       [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
       { duration, easing: "linear" },
@@ -247,51 +186,33 @@ function initializeShowcaseTabs() {
       select(current + 1, false);
       play();
     };
-    if (root.matches(":hover")) animation.pause();
   };
 
   tabs.forEach((tab, index) => {
     tab.addEventListener("click", () => {
-      stopForInteraction();
+      stop();
       select(index, false);
     });
     tab.addEventListener("keydown", (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
-        return;
-      const rightStep = getComputedStyle(tablist).direction === "rtl" ? -1 : 1;
       const target = {
-        ArrowRight: current + rightStep,
-        ArrowLeft: current - rightStep,
+        ArrowRight: current + 1,
+        ArrowLeft: current - 1,
         Home: 0,
         End: tabs.length - 1,
       }[event.key];
       if (target === undefined) return;
       event.preventDefault();
-      stopForInteraction();
+      stop();
       select(target, true);
     });
   });
-  const pause = () => animation?.pause();
-  const resume = () => {
-    if (!document.hidden && !root.matches(":hover")) animation?.play();
-  };
-  const syncVisibility = () => {
-    if (document.hidden) {
-      pause();
-      return;
-    }
-    if (animation === null) play();
-    else resume();
-  };
-  root.addEventListener("pointerenter", pause);
-  root.addEventListener("pointerleave", resume);
-  root.addEventListener("focusin", stopForInteraction);
-  listenForMotionChanges(still, () => {
+  root.addEventListener("pointerenter", () => animation?.pause());
+  root.addEventListener("pointerleave", () => animation?.play());
+  root.addEventListener("focusin", stop);
+  still.addEventListener("change", () => {
     if (still.matches) stop();
-    else play();
   });
-  document.addEventListener("visibilitychange", syncVisibility);
-  tablist.hidden = false;
+  root.querySelector('[role="tablist"]').hidden = false;
   play();
 }
 
@@ -300,22 +221,13 @@ function initializeHeroArt() {
   if (art === null) return;
   const video = art.querySelector("video");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const syncPlayback = () => {
-    if (
-      reduced.matches ||
-      document.hidden ||
-      getComputedStyle(art).display === "none"
-    ) {
-      if (!video.paused) video.pause();
-      return;
-    }
+  const play = () => {
+    if (reduced.matches || getComputedStyle(art).display === "none") return;
     if (video.ended || !video.paused) return;
     video.play().catch(() => {});
   };
-  syncPlayback();
-  listenForMotionChanges(reduced, syncPlayback);
-  window.addEventListener("website-theme-change", syncPlayback);
-  document.addEventListener("visibilitychange", syncPlayback);
+  play();
+  window.addEventListener("website-theme-change", play);
 }
 
 initializeHeroArt();

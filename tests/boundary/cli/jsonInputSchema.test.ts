@@ -56,9 +56,11 @@ const inventoryDocumentSchema = frame(
   applicationInventoryProjectionInputSchema,
 );
 
+/** Every positional JSON document and the schema its handler parses. */
 const documents: readonly {
   readonly command: string;
   readonly schema: z.ZodType;
+  /** Fields the CLI resolves against the working directory before parsing. */
   readonly callerPaths?: readonly (readonly string[])[];
 }[] = [
   {
@@ -149,7 +151,7 @@ const documents: readonly {
   },
   {
     command: cliCommandFor("compare_artifacts"),
-    schema: artifactComparisonInputSchema.omit({ detail: true }),
+    schema: artifactComparisonInputSchema,
     callerPaths: [
       ["left", "path"],
       ["right", "path"],
@@ -226,6 +228,7 @@ const cliCallerPath = jsonInputContentSchema(
   cliJsonCallerPathSchema,
 ) as JsonSchemaNode;
 
+/** Expect a caller path as the CLI admits it: any nonempty local spelling. */
 const admitRelativePath = (
   schema: JsonSchemaNode,
   path: readonly string[],

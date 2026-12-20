@@ -15,8 +15,19 @@ export const PLAYWRIGHT_TRACE_PROVIDER = {
   name: "REA offline Playwright trace inventory",
   version: "1",
 } as const;
+/**
+ * Retained events nest a record's `reported` value under
+ * normalized_result.events[n].reported, so four JSON levels enclose it.
+ */
 const TRACE_REPORTED_RECORD_DEPTH = 4;
 
+/**
+ * Per-call `trace_limits`: resource policies, not Playwright format limits.
+ * Each field's omitted value and the maximum the schema accepts. A trace line
+ * is decoded to one string, so `line_bytes` stops at the string length a
+ * runtime can hold; record nesting stops where a retained record still fits
+ * the Evidence JSON depth.
+ */
 export const PLAYWRIGHT_TRACE_LIMIT_BOUNDS = {
   archive_bytes: {
     default_value: 256 * 1024 * 1024,
@@ -74,6 +85,7 @@ export const playwrightTraceLimits = parameterBudgetDefaultsFor(
   PLAYWRIGHT_TRACE_LIMIT_BOUNDS,
 );
 
+/** The per-call control that stopped a trace import. */
 export const playwrightTraceLimit = (
   field: PlaywrightTraceLimitField,
   limits: PlaywrightTraceLimits,
@@ -84,6 +96,7 @@ export const playwrightTraceLimit = (
     limits[field],
   );
 
+/** The refusal options for an exhausted `trace_limits` field. */
 export const playwrightTraceLimitRecovery = (
   field: PlaywrightTraceLimitField,
   limits: PlaywrightTraceLimits,

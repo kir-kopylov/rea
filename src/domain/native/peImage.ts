@@ -9,7 +9,6 @@ import {
 import {
   PE_MAX_DATA_DIRECTORIES,
   peOptionalHeaderReadBytes,
-  requirePeOptionalHeaderExtent,
 } from "../peOptionalHeader.js";
 import type { PeHeaderAnomaly } from "./peHeaderAnomalies.js";
 import {
@@ -50,6 +49,9 @@ const admitPeHeaderEvidence = (
   if (!evidence.declarations.ok)
     throw new BinaryFormatFailure("malformed", evidence.declarations.error);
   const { windowsHeader } = evidence;
+  // A pointer whose bytes name no Windows header is unresolved while the DOS
+  // module is valid, since a DOS program may hold data there. With an invalid
+  // DOS module, the bytes form neither image and are damaged.
   if (windowsHeader.state === "candidate")
     throw new BinaryFormatFailure(
       evidence.dos.ok ? "unsupported" : "malformed",
@@ -81,6 +83,7 @@ const admitPeHeaderEvidence = (
   return pe;
 };
 
+/** Declared PE fields retained by their parsing owner for format consumers. */
 export type PeImageSection = Extract<
   ImageSection,
   { readonly format: "pe" }
@@ -99,13 +102,16 @@ export type PeImage = BinaryContainer & {
     BinaryContainer["pe_data_directories"]
   >;
   readonly pe_optional_header_file_offset: number;
+  /** SizeOfHeaders as declared; `pe_header_mapping` keeps the file-backed part. */
   readonly pe_size_of_headers: number;
+  /** Declared values the loader ignores or caps, read as the loader reads them. */
   readonly pe_header_anomalies: readonly PeHeaderAnomaly[];
   readonly dll_characteristics: number;
   readonly dll_characteristics_file_offset: number;
   readonly sections: readonly PeImageSection[];
 };
 
+/** File-backed PE headers and declared section content, excluding raw alignment padding. */
 export const peDeclaredFileMappings = (
   image: PeImage,
 ): readonly FileMapping[] => {
@@ -126,6 +132,24 @@ type PeOptionalFacts = Extract<
   { ok: true }
 >["value"];
 
+/**
+ * Locate the optional header read and section table. The loader reads the
+ * optional header at fixed offsets, so a short SizeOfOptionalHeader only
+ * moves the section table; the read covers the fixed layout the file holds.
+ */
+const peOptionalHeaderRange = (
+  fileSize: number,
+  optional: number,
+  optionalSize: number,
+) =>
+  requireFileRange(
+    fileSize,
+    BigInt(optional),
+    BigInt(peOptionalHeaderReadBytes(optionalSize, fileSize - optional)),
+    "PE optional header",
+  );
+
+/** Header declarations the loader ignores or caps, in header order. */
 const optionalHeaderAnomalies = (
   facts: PeOptionalFacts,
   optional: number,
@@ -233,6 +257,8 @@ const buildPeImage = (
         "malformed",
         "PE section virtual address overflows its address width",
       );
+    // A header-only reader leaves an unread section's raw bytes unmapped
+    // rather than refusing the image for bytes it never reads.
     const unread =
       admission === "headers" &&
       !declaredFileRange(fileSize, BigInt(offset), BigInt(size)).file_backed;
@@ -287,6 +313,7 @@ const buildPeImage = (
   };
 };
 
+/** The COFF section table follows the declared SizeOfOptionalHeader. */
 const sectionTableRange = (
   fileSize: number,
   optional: number,
@@ -300,8 +327,14 @@ const sectionTableRange = (
     "PE sections",
   );
 
+/**
+ * `mapped` (the default) requires every section's raw bytes in the file,
+ * as readers that translate addresses do. `headers` serves readers that use
+ * only header and file-offset directories, such as the certificate table.
+ */
 export type PeSectionAdmission = "mapped" | "headers";
 
+/** Decode each record before requesting the bytes it locates. */
 function* readPeImageRecords(
   pe: number,
   fileSize: number,
@@ -317,15 +350,7 @@ function* readPeImageRecords(
     sectionCount: count,
     optionalHeaderSize: optionalSize,
   } = coff.value;
-  const available = requirePeOptionalHeaderExtent(
-    fileSize,
-    optional,
-    optionalSize,
-  );
-  const optionalRange = {
-    offset: optional,
-    size: peOptionalHeaderReadBytes(optionalSize, available),
-  };
+  const optionalRange = peOptionalHeaderRange(fileSize, optional, optionalSize);
   requireBinaryTableBudget(
     BigInt(optionalRange.size),
     "PE optional header",
@@ -359,6 +384,7 @@ function* readPeImageRecords(
   );
 }
 
+/** Read PE32/PE32+ native image mappings and section facts. */
 export const readPeImage = (
   bytes: Buffer,
   sections: PeSectionAdmission = "mapped",
@@ -385,6 +411,7 @@ interface PeImageSource {
   readonly readRange: (offset: number, length: number) => Promise<Buffer>;
 }
 
+/** Serve a complete retained prefix range before reading the artifact. */
 export const peImageRangeReader =
   (source: PeImageSource) =>
   (offset: number, length: number): Promise<Buffer> => {
@@ -393,6 +420,10 @@ export const peImageRangeReader =
       return Promise.resolve(source.prefix.subarray(offset, offset + length));
     return source.readRange(offset, length);
   };
+/**
+ * Read PE32/PE32+ native image mappings and section facts from a random-access
+ * reader without buffering the whole PE file in memory.
+ */
 export const readPeImageFromReader = async (
   source: PeImageSource,
   sections: PeSectionAdmission = "mapped",

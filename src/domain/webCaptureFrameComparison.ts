@@ -2,6 +2,7 @@ import { appendToMapList } from "./appendToMapList.js";
 import type { WebPageInspection } from "./browserObservationSchemas.js";
 import { digestCanonicalValue } from "./canonicalDigest.js";
 
+/** Frame-forest invariant. The code is the stable identity. */
 class WebCaptureFrameError extends Error {
   readonly _tag = "WebCaptureFrameError";
 
@@ -11,6 +12,7 @@ class WebCaptureFrameError extends Error {
   }
 }
 
+/** Compare complete frame forests without treating capture-local IDs as identity. */
 export const fingerprintWebCaptureFrames = (
   frames: WebPageInspection["frames"],
 ): string | null => {
@@ -52,5 +54,6 @@ export const fingerprintWebCaptureFrames = (
       ready.push(parent);
     }
   }
+  // Cyclic ancestry never reaches the leaf queue and cannot prove equality.
   return examined === frames.length ? digestCanonicalValue(roots.sort()) : null;
 };

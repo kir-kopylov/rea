@@ -3,6 +3,7 @@ import { expect } from "vitest";
 
 import type { Result } from "../../src/domain/result.js";
 
+/** Check the four invalid selections against the actual service entry point. */
 export const expectFileSelectionErrors = async (
   service: {
     inspect(input: { path: string }): Promise<Result<unknown, unknown>>;

@@ -57,6 +57,7 @@ export async function verifyProjectCoverage(run) {
   });
   const workspace = fixture.path;
   const connections = createVerifierMcpOwner();
+  // The workspace is removed only after every MCP connection confirms.
   fixture.releaseAfter(() => connections.close());
   const target = join(workspace, "fixture");
   const projects = join(workspace, "projects");
@@ -118,6 +119,8 @@ export async function verifyProjectCoverage(run) {
         { timeoutMs, diagnosticBytes: 16 * 1024 * 1024 },
       );
     } catch (cause) {
+      // A command whose process group was not confirmed stopped may still
+      // use the workspace, so the fixture keeps it.
       if (
         cause instanceof OwnedCommandFailure &&
         cause.cleanupOwner !== undefined
@@ -130,6 +133,7 @@ export async function verifyProjectCoverage(run) {
   };
   return await withVerifierFixture(fixture, async () => {
     await mkdir(projects);
+    // REA_CC is the invoking developer's explicitly selected compiler, not target input.
     await command(
       process.env.REA_CC ?? "cc",
       [
@@ -191,6 +195,7 @@ export async function verifyProjectCoverage(run) {
         ],
       })),
     });
+    // GhidraProjectHistory preserves saved Program reports, not this run's work.
     const isProjectHistory = (evidence) =>
       evidence.provider.id === "ghidra" &&
       evidence.operation === "health" &&

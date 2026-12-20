@@ -5,6 +5,8 @@ import { cliTest } from "../../support/cli/cliFixture.js";
 import { analyzeJavaScriptDirectory } from "../../support/cli/javascriptApplication.js";
 import { writeFixtureFiles } from "../../support/javascriptApplicationFixture.js";
 
+// Each row covers one ownership, overload or uncertainty boundary. Both public
+// adapters read the same inert fixture; no Cartesian product of equivalent calls.
 const cases = [
   [
     'spawn("duplicate", [], {stdio:"pipe",stdio:"inherit"})',
@@ -119,6 +121,7 @@ const cases = [
     0,
   ],
   ['spawn("missing-stdio", [])', "missing-stdio", "default", 0],
+  // Async exec/execFile ignore stdio even when the supplied value is dynamic.
   ['exec("exec-inherit", {stdio:"inherit"})', "exec-inherit", "default", null],
   [
     'execFile("execfile-ignore", {stdio:"ignore"})',
@@ -255,6 +258,7 @@ const environmentCommands = [
   "shadowed-nan-env",
 ];
 
+// Callback/options ambiguity cannot change exec's effective stdio.
 const opaqueExecCallbackCommands = [
   "eval-callback",
   "constructed-callback",

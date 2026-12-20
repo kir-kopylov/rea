@@ -9,6 +9,7 @@ const folder = (id: number, title: string): Entity => ({
   version: 1,
 });
 
+/** One seeded folder, a create a list shows after it, then one a list shows before that create by title, then a delete. */
 export const CREATES_BY_TITLE_ROWS: readonly TimedCaptureRow[] = (() => {
   const rota = folder(1, "Lighthouse Rota");
   const pier = folder(2, "Scratch Pier 3");
@@ -53,6 +54,7 @@ const TAGS = [
   },
 ];
 
+/** An item as the application answers it: its parent location and tags spelled out from the ids a call sent. */
 const inventoryItem = (
   id: string,
   name: string,
@@ -60,6 +62,7 @@ const inventoryItem = (
   tags: readonly Entity[],
 ): Entity => ({ id, name, parent, tags: [...tags] });
 
+/** Item creates naming a parent location and tags by id, the first with none, the second with one of each. */
 export const ITEM_REFERENCES_ROWS: readonly TimedCaptureRow[] = (() => {
   const seeded = inventoryItem(
     "5e5e0000-0001-4000-8000-000000000001",
@@ -116,6 +119,7 @@ export const ITEM_REFERENCES_ROWS: readonly TimedCaptureRow[] = (() => {
 export const ITEM_LOCATIONS = LOCATIONS;
 export const ITEM_TAGS = TAGS;
 
+/** A feed entry with a `starred` flag a body-less action flips, and the instant it last changed. */
 export const feedEntry = (
   id: number,
   starred: boolean,
@@ -127,6 +131,7 @@ export const feedEntry = (
   changed_at: changedAt,
 });
 
+/** One entry starred, then unstarred, by the same body-less call, each read back after it. */
 export const BOOKMARK_TOGGLE_ROWS: readonly TimedCaptureRow[] = (() => {
   const seeded = "2026-10-17T17:00:00.000000Z";
   const first = feedEntry(1, false, seeded);
@@ -155,6 +160,7 @@ const ranked = (
   position,
 });
 
+/** Folders a list shows by `position`, the seed holding none: the first create lists after the seed's higher title, and once the seed is deleted later lists alone would also fit a sort by title. */
 export const RANKED_AFTER_DELETE_ROWS: readonly TimedCaptureRow[] = (() => {
   const zulu = ranked(1, "Zulu Base", null);
   const bravo = ranked(2, "Bravo", 2);
@@ -178,6 +184,7 @@ export const RANKED_AFTER_DELETE_ROWS: readonly TimedCaptureRow[] = (() => {
   ];
 })();
 
+/** Item creates: the first shows no parent at all, the second names one, the third sends `parentId: null` and stores none; lists show each item's id and name. */
 export const ADDED_EMPTY_REFERENCE_ROWS: readonly TimedCaptureRow[] = (() => {
   const seeded = { id: "5e5e0000-0001-4000-8000-000000000001", name: "Ladder" };
   const loose = {
@@ -228,6 +235,7 @@ export const ADDED_EMPTY_REFERENCE_ROWS: readonly TimedCaptureRow[] = (() => {
   ];
 })();
 
+/** Renames that keep collection order, which an ascending title sort would not replay, then a create a whole list could place by title. */
 export const REFUTED_TITLE_SORT_ROWS: readonly TimedCaptureRow[] = (() => {
   const zulu = folder(1, "Zulu");
   const bravo = folder(2, "Bravo");
@@ -252,6 +260,7 @@ export const REFUTED_TITLE_SORT_ROWS: readonly TimedCaptureRow[] = (() => {
   ];
 })();
 
+/** A body-less bookmark action whose first call finds `starred` null, then flips the boolean it stored. */
 export const NULL_THEN_STARRED_ROWS: readonly TimedCaptureRow[] = (() => {
   const seeded = {
     id: 1,

@@ -9,6 +9,12 @@ const resultValue = (body: string, aliasStates?: number) =>
     "result",
   ).returnSites[0]?.value;
 
+/**
+ * Analyze within a member-mutation alias-state allowance; a refusal fails the
+ * test. Each bound is twice the states the case schedules today. Removing the
+ * path normalization or the covering antichain from 28595276fa makes the
+ * bounded cases need more than four times as many.
+ */
 function analyze(source: string, aliasStates?: number) {
   return analyzeJavaScriptSemantics(
     source,
@@ -19,6 +25,7 @@ function analyze(source: string, aliasStates?: number) {
 
 describe("bounded paths through dynamic selectors and class origins", () => {
   it("bounds linked-list walks through class instances", () => {
+    // 3 alias states; path normalization keeps this from growing.
     const analysis = analyze(
       `
       class List { tail = null; }
@@ -50,6 +57,7 @@ describe("bounded paths through dynamic selectors and class origins", () => {
   });
 
   it("bounds dynamic-key setter loops that also create literal containers", () => {
+    // 94 alias states; the covering antichain keeps this from growing.
     const analysis = analyze(
       `
       export function set(root, keys, value) {
@@ -104,6 +112,7 @@ describe("bounded member path propagation", () => {
       { length: 16 },
       (_, index) => `if (flag === ${index}) node = node.m${index};`,
     ).join(" else ");
+    // 12,523 alias states; the covering antichain keeps this from growing.
     const callable = onlyCallable(
       analyze(
         `export function result(seed) { let node=seed; while(node) { ${branches} use(node.state); } return seed.keep; }`,
@@ -127,6 +136,7 @@ describe("bounded member path propagation", () => {
       { length: 16 },
       (_, index) => `if (flag === ${index}) node = node.m${index};`,
     ).join(" else ");
+    // 2 alias states; path normalization keeps this from growing.
     expect(
       resultValue(
         `const source={child:1,keep:{value:3}}; let node=source.child; while(node) { ${branches} use(node.state); } return source.keep.value;`,
@@ -135,6 +145,9 @@ describe("bounded member path propagation", () => {
     ).toEqual({ status: "literal", value: 3 });
   });
 
+  // A dynamic self alias escapes its repeated prefix, which conservatively
+  // covers every child; a static key without that slot keeps the literal.
+  // Alias states today: 19, 11 and 25 (covering antichain), 21 (normalization).
   it.each([
     ["node = node[key]", "node.name.toLowerCase();", "unknown", 38],
     ["node = node[key]", "mutate(node);", "unknown", 22],
@@ -182,6 +195,7 @@ describe("bounded member path propagation", () => {
     },
   );
 
+  // Alias states today: 40 (normalization), 750 and 750 (both mechanisms).
   it.each([
     ["use(node);", "m0.value", "unknown", 80],
     ["node.value = 2;", "m0.value", "unknown", 1_500],
@@ -279,6 +293,7 @@ describe("reference lifetimes across calls and shallow copies", () => {
         `const alias${index + 1} = { left: alias${index}, right: alias${index} };`,
     ).join("\n");
     const pattern = "{ [key]: ".repeat(9) + "[copy]" + " }".repeat(9);
+    // 31 alias states; the covering antichain keeps this from growing.
     expect(
       resultValue(
         `const alias0 = [1]; ${declarations} const ${pattern} = alias9; return alias0[0];`,

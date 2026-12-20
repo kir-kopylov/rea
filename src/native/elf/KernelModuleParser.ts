@@ -38,6 +38,13 @@ type Limitations = string[];
 
 const MAGIC = Buffer.from(MODULE_SIGNATURE_MAGIC, "latin1");
 const SIGNATURE_HASH_CHUNK_BYTES = 1 << 20;
+/**
+ * Cooperative cancellation/event-loop yield interval during in-memory string
+ * scans and per-entry SHA-256 hashing (64 KiB, matching the 65536-byte
+ * streaming read window used by ElfUnwindTables, ElfHardening,
+ * ElfDependencyParser, and ElfNoteParser). Bounds synchronous work between
+ * AbortSignal checks without yielding on every short symbol name.
+ */
 const STRING_SCAN_CHECKPOINT_BYTES = 1 << 16;
 const hashStoredBytes = async (
   bytes: Buffer,
@@ -128,6 +135,7 @@ const unsupportedCompression = (
   ],
 });
 
+/** A recognized outer container never enters the ELF image parser. */
 const moduleCompressionReport = (
   bytes: Buffer,
   artifact: Report["artifact"],
@@ -593,6 +601,7 @@ const omittedTextLimitation = (
     );
 };
 
+/** Single u32-CRC array decoder shared by __kcrctab* and __version_ext_crcs. */
 const decodeU32CrcEntries = (
   stored: Buffer,
   baseOffset: number,
@@ -1353,6 +1362,7 @@ const finalizeKernelModule = (
       },
     ];
   });
+  // Each listed section repeats its name, so the list shares the entry budget.
   examined.scanned += ksymtab.length;
   examined.returned += ksymtab.length;
   exceeds(examined.scanned, input.max_entries);
@@ -1449,6 +1459,7 @@ const finalizeKernelModule = (
   };
 };
 
+/** Decode kernel-module metadata positionally over a bounded file handle. */
 export const parseKernelModuleFromHandle = async (
   source: ByteSource,
   artifact: Report["artifact"],

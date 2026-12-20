@@ -238,6 +238,7 @@ it("keeps unavailable mapped digests unknown instead of borrowing unrelated matc
         ? { ...candidate, digests: [] }
         : candidate,
   );
+  // Model the matcher's supported missing-digest boundary; do not falsify Evidence.
   const runtime = projectRuntimeCaptures(parsed.captures);
   const result = reconcileRuntimeEntities({
     entities: runtime.entities,
@@ -394,6 +395,7 @@ it("applies URL-prefix presence to captured scripts independently of origin look
   );
   const { entities } = projectRuntimeCaptures(parsed.captures);
   const candidates = collectStaticRuntimeCandidates(parsed.layers);
+  // Browser and Inspector projections supply URLs to this same matcher.
   for (const [url, status, confidence, reason] of [
     [
       "https://example.test/assets/absent.js",

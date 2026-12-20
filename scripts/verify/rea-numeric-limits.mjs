@@ -4,8 +4,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript6";
 import { mapWithConcurrency } from "./bounded-file-reads.mjs";
 
+// Recognized numeric REA_ limit reads must be an analysis setting or a
+// documented exception with a reason. External behavioral witnesses are
+// reported separately and are not verified by this Node-only scan.
+// Per-call limits belong to ANALYSIS_SETTINGS.
+// A name in REQUIRED_RUNTIME_LIMITS that is absent from source fails closed.
+// Each default, floor, and maximum in docs/reference/rea-limit-inventory.md must
+// equal ANALYSIS_SETTINGS or the owner export the parser enforces.
+
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const definitionsPath = join(root, "src/domain/analysisSettingDefinitions.ts");
+// Registry text declares an exception. It does not prove a reader exists.
 const NUMERIC_LIMIT_DECLARATION = "src/domain/numericLimitRegistry.ts";
 const registryPath = join(root, NUMERIC_LIMIT_DECLARATION);
 
@@ -55,6 +64,7 @@ const literalText = (node) =>
     ? node.text
     : undefined;
 
+/** Resolve a symbol only when a source construct needs lexical ownership. */
 const lexicalSymbols = (sourceFile) => {
   let checker;
   return (identifier) => {
@@ -71,6 +81,7 @@ const lexicalSymbols = (sourceFile) => {
   };
 };
 
+/** Track only potentially relevant aliases; bind each use lexically before trusting it. */
 const stringBindings = (sourceFile, symbols, unresolved) => {
   const candidates = new Set();
   const declarations = [];
@@ -131,6 +142,8 @@ const stringBindings = (sourceFile, symbols, unresolved) => {
       }
     }
   }
+  // Names narrow the search cheaply, but only the lexical declaration can
+  // establish that a particular use is an alias of a limit.
   const lexicalCandidates = new Set();
   changed = true;
   while (changed) {
@@ -217,6 +230,7 @@ const stringBindings = (sourceFile, symbols, unresolved) => {
   return { initializer, unknown, candidateNames };
 };
 
+/** Resolve immutable string keys; object fields are not immutable just because their binding is const. */
 const boundLimitName = (node, bindings, seen = new Set()) => {
   if (node === undefined) return undefined;
   const expression = unwrapExpression(node);
@@ -260,6 +274,7 @@ const isElementAccess = (node) =>
   ts.isElementAccessExpression(node) ||
   ts.isElementAccessChain?.(node) === true;
 
+/** A plain assignment or delete does not read the old property value. */
 const isWriteOnly = (node) => {
   let target = node;
   while (ts.isParenthesizedExpression(target.parent)) target = target.parent;
@@ -272,6 +287,11 @@ const isWriteOnly = (node) => {
   );
 };
 
+/**
+ * Number(), parseInt(), and schema parse() read the value they are given.
+ * The accessed property or element is that read, through parentheses and
+ * other wrappers, so a suffixless name is still classified.
+ */
 const rememberNumericArgument = (
   discovered,
   path,
@@ -296,6 +316,8 @@ const rememberNumericArgument = (
       expression,
       true,
     );
+  // Propagate numeric context only through values, not tests, receivers or
+  // arguments to an unrelated function call.
   if (ts.isConditionalExpression(expression)) {
     rememberNumericArgument(
       discovered,
@@ -390,6 +412,7 @@ const isParseAccess = (expression) =>
   isPropertyAccess(expression) &&
   (expression.name.text === "safeParse" || expression.name.text === "parse");
 
+/** Number() and a numeric schema read their argument. Other parsers do not. */
 const parsesNumericArgument = (node, globalConverter) => {
   if (!ts.isCallExpression(node)) return false;
   const expression = unwrapExpression(node.expression);
@@ -419,6 +442,7 @@ const numericParse = (node, globalConverter) => {
   );
 };
 
+/** Distinguish local bindings from the standard globals used by discovery. */
 const globalConverterLookup = (sourceFile, symbols) => {
   let declared;
   return (identifier) => {
@@ -450,6 +474,7 @@ const globalLookupFor = (source) => {
   return lookup;
 };
 
+/** Direct, unshadowed process.env reads are stronger than candidate syntax. */
 const isDirectEnvironmentRead = (node) => {
   const expression = unwrapExpression(node);
   if (!isPropertyAccess(expression) && !isElementAccess(expression))
@@ -519,6 +544,14 @@ const remember = (discovered, path, name, node, force = false) => {
   if (current.read !== read) current.read = "unknown";
 };
 
+/**
+ * Producers are syntax, not text. A read is a property or element access,
+ * including a const string used as the element, a string argument to a call,
+ * an object-binding key (rename and default included), an `in` check, or an
+ * object key that a spread can copy. A numeric parser also reads a property or
+ * element access inside its argument. Comments, array literals and template
+ * text are not reads; executable substitutions are visited normally.
+ */
 export const discoverNumericLimitUses = (files) => {
   const discovered = new Map();
   const unresolved = [];
@@ -682,6 +715,7 @@ const isNamedAssignment = (property) =>
   ts.isPropertyAssignment(property) &&
   (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name));
 
+/** Parse the registry as TypeScript so provenance is owned by its entry. */
 export const parseNumericLimitRegistry = (source) => {
   const file = ts.createSourceFile(
     NUMERIC_LIMIT_DECLARATION,
@@ -778,6 +812,7 @@ export const parseNumericLimitRegistry = (source) => {
   });
 };
 
+/** Extract only environment properties owned by the settings declaration. */
 export const parseRuntimeSettingEnvironments = (source) => {
   const file = ts.createSourceFile(
     "analysisSettingDefinitions.ts",
@@ -1068,6 +1103,7 @@ const bound = (name, defaultValue, minimum, maximum, aliases = []) => ({
   maximum,
 });
 
+/** Analysis-setting registry bounds, including each REA_ environment alias. */
 const analysisSettingBounds = (settings) => {
   const bounds = [];
   for (const [id, definition] of Object.entries(settings)) {
@@ -1095,6 +1131,7 @@ const analysisSettingBounds = (settings) => {
   return bounds;
 };
 
+/** One MCP startup phase, using the value resolveMcpStartupBudgets ships. */
 const phaseBound = (budget) => {
   if (budget.source !== "default")
     throw new Error(`${budget.setting} unset resolution was not the default`);
@@ -1106,6 +1143,7 @@ const phaseBound = (budget) => {
   );
 };
 
+/** Restart-only bounds from the constants each owner parser enforces. */
 const restartOnlyBounds = (owners) => {
   const phases = owners.mcpBudgets.resolveMcpStartupBudgets({});
   const reconnectSeconds = exportedNumber(
@@ -1234,6 +1272,7 @@ const restartOnlyBounds = (owners) => {
   return restart;
 };
 
+/** Registry entries must be the restart-only bounds, and the reverse. */
 const restartRegistryFailures = (registry, restart) => {
   const names = new Set(registry.map((entry) => entry.name));
   const failures = [];
@@ -1252,6 +1291,13 @@ const restartRegistryFailures = (registry, restart) => {
   return failures;
 };
 
+/**
+ * Bounds the running code exports.
+ * Analysis settings come from ANALYSIS_SETTINGS, which
+ * update_analysis_settings and inspect_analysis_settings share.
+ * Restart-only bounds are the constants each owner parser enforces.
+ * A registry name without those exports fails closed.
+ */
 export const loadExportedNumericLimitBounds = async () => {
   const { importVerifierSource } =
     await import("../lib/verifier-source-loader.mjs");
@@ -1427,6 +1473,8 @@ if (direct) {
       failures.push(`${relativePath} must report update_mode parameter`);
   }
 
+  // The permission fixture copies this file into a tree with no package.json.
+  // A REA checkout always compares the inventory. A missing inventory here fails.
   let checkout = false;
   try {
     checkout =

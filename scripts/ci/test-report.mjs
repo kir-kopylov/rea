@@ -4,12 +4,8 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { z } from "zod";
 
-import {
-  isDarwinGatedTestSource,
-  isWindowsX64GatedTestSource,
-} from "./darwin-gated-tests.mjs";
+import { isDarwinGatedTestSource } from "./darwin-gated-tests.mjs";
 import { compareSelectionShadow } from "./selection-shadow.mjs";
-import { summaryCell, summaryTextLine } from "./summary-text.mjs";
 import { parseTestSelection } from "./test-selection.mjs";
 
 const root = process.cwd();
@@ -20,6 +16,7 @@ const windowsSelectionPath = join(
   windowsSelectionDirectory,
   "ci-windows-test-files.json",
 );
+// Never let a failed or partial rerun leave a previous successful history file.
 await rm(historyPath, { force: true });
 await rm(windowsSelectionPath, { force: true });
 const report = z
@@ -49,6 +46,7 @@ const files = report.files.map(({ name, durationMs, state }) => {
     throw new Error(`Test report path is outside the checkout: ${name}`);
   return { name: path.split(sep).join("/"), durationMs, state };
 });
+// Keep group outcomes intact: an unavailable group is not a completed failure.
 const groupResults = [
   process.env.SHARD_RESULT,
   ...(process.env.SOURCE_REQUIRED === "true"
@@ -62,11 +60,9 @@ const failedFiles = files
   .filter(({ state }) => state === "failed")
   .map(({ name }) => name)
   .sort();
-const verifyInventory = process.env.CI_VERIFY_TEST_INVENTORY === "true";
-const incompleteFiles = files.filter(({ state }) =>
-  state === undefined
-    ? verifyInventory
-    : !["passed", "failed", "skipped"].includes(state),
+const incompleteFiles = files.filter(
+  ({ state }) =>
+    state !== undefined && !["passed", "failed", "skipped"].includes(state),
 );
 const workflowPassed =
   groupResults.every((state) => state === "success") &&
@@ -78,6 +74,10 @@ const passed =
   incompleteFiles.length === 0 &&
   failedFiles.length === 0 &&
   (report.unhandledErrors ?? 0) === 0;
+// Successful shards and merged reports must account for the complete portable
+// inventory, or exactly the selected subset. Coverage thresholds alone cannot
+// prove that every file ran.
+const verifyInventory = process.env.CI_VERIFY_TEST_INVENTORY === "true";
 const selection = process.env.CI_TEST_SELECTION
   ? parseTestSelection(process.env.CI_TEST_SELECTION)
   : undefined;
@@ -92,8 +92,6 @@ const expected = !verifyInventory
       })
         .split("\0")
         .filter((path) => path.endsWith(".test.ts"));
-const skippedFiles = files.filter(({ state }) => state === "skipped");
-const windowsSelected = process.env.CI_WINDOWS_SELECTED === "true";
 let macosOnlySelection = false;
 let windowsTestFiles = [];
 if (passed && verifyInventory) {
@@ -108,7 +106,9 @@ if (passed && verifyInventory) {
     throw new Error(
       `Incomplete ${selected ? "selected" : "portable"} test inventory: ${JSON.stringify({ missing, unexpected, duplicateFiles: actual.length - actualSet.size })}`,
     );
-  if (skippedFiles.length === files.length) {
+  if (files.every(({ state }) => state === "skipped")) {
+    // The macOS lane runs every module gated to macOS, so a selection of only
+    // such modules is covered there when the plan selected that lane.
     const gated = await Promise.all(
       files.map(async ({ name }) =>
         isDarwinGatedTestSource(await readFile(join(root, name), "utf8")),
@@ -117,35 +117,21 @@ if (passed && verifyInventory) {
     const appleSelected = selected && process.env.CI_APPLE_SELECTED === "true";
     macosOnlySelection = appleSelected && gated.every(Boolean);
     if (!macosOnlySelection) {
-      if (!selected || !windowsSelected)
+      if (!selected || process.env.CI_WINDOWS_SELECTED !== "true")
         throw new Error("Every portable test module was skipped");
       windowsTestFiles = actual.filter(
         (_, index) => !appleSelected || !gated[index],
       );
+      await mkdir(windowsSelectionDirectory, { recursive: true });
+      await writeFile(windowsSelectionPath, JSON.stringify(windowsTestFiles), {
+        flag: "wx",
+      });
     }
-  } else if (selected) {
-    const gated = await Promise.all(
-      skippedFiles.map(async ({ name }) =>
-        isWindowsX64GatedTestSource(await readFile(join(root, name), "utf8")),
-      ),
-    );
-    windowsTestFiles = skippedFiles
-      .filter((_, index) => gated[index])
-      .map(({ name }) => name);
-    if (windowsTestFiles.length > 0 && !windowsSelected)
-      throw new Error(
-        "Selected Windows tests require a Windows lane: " +
-          windowsTestFiles.join(", "),
-      );
-  }
-  if (windowsTestFiles.length > 0) {
-    await mkdir(windowsSelectionDirectory, { recursive: true });
-    await writeFile(windowsSelectionPath, JSON.stringify(windowsTestFiles), {
-      flag: "wx",
-    });
   }
 }
+// A selected subset is not a timing baseline for the complete suite.
 const publishesHistory = passed && !selected;
+const skippedFiles = files.filter(({ state }) => state === "skipped");
 const failureListLimit = 20;
 const failureDetails = [];
 if (!passed) {
@@ -206,7 +192,7 @@ const summary = [
   "",
   ...(selection
     ? [
-        `Portable tests: ${selected ? `${selection.files.length} selected files` : "complete suite"}. ${summaryTextLine(selection.reason)}.`,
+        `Portable tests: ${selected ? `${selection.files.length} selected files` : "complete suite"}. ${selection.reason}.`,
         "",
       ]
     : []),
@@ -232,7 +218,7 @@ const summary = [
       ]
     : []),
   ...(skippedFiles.length ? [""] : []),
-  ...skippedFiles.map(({ name }) => `- ${summaryCell(name)}`),
+  ...skippedFiles.map(({ name }) => `- ${name.replaceAll("|", "\\|")}`),
   "",
   publishesHistory
     ? "Successful timing history is available."
@@ -245,7 +231,10 @@ const summary = [
   ...files
     .toSorted((left, right) => right.durationMs - left.durationMs)
     .slice(0, 20)
-    .map(({ name, durationMs }) => `| ${summaryCell(name)} | ${durationMs} |`),
+    .map(
+      ({ name, durationMs }) =>
+        `| ${name.replaceAll("|", "\\|")} | ${durationMs} |`,
+    ),
   "",
 ].join("\n");
 if (process.env.GITHUB_STEP_SUMMARY) {

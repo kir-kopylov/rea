@@ -58,6 +58,7 @@ const diagnosticSchema = z.strictObject({
   locations: z.array(processObservationLocationSchema),
 });
 
+/** Structured verdict for one declared process trace language. */
 export const processTraceComparisonResultSchema = z.strictObject({
   verdict: z.enum(["equivalent", "different", "nonconforming", "unknown"]),
   left: sideResultSchema,
@@ -132,6 +133,7 @@ type FiniteTraceEvaluation =
       readonly locationIndexes: readonly number[];
     };
 
+/** Distinguish pure omissions from displaced successors, without relaxing the language. */
 const finiteTraceOmissions = (
   ids: readonly string[],
   tokens: Extract<
@@ -156,6 +158,7 @@ const finiteTraceOmissions = (
   return observed === ids.length && missing.length > 0 ? missing : undefined;
 };
 
+/** Match variants once, retaining the best-prefix mismatch for attribution. */
 const evaluateFiniteTrace = (
   ids: readonly string[],
   language: Extract<

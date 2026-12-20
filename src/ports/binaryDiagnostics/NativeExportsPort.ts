@@ -9,6 +9,7 @@ import type {
 } from "../../domain/native/nativeExports.js";
 import type { Result } from "../../domain/result.js";
 
+/** Stable read and export-table decoding, independent of an active engine session. */
 export interface NativeExportsPort {
   readonly identity: ProviderIdentity;
   close?(): Promise<void>;

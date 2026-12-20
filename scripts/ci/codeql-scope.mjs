@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { extname, matchesGlob } from "node:path";
+import { matchesGlob } from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** @type {readonly import("./codeql-scope.d.mts").CodeqlLanguage[]} */
 export const CODEQL_LANGUAGES = ["javascript-typescript", "python", "actions"];
 
-const PROSE_EXTENSIONS = new Set([".md", ".mermaid", ".csv"]);
-
+// Inputs excluded by .github/codeql/production.yml plus pure prose, assets, and
+// source languages outside CodeQL's javascript-typescript/python/actions extractors.
 const EXCLUDED_PATTERNS = [
   "tests/**",
   "scripts/fixtures/**",
@@ -17,6 +17,9 @@ const EXCLUDED_PATTERNS = [
   "**/*.fixture.*",
   "**/test_*.py",
   "**/*_test.py",
+  "**/*.md",
+  "**/*.mermaid",
+  "**/*.csv",
   "licenses/**",
   "LICENSE",
   ".git-blame-ignore-revs",
@@ -30,8 +33,7 @@ const EXCLUDED_PATTERNS = [
 
 const isExcludedFromCodeql = (file) =>
   !file.startsWith("docs/.vitepress/") &&
-  (PROSE_EXTENSIONS.has(extname(file)) ||
-    EXCLUDED_PATTERNS.some((pattern) => matchesGlob(file, pattern)));
+  EXCLUDED_PATTERNS.some((pattern) => matchesGlob(file, pattern));
 
 const isActionsInput = (file) =>
   /^\.github\/workflows\/[^/]+\.ya?ml$/u.test(file) ||

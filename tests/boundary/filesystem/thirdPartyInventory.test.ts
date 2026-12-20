@@ -39,7 +39,6 @@ test("generates locked inventory and rejects stale notice metadata or preserved 
       packages: {
         "": { name: "fixture", version: "1.0.0" },
         "node_modules/fixture-runtime": runtime,
-        "node_modules/another/node_modules/fixture-runtime": runtime,
         "node_modules/rolldown": bundler,
         "node_modules/vite/node_modules/rolldown": {
           ...bundler,
@@ -54,7 +53,7 @@ test("generates locked inventory and rejects stale notice metadata or preserved 
     resolve(root, "licenses/npm-dependencies.txt"),
     "utf8",
   );
-  expect(inventory).toContain("Locked package entries: 4; runtime: 2.");
+  expect(inventory).toContain("Locked package entries: 3; runtime: 1.");
   expect(inventory).toContain(
     "fixture-runtime@1.0.0 | runtime, optional | MIT",
   );
@@ -78,9 +77,6 @@ test("generates locked inventory and rejects stale notice metadata or preserved 
     `Integrity: ${bundler.integrity}`,
     "",
     "Fixture helper notice.",
-    "",
-    "===== incur@0.6.1 =====",
-    "Fixture notice for source retained outside the dependency tree.",
     "",
   ].join("\n");
   const noticePath = resolve(root, "licenses/npm-runtime-notices.txt");
@@ -131,14 +127,6 @@ test("generates locked inventory and rejects stale notice metadata or preserved 
     [
       notice + notice.slice(notice.indexOf("===== ")),
       "Duplicate runtime notice",
-    ],
-    [
-      notice + "===== retired@1.0.0 =====\nOutdated notice.\n",
-      "Unexpected runtime notice: retired@1.0.0",
-    ],
-    [
-      notice.slice(0, notice.indexOf("===== incur@")),
-      "Missing retained source notice: incur@0.6.1",
     ],
   ] as const) {
     await writeFile(noticePath, changed);

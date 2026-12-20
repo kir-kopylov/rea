@@ -52,6 +52,7 @@ const partialCoverage = (...issues: unknown[]) => ({
   issues,
 });
 
+/** Decode real token operands for capacity tests that do not need a PE method body. */
 const decodedTokenInstructions = (
   opcode: number,
   tokens: readonly number[],
@@ -64,6 +65,7 @@ const decodedTokenInstructions = (
   return decodeInstructions(il).parsed.filter(isParsedTokenInstruction);
 };
 
+/** A tiny-header body that loads each `ldstr` token, discards it, and returns. */
 const ldstrBody = (tokens: readonly string[]): Buffer => {
   const il = Buffer.concat([
     ...tokens.map((token) => {
@@ -157,6 +159,9 @@ describe("managed method body anchors", () => {
   );
 
   it("keeps operand-free instructions in anchors so branch comparison constants stay recoverable", () => {
+    // ldloc.s 4; ldc.i4.4; bne.un.s +0; ret. The constant this branch compares
+    // against is carried by the operand-free ldc.i4.4 opcode itself, so the
+    // anchors must retain the instruction rather than only its operand.
     const il = Buffer.from([0x11, 0x04, 0x1a, 0x33, 0x00, 0x2a]);
     const bytes = buildManagedPeFixture({
       ilBody: Buffer.concat([Buffer.from([(il.length << 2) | 2]), il]),
@@ -239,10 +244,10 @@ it.each([
     body.writeUInt16LE(8, 2);
     body.writeUInt32LE(2, 4);
     body.writeUInt32LE(0x11000001, 8);
-    body[12] = 0x00;
-    body[13] = hasSection ? 0x2a : 0xfe;
+    body[12] = 0x00; // A usable nop precedes the malformed instruction.
+    body[13] = hasSection ? 0x2a : 0xfe; // ret or truncated two-byte opcode.
     if (hasSection) {
-      body[16] = 2;
+      body[16] = 2; // Unsupported extra-section kind.
       body[17] = 4;
     }
     const bytes = buildManagedPeFixture({
@@ -430,6 +435,7 @@ it("reports typed row bounds at the selected row and retained carrier", () => {
   }
 });
 
+/** Artifact offset of row 1's signature blob, read with the production heap reader. */
 const memberSignatureBlobOffset = (
   bytes: Buffer,
   table: 4 | 6 | 10,
@@ -454,6 +460,7 @@ const memberSignatureBlobOffset = (
   return blob.byteOffset - bytes.byteOffset;
 };
 
+// CLASS (0x12) followed by TypeDefOrRefOrSpec 0x07, whose tag 3 is undefined.
 const INVALID_CLASS_OPERAND = [0x12, 0x07] as const;
 
 it.each([
@@ -659,6 +666,7 @@ describe("managed member inspection", () => {
   });
 });
 
+/** A tiny-header body of token-operand instructions followed by `ret`. */
 const tokenBody = (
   instructions: readonly (readonly [opcode: number, token: number])[],
 ): Buffer => {
@@ -687,7 +695,9 @@ const memberRefOnTypeSpec = (signature: Buffer) =>
     memberRefParentRaw: (1 << 3) | 4,
   });
 
+// HASTHIS | GENERIC, one generic parameter, no parameters, void.
 const genericRef = Buffer.from([0x30, 0x01, 0x00, 0x01]);
+// GENERIC, one generic parameter, no parameters, void.
 const genericDef = Buffer.from([0x10, 0x01, 0x00, 0x01]);
 
 it.each([
@@ -732,12 +742,14 @@ it.each([
 
 describe("managed TypeSpec declaring names", () => {
   it("names a generic TypeSpec parent by its generic type and leaves other TypeSpecs unknown", () => {
+    // GENERICINST CLASS TypeRef(1) <string>
     const generic = memberRefOnTypeSpec(
       Buffer.from([0x15, 0x12, (1 << 2) | 1, 0x01, 0x0e]),
     );
     expect(generic.member_refs[0]?.parent_name).toBe(attribute);
     expect(generic.call_edges[0]?.target_declaring_type).toBe(attribute);
 
+    // SZARRAY i4
     const array = memberRefOnTypeSpec(Buffer.from([0x1d, 0x08]));
     expect(array.member_refs[0]?.parent_name).toBeNull();
     expect(array.coverage).toEqual({ state: "complete", issues: [] });
@@ -843,6 +855,7 @@ describe("managed edge target declaring types", () => {
   it("names field MemberRefs as fields and leaves mismatched member kinds unnamed", () => {
     const result = inspect({
       memberRefName: "Empty",
+      // FIELD string
       memberRefSignature: Buffer.from([0x06, 0x0e]),
       ilBody: tokenBody([
         [ldsfld, 0x0a00_0001],
@@ -852,6 +865,7 @@ describe("managed edge target declaring types", () => {
     const methodRef = inspect({ ilBody: tokenBody([[ldsfld, 0x0a00_0001]]) });
     const flaggedField = inspect({
       memberRefName: "Empty",
+      // GENERIC | FIELD string: FieldSig allows no flags.
       memberRefSignature: Buffer.from([0x16, 0x0e]),
       ilBody: tokenBody([[ldsfld, 0x0a00_0001]]),
     });
@@ -918,7 +932,9 @@ describe("managed TypeRef resolution scopes", () => {
   );
 
   it.each([
+    // AssemblyRef 9 does not exist.
     ["an invalid", (9 << 2) | 2, "is invalid"],
+    // The TypeRef is its own enclosing type.
     ["a cyclic", (1 << 2) | 3, "contains a cycle"],
   ])(
     "keeps a TypeRef name beside %s resolution scope",
@@ -984,12 +1000,14 @@ describe("managed MethodSpec call targets", () => {
     ],
     [
       "a property signature",
+      // PROPERTY | GENERIC, one generic parameter, no parameters, void.
       { memberRefSignature: Buffer.from([0x18, 0x01, 0x00, 0x01]) },
       Buffer.from([0x0a, 0x01, 0x0e]),
       "does not have a decodable method signature",
     ],
     [
       "a truncated signature",
+      // HASTHIS | GENERIC, one generic parameter, no parameters, no return type.
       { memberRefSignature: Buffer.from([0x30, 0x01, 0x00]) },
       Buffer.from([0x0a, 0x01, 0x0e]),
       "does not have a decodable method signature",
@@ -1002,6 +1020,7 @@ describe("managed MethodSpec call targets", () => {
     ],
     [
       "an unmanaged-convention signature",
+      // C | GENERIC: a function pointer convention, not a MethodRefSig one.
       { memberRefSignature: Buffer.from([0x11, 0x01, 0x00, 0x01]) },
       Buffer.from([0x0a, 0x01, 0x0e]),
       "does not have a decodable method signature",
@@ -1029,6 +1048,7 @@ describe("managed MethodSpec call targets", () => {
   it("never names a field through a MethodSpec", () => {
     const result = inspect({
       memberRefName: "Empty",
+      // FIELD string: a MethodSpec on it is malformed.
       memberRefSignature: Buffer.from([0x06, 0x0e]),
       methodSpecMethods: [(1 << 1) | 1],
       ilBody: tokenBody([
@@ -1402,6 +1422,7 @@ describe("managed user strings", () => {
       "\ud800",
     ]);
     const [path, , unicode, lone] = tokens as [string, string, string, string];
+    // 0x70000000 names the heap's empty entry at offset 0.
     const empty = "0x70000000";
     const ilBody = ldstrBody([unicode, path, lone, path, empty]);
     const result = inspect({ ilBody, userStringHeap: heap });
@@ -1418,6 +1439,8 @@ describe("managed user strings", () => {
       issues: [],
     });
     const body = result.methods[0]?.body;
+    // Each ldstr is followed by an operand-free pop, and ret ends the body;
+    // anchors keep those null-operand instructions too.
     expect(body?.anchors.map(({ operand }) => operand)).toEqual([
       unicode,
       null,
@@ -1463,6 +1486,7 @@ describe("managed user strings", () => {
 
   it("admits ldstr tokens before collecting them", () => {
     const layout = { userStrings: null } as unknown as ManagedMetadataLayout;
+    // Leave 1 KiB of the 64 MiB budget: too little for 100 distinct tokens.
     managedDecodeBudget(layout).reserve(64 * 1024 * 1024 - 1024, null);
     const method: DecodedMethod = {
       method: {} as ManagedMethod,
@@ -1484,7 +1508,9 @@ describe("managed user strings", () => {
   it("retains readable literals beside malformed #US items", () => {
     const { heap, tokens } = fixtureUserStringHeap(["ok", "bad", "worse"]);
     const [ok, bad, worse] = tokens as [string, string, string];
+    // "bad" encodes 7 bytes; an even length cannot end in the flag byte.
     heap.writeUInt8(6, Number.parseInt(bad.slice(4), 16));
+    // 0xe0 is a reserved compressed-length prefix.
     heap.writeUInt8(0xe0, Number.parseInt(worse.slice(4), 16));
     const result = inspect({
       ilBody: ldstrBody([ok, bad, worse, "0x70ffffff", "0x06000001"]),
@@ -1507,6 +1533,8 @@ describe("managed user strings", () => {
 
   it("rejects #US items that run past the end of the stream", () => {
     const { heap: readable, tokens } = fixtureUserStringHeap(["ok"]);
+    // An odd length claiming 127 bytes with two left, then a two-byte length
+    // prefix whose second byte lies past the stream end.
     const crossing = Buffer.from([0x7f, 0x41, 0x00]);
     const heap = Buffer.concat([readable, crossing, Buffer.from([0x80])]);
     const token = (offset: number) =>
@@ -1535,6 +1563,7 @@ describe("managed user strings", () => {
 describe("managed user string issues", () => {
   it("reports a missing #US stream once and keeps the method", () => {
     const result = inspect({
+      // A MethodSpec operand is not a #US reference, so it is reported alone.
       ilBody: ldstrBody([
         "0x70000001",
         "0x70000005",
@@ -1570,6 +1599,7 @@ describe("managed user string issues", () => {
   });
 
   it("rejects a nonempty item at the reserved #US offset 0", () => {
+    // "A" with its flag, where only the empty entry may sit.
     const result = inspect({
       ilBody: ldstrBody(["0x70000000"]),
       userStringHeap: Buffer.from([3, 0x41, 0, 0]),
@@ -1587,6 +1617,7 @@ describe("managed user string issues", () => {
   it.each([
     // "ok" is 5 bytes, which ECMA-335 encodes in one prefix byte, not 0x80 0x05.
     ["0x70000001", [0, 0x80, 0x05, 0x6f, 0, 0x6b, 0, 0], "ok"],
+    // The empty entry at offset 0 is the single byte 0x00, not 0x80 0x00.
     ["0x70000000", [0x80, 0x00], ""],
   ])(
     "keeps %s when its length prefix is wider than ECMA-335 assigns",
@@ -1610,6 +1641,7 @@ describe("managed user string issues", () => {
   );
 
   it("admits no width issue for an item that then fails", () => {
+    // 64 overlong zero lengths away from offset 0: each item is fatal.
     const heap = Buffer.concat([
       Buffer.from([0]),
       ...Array.from({ length: 64 }, () => Buffer.from([0x80, 0x00])),
@@ -1621,6 +1653,7 @@ describe("managed user string issues", () => {
         issue: null,
       },
     } as unknown as ManagedMetadataLayout;
+    // Leave 24 KiB: enough for the failures, not for 512 bytes leaked each.
     managedDecodeBudget(layout).reserve(64 * 1024 * 1024 - 24 * 1024, null);
     const method: DecodedMethod = {
       method: {} as ManagedMethod,
@@ -1640,6 +1673,7 @@ describe("managed user string issues", () => {
   it("keeps literals whose terminal flag differs from ECMA-335 and reports each flag", () => {
     const { heap, tokens } = fixtureUserStringHeap(["ok", "it's"]);
     const [ok, quoted] = tokens as [string, string];
+    // A short item is a one-byte length, the UTF-16 text, then the flag byte.
     const flagAt = (token: string, value: string) =>
       Number.parseInt(token.slice(4), 16) + 1 + value.length * 2;
     heap.writeUInt8(1, flagAt(ok, "ok"));
@@ -1680,6 +1714,7 @@ describe("managed user string scan completeness", () => {
         ...(invalidString ? { ilBody: ldstrBody(["0x06000001"]) } : {}),
       });
       const layout = readManagedFixtureMetadataLayout(bytes);
+      // An out-of-range name index makes that method row unreadable.
       bytes.writeUIntLE(
         0xffff,
         metadataRowOffset(layout, 6, badRow) + 8,
@@ -1705,6 +1740,8 @@ describe("managed user string scan completeness", () => {
 
   it("keeps user strings complete when only the exception section is malformed", () => {
     const { heap, tokens } = fixtureUserStringHeap(["ok"]);
+    // ldstr "ok"; pop; ret all decode before an exception section that
+    // holds no whole clause.
     const il = Buffer.from([0x72, 0, 0, 0, 0, 0x26, 0x2a]);
     il.writeUInt32LE(Number.parseInt(tokens[0] ?? "", 16), 1);
     const header = Buffer.alloc(12);
@@ -1811,6 +1848,7 @@ describe("managed member decoding budget", () => {
     section.writeUInt32LE(0x41 | (section.length << 8), 0);
     for (let index = 0; index < count; index++) {
       const offset = 4 + index * 24;
+      // A finally clause does not introduce a second catch-token charge.
       section.writeUInt32LE(2, offset);
       section.writeUInt32LE(1, offset + 8);
       section.writeUInt32LE(1, offset + 12);
@@ -1822,7 +1860,7 @@ describe("managed member decoding budget", () => {
       partialCoverage({
         code: "resource-limit",
         scope: "metadata.representation",
-        offset: 0x0a00 + 12 + il.length,
+        offset: 0x0a00 + 12 + il.length, // The fixture's fat header and IL precede the section.
       }),
     );
     expect(result.types.map(({ full_name }) => full_name)).toEqual([
@@ -1850,6 +1888,7 @@ describe("managed derived edges", () => {
     };
 
     const budget = new ManagedDecodeBudget();
+    // Exercise the same capacity boundary without constructing 64 MiB of edges.
     budget.reserve(64 * 1024 * 1024 - 16 * 1024, null);
     expect(() => edges([decoded], new Map(), budget)).toThrow(
       ManagedReaderFailure,
@@ -1884,6 +1923,7 @@ describe("managed derived caller names", () => {
       target_name: null,
       target_declaring_type: null,
     };
+    // Allow record bookkeeping, with no room for another copy of the name.
     const retainedOnly = Buffer.byteLength(JSON.stringify(edge)) + 32;
     const withTransient =
       retainedOnly + Buffer.byteLength(JSON.stringify(caller));
@@ -2328,6 +2368,8 @@ it.each([
 );
 
 it("decodes generic instantiation member signatures as complete coverage", () => {
+  // System.Runtime.Caching 0x06000001: instance void (Dictionary<string, object>)
+  // shape, with TypeRef/TypeSpec coded tokens kept as encoded.
   const bytes = buildManagedPeFixture({
     methodSignature: Buffer.from([
       0x00, 0x01, 0x01, 0x15, 0x12, 0x09, 0x01, 0x0e,
@@ -2888,6 +2930,8 @@ describe("managed member method paging", () => {
     expect(emptyPage.methods).toEqual([]);
   });
 
+  // The input schema admits only non-negative integer pages, so any other
+  // page is a REA defect rather than a malformed target.
   it.each([{ methodOffset: -1 }, { methodLimit: 1.5 }])(
     "reports a %o method page as a broken internal assumption",
     (page) => {
@@ -2953,6 +2997,8 @@ it("keeps names on call edges into unselected types", () => {
     pe.rvaToOffset(rva, size, "cli.metadata"),
     size,
   );
+  // The selected method calls the MethodDef row owned by the unselected
+  // Inner type: skipping that row must not lose the edge target's name.
   const method = metadataRowOffset(layout, 6, 2);
   const methodRva = bytes.readUInt32LE(method);
   const body = tokenBody([[call, 0x06000001]]);

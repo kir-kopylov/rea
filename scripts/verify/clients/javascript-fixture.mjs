@@ -7,6 +7,7 @@ import { assertJavaScriptApplicationInputPaths } from "../../lib/javascript-appl
 export const CLIENT_JAVASCRIPT_FIXTURE_SOURCE =
   'export function result() { return { clientCompatibility: "REA_CLIENT_FIXTURE", count: 7 }; }\n';
 
+/** Write the ordinary JavaScript fixture at its Unicode test path. */
 export async function createClientJavaScriptFixture(lab) {
   const target = join(lab, "fixture α测试");
   await mkdir(target);
@@ -14,6 +15,7 @@ export async function createClientJavaScriptFixture(lab) {
   return target;
 }
 
+/** Validate the same analyst result across native client transports. */
 export const assertClientJavaScriptFixtureEvidence = async (
   value,
   inputPath,

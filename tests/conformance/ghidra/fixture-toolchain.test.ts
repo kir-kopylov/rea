@@ -10,6 +10,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+/** A stand-in command that prints `banner` for any arguments. */
 const command = async (directory: string, name: string, banner: string) => {
   const path = join(directory, name);
   await writeFile(
@@ -20,6 +21,11 @@ const command = async (directory: string, name: string, banner: string) => {
   return path;
 };
 
+/**
+ * A stand-in Clang that compiles (`-c`) only for `--target=riscv32-unknown-elf`
+ * when `riscv` is true, and otherwise refuses that target as a host-only Clang
+ * does. Any other invocation, such as `--version`, succeeds.
+ */
 const riscvCompiler = async (directory: string, name: string, riscv = true) => {
   const path = join(directory, name);
   await writeFile(
@@ -38,6 +44,7 @@ process.stdout.write(compiles ? "" : "clang version 19\\n");
   return path;
 };
 
+/** The refusal's lines that name `selected` (a `VARIABLE=command` pair). */
 const refusalFor = async (lane: string, selected: string) => {
   const refusal = await requireLaneToolchain(lane).catch(
     (cause: unknown) => cause,
@@ -112,6 +119,7 @@ it.skipIf(process.platform === "win32")(
     vi.stubEnv("REA_RISCV_LLD", await command(directory, "ld.lld", "LLD 19"));
     await expect(requireLaneToolchain("esp")).resolves.toBeUndefined();
 
+    // A Clang that answers --version but cannot generate RISC-V code.
     const host = await riscvCompiler(directory, "host-clang", false);
     vi.stubEnv("REA_RISCV_CLANG", host);
     const [compiler] = await refusalFor("esp", `REA_RISCV_CLANG=${host}`);

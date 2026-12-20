@@ -91,6 +91,7 @@ const stronglyConnected = (
   );
 };
 
+/** Check cycle membership and internal edges against the subsystem's allowance. */
 export const expectImportCycles = (
   root: string,
   allowedCycles: readonly (readonly string[])[],

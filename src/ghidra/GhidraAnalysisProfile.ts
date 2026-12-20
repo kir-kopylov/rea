@@ -61,13 +61,25 @@ import {
   NATIVE_AOT_WORK_UNITS_PER_SOURCE_BYTE,
 } from "../domain/native/nativeAotPe.js";
 
+/**
+ * The producer every Ghidra result depends on. Behaviour REA implements (bridge
+ * scripts or TypeScript projection) is covered by the producer identity; the
+ * profile adds only facts selected at runtime, so no revision marker needs a
+ * hand bump when that behaviour changes.
+ */
 const sharedAnalysisSemantics = () => ({
   producer: ghidraProducerIdentity(),
   annotation_policy: "atomic-function-entry-metadata",
 });
 const loaderRelocationSemantics = "volatile-unapplied-relocation-destinations";
+// Read-only sessions record relocation limitations without marking blocks volatile.
 const readOnlyLoaderRelocationSemantics = "read-only-relocation-limitations";
 
+/**
+ * The processor language REA pins for this target, or undefined when Ghidra may
+ * select from the header. The committed profile and the session readback both
+ * compare against this single owner rather than re-deriving a lane.
+ */
 export const ghidraPinnedLanguage = (
   target: BinaryTarget,
 ): GhidraLanguageOverride | undefined =>
@@ -89,6 +101,7 @@ export const ghidraEffectiveImportLanguage = (
     ? pinned
     : (configured ?? pinned);
 
+/** Policy conflicts belong to the selected settings, not to the target's support. */
 const languageOverrideConflict = (
   override: GhidraLanguageOverride,
   constraint: string,
@@ -106,6 +119,10 @@ const languageOverrideConflict = (
     ],
   });
 
+/**
+ * Analysis policy shared by lanes that import one file image through
+ * BinaryLoader. Each lane adds its own loader, language, and entry facts.
+ */
 const binaryLoaderPolicy = (
   target: Extract<BinaryTarget, { format: "raw-binary" | "gamecube-dol" }>,
   installation: GhidraInstallationInspection,
@@ -127,6 +144,7 @@ const binaryLoaderPolicy = (
   decompiler_jump_loads: true,
 });
 
+/** Resolve version-bound, deterministic semantics before Ghidra imports a target. */
 export const resolveGhidraAnalysisProfile = async (
   target: BinaryTarget,
   identity: ProviderIdentity,
@@ -156,6 +174,7 @@ export const resolveGhidraAnalysisProfile = async (
         ),
       ),
     );
+  // A caller-selected generic processor cannot override this verified PSP loader.
   if (isGhidraPspTarget(target) && languageOverride !== undefined)
     return err(
       languageOverrideConflict(
@@ -172,7 +191,9 @@ export const resolveGhidraAnalysisProfile = async (
     createGhidraProfile(provider, parameters, target);
   const analyzerParameters = ghidraAnalyzerParameters(analysis);
   if (target.format === "gamecube-dol") {
+    // The DOL admission owns the processor family; only a BE32 PowerPC variant may replace the stock language.
     const reason = ghidraDolLanguageUnsupportedReason(languageOverride);
+    // The DOL is admitted; only the selected language conflicts with it.
     if (reason !== null && languageOverride !== undefined)
       return Promise.resolve(
         err(
@@ -216,6 +237,7 @@ export const resolveGhidraAnalysisProfile = async (
       target.architecture,
       rawLoad.architectureVariant,
     );
+    // A legacy-equivalent load commits exactly the parameters it always did.
     const identity = rawLoadIdentity(rawLoad);
     const processorLabels = ghidraVariantProcessorLabels(
       rawLoad.architectureVariant,
@@ -228,9 +250,13 @@ export const resolveGhidraAnalysisProfile = async (
           language_id: language.languageId,
           compiler_spec_id: language.compilerSpecId,
           language_selection: "caller-supplied",
+          // A legacy load commits its entry, which is also its base; any other
+          // load commits raw_load, which holds both.
           ...(identity === undefined
             ? { entry_point: rawLoad.entryPoint }
             : { raw_load: identity }),
+          // How Ghidra seeds the entry's instruction set; raw_load records only
+          // the mode.
           ...(rawLoad.entryIsaMode === undefined
             ? {}
             : {
@@ -251,6 +277,8 @@ export const resolveGhidraAnalysisProfile = async (
   const pinnedLanguage = ghidraPinnedLanguage(target);
   const callerMaySelectLegacyMipsLanguage =
     target.architecture === "mips" && isLegacyMipsAdmission(target);
+  // A deliberate caller-selected language wins over the ARM pin; the pin exists
+  // because header auto-selection misselects for interworked images.
   if (
     pinnedLanguage !== undefined &&
     target.architecture !== "powerpc" &&
@@ -277,6 +305,7 @@ export const resolveGhidraAnalysisProfile = async (
     languageOverride,
     pinnedLanguage,
   );
+  // DOS imports already force an admitted loader, language, and context.
   if (dos && languageOverride !== undefined)
     return Promise.resolve(
       err(
@@ -286,6 +315,8 @@ export const resolveGhidraAnalysisProfile = async (
         ),
       ),
     );
+  // ComLoader's acceptance depends on the provider name and the image bytes.
+  // Read them once here; the launcher uses this committed selection.
   const comImport = dosCom
     ? await resolveGhidraComImport(target, resources, signal)
     : undefined;
@@ -327,6 +358,7 @@ export const resolveGhidraAnalysisProfile = async (
             }
           : {}),
         ...sharedAnalysisSemantics(),
+        // Windows P0 has no database-mutation authority: limitations only.
         loader_relocation_semantics:
           installation.platform === "win32"
             ? readOnlyLoaderRelocationSemantics
@@ -399,6 +431,7 @@ export const resolveGhidraAnalysisProfile = async (
   );
 };
 
+/** Read the import-language commitment back from a resolved profile. */
 export const ghidraProfileLanguageOverride = (
   parameters: Readonly<Record<string, unknown>>,
 ): GhidraLanguageOverride | undefined => {
@@ -416,6 +449,7 @@ export const ghidraProfileLanguageOverride = (
     : { languageId, compilerSpecId };
 };
 
+/** Read back the language a provider-pinned profile imports with, for any pinned lane. */
 export const ghidraProfilePinnedLanguage = (
   parameters: Readonly<Record<string, unknown>>,
 ): GhidraLanguageOverride | undefined =>
@@ -423,11 +457,13 @@ export const ghidraProfilePinnedLanguage = (
     ? ghidraProfileLanguageOverride(parameters)
     : undefined;
 
+/** Caller-selected changes to Ghidra's default auto-analysis for a fresh import. */
 export interface GhidraAnalysisOverrides {
   readonly disabledAnalyzers?: readonly string[];
   readonly analyzerOptions?: readonly GhidraAnalyzerOption[];
 }
 
+/** Commit every analysis override, so different overrides never share a profile. */
 const ghidraAnalyzerParameters = ({
   disabledAnalyzers,
   analyzerOptions,
@@ -468,6 +504,7 @@ const ghidraAnalyzerParameters = ({
       };
 };
 
+/** Whether a committed profile and the active configuration select the same language. */
 export const sameGhidraLanguageOverride = (
   left: GhidraLanguageOverride | undefined,
   right: GhidraLanguageOverride | undefined,
@@ -475,6 +512,7 @@ export const sameGhidraLanguageOverride = (
   left?.languageId === right?.languageId &&
   left?.compilerSpecId === right?.compilerSpecId;
 
+/** Read the analyzer-option commitment back from a resolved profile. */
 export const ghidraProfileDisabledAnalyzers = (
   parameters: Readonly<Record<string, unknown>>,
 ): readonly string[] | undefined => {
@@ -487,6 +525,7 @@ export const ghidraProfileDisabledAnalyzers = (
     : undefined;
 };
 
+/** Whether a committed profile and the active configuration disable the same analyzers. */
 export const sameGhidraDisabledAnalyzers = (
   left: readonly string[] | undefined,
   right: readonly string[] | undefined,
@@ -496,6 +535,7 @@ export const sameGhidraDisabledAnalyzers = (
     : left.length === right.length &&
       left.every((name, index) => name === right[index]);
 
+/** Keep coordinate-affecting import facts with the provider that interprets them. */
 const createGhidraProfile = (
   provider: Parameters<typeof createAnalysisProfile>[0],
   parameters: Readonly<Record<string, JsonValue>>,
@@ -503,6 +543,7 @@ const createGhidraProfile = (
 ) =>
   createAnalysisProfile(provider, {
     ...parameters,
+    // Ghidra does not currently commit an exact universal-container slice selection.
     ...(target.kind === "executable" && target.format !== "mach-o-universal"
       ? {
           function_coordinate_context: createFunctionCoordinateContext({
@@ -511,6 +552,10 @@ const createGhidraProfile = (
             compiler_spec_id: parameters.compiler_spec_id ?? null,
             load_segment: parameters.load_segment ?? null,
             address_coordinates: parameters.address_coordinates ?? null,
+            // Resolved values only. A legacy raw load maps file offset 0 at its
+            // entry, so its entry is its base. Any other raw load maps at
+            // base_address, and its entry address and how it was chosen move
+            // no coordinates.
             ...(target.format === "raw-binary" &&
             !isLegacyRawLoad(target.rawLoad)
               ? { base_address: target.rawLoad.baseAddress }
@@ -523,6 +568,7 @@ const createGhidraProfile = (
       : {}),
   });
 
+/** A caller database supplies analysis state; no import or completion claims are inferred. */
 export const existingGhidraAnalysisProfile = (
   target: BinaryTarget,
   provider: Parameters<typeof createAnalysisProfile>[0],

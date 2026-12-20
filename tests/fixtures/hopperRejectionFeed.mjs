@@ -1,3 +1,6 @@
+/** Deterministic feed boundary for the package verifier's deliberately foreign launcher.
+ * This fixture never authorizes a Hopper build or simulates successful cryptography.
+ */
 import { HOPPER_RELEASES_URL } from "../../dist/application/HopperReleaseFeed.js";
 
 const systemFetch = globalThis.fetch;

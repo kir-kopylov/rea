@@ -9,6 +9,7 @@ import type {
 } from "../../domain/native/peCertificates.js";
 import type { Result } from "../../domain/result.js";
 
+/** Stable read and PE certificate-table decoding, independent of a disassembler session. */
 export interface PeCertificatesPort {
   readonly identity: ProviderIdentity;
   close?(): Promise<void>;

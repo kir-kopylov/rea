@@ -96,6 +96,7 @@ it("states persistent-session limitations once in a record each result links", a
     const [context] = first.evidence_links;
     if (context === undefined) throw new Error("Missing session context link");
     for (const result of [first, second]) {
+      // Each result keeps its own caveat and one reference to the shared record.
       expect(result.limitations).toHaveLength(2);
       expect(result.limitations[0]).toBe(CALL);
       expect(result.limitations[1]).toContain(context);
@@ -103,6 +104,7 @@ it("states persistent-session limitations once in a record each result links", a
       expect(result.evidence_links).toEqual([context]);
     }
 
+    // The referenced text stays reachable through the session ledger.
     const bundle = await mcp.callTool({
       name: "get_evidence_bundle",
       arguments: { detail: "records", filters: { evidence_id: context } },
@@ -111,6 +113,7 @@ it("states persistent-session limitations once in a record each result links", a
     const delivered = JSON.stringify(bundle.structuredContent);
     for (const entry of SESSION) expect(delivered).toContain(entry);
 
+    // An exported bundle carries the record its results link.
     const path = join(
       await createTestTempDirectory("rea-session-limitations-"),
       "bundle.json",
@@ -171,6 +174,8 @@ it("reuses the retained record and exports a snapshot that carries its linked co
     if (!result.ok) throw result.error;
     const context = result.value.sourceEvidence?.at(-1)?.evidence_id;
     if (context === undefined) throw new Error("Missing session context");
+    // The adapter reuses the record the session retained instead of copying
+    // and hashing the result again, although the execution carries a source.
     const retained =
       result.value.evidenceId === undefined
         ? undefined
@@ -187,6 +192,9 @@ it("reuses the retained record and exports a snapshot that carries its linked co
     );
     if (!delivered.ok) throw delivered.error;
     expect(delivered.value).toBe(retained);
+    // A persisted snapshot authenticates entries against their Evidence, so
+    // entries keep the referenced form; its bundle carries the linked record,
+    // so a replay in another process can still resolve the reference.
     const snapshot = session.exportAnalysisSnapshot();
     if (!snapshot.ok) throw snapshot.error;
     expect(
@@ -245,6 +253,8 @@ it("writes the full session limitations into a decompile_all directory", async (
       arguments: { output_directory: output },
     });
     expect(exported.isError, JSON.stringify(exported.content)).not.toBe(true);
+    // The directory outlives the session, so it keeps the text the session
+    // only references.
     const index = JSON.parse(
       await readFile(join(output, "decompile-index.json"), "utf8"),
     ) as { functions: { limitations?: string[] }[] };

@@ -55,6 +55,7 @@ cliTest(
       kind: "item",
       item: {
         node_id: sharedNodeId,
+        // Observations are ordered by identity, not by their path spelling.
         path: expect.stringMatching(/^[ab]\.js$/u),
         observations: expect.arrayContaining([
           expect.objectContaining({

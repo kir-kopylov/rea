@@ -15,11 +15,13 @@ import type {
   ResolvedTool,
 } from "../../src/providers/NativeCommandRunner.js";
 
+/** Resolver seam for fixtures with identical invocation and physical paths. */
 export const nativeResolvedToolFixture = (
   path: string,
   sha256: string,
 ): ResolvedTool => ({ invocationPath: path, resolvedPath: path, sha256 });
 
+/** Replay captured native command outputs through the production runner seam. */
 export class NativeFixtureRunner implements NativeCommandRunner {
   constructor(
     private readonly overrides: Readonly<Record<string, string>> = {},
@@ -71,6 +73,10 @@ const outputFor = async (
   throw new Error(`Unexpected fixture tool ${tool}`);
 };
 
+/**
+ * codesign prints display diagnostics to stderr and requirements or
+ * entitlements to stdout.
+ */
 const fixtureStreams = (
   tool: string,
   arguments_: readonly string[],
@@ -104,6 +110,7 @@ const capture = (
   signal: null,
 });
 
+/** Build the Mach-O target identity used by native boundary fixtures. */
 export const nativeMachoTarget = (
   path: string,
   sourcePath?: string,
@@ -121,6 +128,7 @@ export const nativeMachoTarget = (
   availableArchitectures: ["x86_64", "arm64"],
 });
 
+/** Register the actual bytes of a filesystem-backed native test target. */
 export const nativeMachoTargetForFile = async (
   path: string,
   sourcePath?: string,
@@ -131,9 +139,11 @@ export const nativeMachoTargetForFile = async (
     .digest("hex"),
 });
 
+/** Load one captured native tool output. */
 export const nativeFixture = (name: string): Promise<string> =>
   readFile(new URL(`./native-macos/${name}`, import.meta.url), "utf8");
 
+/** Parsed signature facts for lifecycle controls that do not invoke native tools. */
 export const signatureInspectionFixture = (): InspectSignature => ({
   signed: true,
   identifier: "rea.lifecycle-fixture",
@@ -157,6 +167,7 @@ export const signatureInspectionFixture = (): InspectSignature => ({
   limitations: ["Controlled parsed facts; no native signing tool invoked."],
 });
 
+/** Model an already-exited process whose cleanup can be retried, without starting a process. */
 export const exitedNativeCommandCleanupFixture = (reason: string) => {
   const process = Object.assign(new EventEmitter(), {
     exitCode: 1,

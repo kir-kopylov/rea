@@ -10,6 +10,7 @@ import {
 import { currentUser } from "../../../dist/application/OpenCodeManagedPreferences.js";
 import { AGENT_RESULT_BUDGET_ENVIRONMENT } from "../../../dist/domain/agentResultBudget.js";
 
+/** Redirect client state and remove inherited configuration and REA test seeds. */
 export function openCodeVerificationEnvironment({
   inherited,
   account,
@@ -33,6 +34,7 @@ export function openCodeVerificationEnvironment({
     ...(dialect === "v1" ? { OPENCODE_PURE: "true" } : {}),
     REA_PROCESS_RUN_ID: runId,
   };
+  // Windows also admits mixed-case spellings of these environment names.
   const clearedNames = new Set([
     "opencode_config",
     "opencode_config_content",
@@ -48,6 +50,7 @@ export function openCodeVerificationEnvironment({
   return environment;
 }
 
+/** Refuse foreign configuration and config-free executable plugin sources. */
 export async function assertIsolatedOpenCodeSources(
   workspaceDirectory,
   dialect,
@@ -74,6 +77,7 @@ export async function assertIsolatedOpenCodeSources(
     ...projectConfigs.value,
     ...systemConfigs,
     ...openCodeManagedPreferencePaths(context, currentUser()),
+    // OpenCode discovers these directories without an entry in a config file.
     ...[...pluginRoots].flatMap((root) => [
       join(root, "plugin"),
       join(root, "plugins"),

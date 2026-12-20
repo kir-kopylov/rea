@@ -8,6 +8,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+# Keep generated Python artifacts out of this source-only fixture directory.
 sys.dont_write_bytecode = True
 from oracle import dex_oracle, elf_oracle
 

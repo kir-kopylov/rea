@@ -1,3 +1,4 @@
+/** Number parsing shared by exported state views and task readers. */
 export const PYTHON_EXACT_JSON_NUMBER = String.raw`
 class _Inexact(Exception):
     """A JSON number that REA's state view refuses, since reading it would change it."""

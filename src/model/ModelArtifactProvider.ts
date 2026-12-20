@@ -69,6 +69,7 @@ import { hostDescriptorPressure } from "../process/hostDescriptorPressure.js";
 
 const OPERATION = "inspect_model_artifact";
 
+/** A per-call pickle budget stopped the walk; its recovery is the named parameter. */
 const pickleBudgetConstraint = (cause: unknown) => {
   if (!isParseLimit(cause, MODEL_FORMAT)) return undefined;
   const { name, maximum } = cause.failure.limit;
@@ -80,6 +81,7 @@ const pickleBudgetConstraint = (cause: unknown) => {
     limit: modelPickleBudgetLimit(name, maximum),
   });
 };
+/** One admitted descriptor and bounded report at a time; retained cleanup blocks new work. */
 export class ModelArtifactProvider implements ModelArtifactPort {
   readonly identity = MODEL_ARTIFACT_PROVIDER_IDENTITY;
   readonly #resources = new ArtifactResourceScope();
@@ -141,6 +143,7 @@ export class ModelArtifactProvider implements ModelArtifactPort {
         input.path,
         primary,
       );
+      // The shared ZIP reader owns malformed-archive facts for PyTorch ZIP checkpoints.
       const zipTargetError =
         origin === "owned-or-classified"
           ? artifactReaderTargetFailure(OPERATION, input.path, primary)
@@ -197,6 +200,7 @@ export class ModelArtifactProvider implements ModelArtifactPort {
           { cause: primary },
         );
       else if (selectedFile !== undefined) error = selectedFile;
+      // Descriptor pressure is occupied host capacity, not a provider fault.
       else
         error =
           hostDescriptorPressure(OPERATION, primary, { path: input.path }) ??
@@ -217,6 +221,7 @@ export class ModelArtifactProvider implements ModelArtifactPort {
       }
       const completed = artifactFileCompletion(cause);
       if (completed !== undefined) {
+        // The descriptor owner retains observations even when its final close fails.
         const report = modelArtifactSchema.safeParse(completed.value);
         if (report.success)
           error.retainPartialObservation(
@@ -259,16 +264,18 @@ export class ModelArtifactProvider implements ModelArtifactPort {
         "Model file exceeds exact host offset precision",
       );
     const size = Number(initial.size);
+    // Fill the whole peek: one positional read may return fewer bytes.
     const peek = await readFileHandleRange(file, 0, Math.min(9, size));
     const container = classifyModelPrefix(peek, size);
     const {
       header_length,
       tensors_complete,
-      unindexed_bytes,
+      unindexed_trailing_bytes,
       ...parsedWithHashes
     } =
       container === "pickle" || container === "zip"
         ? {
+            // A pickle walk accounts the extents it reads itself.
             ...(await this.#readPickle(
               source,
               container,
@@ -277,7 +284,7 @@ export class ModelArtifactProvider implements ModelArtifactPort {
               signal,
               retainProgress,
             )),
-            unindexed_bytes: 0,
+            unindexed_trailing_bytes: 0,
           }
         : {
             ...(await this.#readHeader(
@@ -288,6 +295,7 @@ export class ModelArtifactProvider implements ModelArtifactPort {
               signal,
               retainProgress,
             )),
+            // Header formats declare every tensor in their directory.
             tensors_complete: true,
           };
     const { header_sha256, sha256, bytes_read, ...parsed } = parsedWithHashes;
@@ -347,6 +355,8 @@ export class ModelArtifactProvider implements ModelArtifactPort {
       groups.set(row.type, group);
     }
     const maxSafe = BigInt(Number.MAX_SAFE_INTEGER);
+    // Byte totals become JSON numbers, so they must stay exact; parameter
+    // counts stay decimal strings and may exceed the safe range exactly.
     if (bytes !== null && bytes > maxSafe)
       throw modelCapacityFailure(
         "exact-offset",
@@ -384,6 +394,7 @@ export class ModelArtifactProvider implements ModelArtifactPort {
         array_values: parsed.metadata.every((row) => row.preview_complete)
           ? ("complete" as const)
           : ("partial" as const),
+        // A tensor rebuild call that could not be read leaves its tensor out of both.
         storage_sizes:
           tensors_complete &&
           parsed.tensors.every((row) => row.storage_validation === "consistent")
@@ -391,7 +402,7 @@ export class ModelArtifactProvider implements ModelArtifactPort {
             : ("partial" as const),
         tensor_ranges:
           tensors_complete &&
-          unindexed_bytes === 0 &&
+          unindexed_trailing_bytes === 0 &&
           parsed.tensors.every((row) => row.byte_length !== null)
             ? ("complete" as const)
             : ("partial" as const),
@@ -427,6 +438,7 @@ export class ModelArtifactProvider implements ModelArtifactPort {
     signal: AbortSignal | undefined,
     retainProgress: (progress: ModelArtifactPartial) => void,
   ) {
+    // Completed facts stay retainable if full-file hashing then fails or is cancelled.
     const retain = (facts: PickleArtifact) => {
       retainProgress({
         kind: "model-artifact-partial",
@@ -483,6 +495,7 @@ export class ModelArtifactProvider implements ModelArtifactPort {
     retainProgress: (progress: ModelArtifactPartial) => void,
   ) {
     const reader = new ModelHeaderReader(file, size, signal);
+    const first = await reader.take(4);
     const format = container;
     const partial: ModelArtifactPartial = {
       kind: "model-artifact-partial",
@@ -536,8 +549,9 @@ export class ModelArtifactProvider implements ModelArtifactPort {
             onLimitation: (message) => partial.limitations.push(message),
           })
         : {
-            ...(await readSafetensorsHeader(reader, await reader.take(4))),
-            unindexed_bytes: 0,
+            // Safetensors rejects unindexed trailing data, so it reports none.
+            ...(await readSafetensorsHeader(reader, first)),
+            unindexed_trailing_bytes: 0,
           };
     partial.version = parsed.version;
     partial.byte_order = parsed.byte_order;

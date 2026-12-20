@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
+/** Engine-dependent cases require the same native limit capability as the worker. */
 export const SQLITE_NATIVE_LIMITS_AVAILABLE = (() => {
   const database = new DatabaseSync(":memory:");
   try {
@@ -10,6 +11,7 @@ export const SQLITE_NATIVE_LIMITS_AVAILABLE = (() => {
   }
 })();
 
+/** Exact selected SQLite fixture with committed rows and optional live WAL. */
 interface SqliteDatabaseFixture {
   readonly path: string;
   readonly walPath: string;
@@ -17,6 +19,7 @@ interface SqliteDatabaseFixture {
   close(): void;
 }
 
+/** Produce schema and lossless SQLite values through the actual SQLite engine. */
 export const createSqliteDatabaseFixture = (
   root: string,
   wal = false,
@@ -70,12 +73,15 @@ export const createSqliteDatabaseFixture = (
   };
 };
 
+/** A single stored key stays ordered when its declaration names an application collation. */
 export const createSqliteApplicationCollationFixture = (
   root: string,
 ): string => {
   const path = join(root, "application-collation.db");
   const producer = new DatabaseSync(path, { defensive: false });
   try {
+    // Node exposes no collation-registration API. Changing only the stored
+    // collation name preserves this one-key table's record layout and ordering.
     producer.exec(`
       CREATE TABLE items(
         name TEXT COLLATE NOCASE PRIMARY KEY,
@@ -95,6 +101,7 @@ export const createSqliteApplicationCollationFixture = (
   return path;
 };
 
+/** UTF-16 hex lookup keys exceed 16 MiB while both public schema scopes fit. */
 export const createSqliteLongNameFixture = (
   root: string,
   encoding: "UTF-8" | "UTF-16le" | "UTF-16be",

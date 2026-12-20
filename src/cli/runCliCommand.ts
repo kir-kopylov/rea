@@ -27,7 +27,6 @@ import {
   type CliCommandFailure,
 } from "./argumentErrors.js";
 import { parseCliArgv } from "./argvParser.js";
-import { commandCancellationStatus } from "./commandCancellation.js";
 import { cliCommand, cliCommands } from "./commandRegistry.js";
 import {
   withCliEvidencePublication,
@@ -141,8 +140,7 @@ export const runCliCommand = async (
     entry.definition.options?.shape.sensitiveValue === undefined
       ? []
       : declaredSensitiveValues(global.command);
-  let commandSignalStatus: ReturnType<typeof commandCancellationStatus>;
-  const report = (failure: CliCommandFailure, status = 1) => {
+  const report = (failure: CliCommandFailure) => {
     writer(options)(
       renderCliCommandFailure(redactCliCommandFailure(failure, sensitive), {
         cli: cli.name,
@@ -153,7 +151,7 @@ export const runCliCommand = async (
         cta,
       }),
     );
-    exit(options, status);
+    exit(options, 1);
   };
   try {
     const parsed = parseCliArgv(global.command.slice(1), entry.definition);
@@ -179,7 +177,6 @@ export const runCliCommand = async (
                 stdoutIsTerminal,
               }),
           );
-          commandSignalStatus = commandCancellationStatus(rawValue);
           if (rawValue.failure !== undefined) process.exitCode ||= 1;
           const delivered = rawValue.projectFailure((value) =>
             projectCliCommandOutput(value, projection),
@@ -196,16 +193,15 @@ export const runCliCommand = async (
         }),
       publicationInvocation(global, environment, controls),
     );
-    if (output.error !== undefined) exit(options, commandSignalStatus ?? 1);
+    if (output.error !== undefined) exit(options, 1);
   } catch (cause: unknown) {
+    // A started or failed destination retains ownership; never write a second
+    // diagnostic into a partial document or replace a publication receipt.
     if (output.handled) throw cause;
-    report(
-      {
-        code: "UNKNOWN",
-        message: errorMessage(cause),
-      },
-      commandCancellationStatus(cause),
-    );
+    report({
+      code: "UNKNOWN",
+      message: errorMessage(cause),
+    });
   } finally {
     if (providedOutput === undefined) await output.finish();
     if (global.timings)

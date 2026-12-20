@@ -19,6 +19,7 @@ export type ProcessInspectionCleanupFailure =
   | DarwinProcessOwnershipInspectionError
   | RegularFileCleanupFailure;
 
+/** Only the inspection owner's named failures carry inspection facts. */
 export const isProcessInspectionFailure = (
   cause: unknown,
 ): cause is ProcessInspectionFailure =>
@@ -27,6 +28,7 @@ export const isProcessInspectionFailure = (
   cause instanceof ProcessOwnershipInspectionCancelled ||
   cause instanceof ProcessOwnershipIdentityBatchFailure;
 
+/** Collect only the exact owners explicitly transferred by inspection preparation. */
 export const processInspectionCleanupFailures = (
   cause: unknown,
 ): readonly ProcessInspectionCleanupFailure[] => {
@@ -61,6 +63,7 @@ export const processInspectionCleanupFailures = (
   return failures;
 };
 
+/** Only recorded owner cancellation facts; caller reasons and Error.cause stay opaque. */
 export const processInspectionCancellations = (
   cause: unknown,
 ): readonly { readonly reason: unknown }[] => {
@@ -95,6 +98,7 @@ export const processInspectionCancellations = (
   return facts;
 };
 
+/** Mandatory cleanup cannot replace transferred inspection facts with an uncertainty row. */
 export const rethrowProcessInspectionFailure = (cause: unknown): void => {
   if (
     processInspectionCleanupFailures(cause).length > 0 ||

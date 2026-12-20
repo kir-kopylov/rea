@@ -137,6 +137,7 @@ it("rejects expanded authenticated frames before dispatch and retains no cleanup
     },
   });
   expect(await service.retryCleanup()).toEqual({ ok: true, value: null });
+  // A later valid command reaches transport, rather than replaying the resource failure.
   expect(await service.execute({ ...input, command: "iI" })).toMatchObject({
     ok: false,
     error: {

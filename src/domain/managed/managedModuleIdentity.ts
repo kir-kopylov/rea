@@ -14,6 +14,7 @@ export interface ManagedModuleEvidenceFacts {
   };
 }
 
+/** Select the sole admitted Module row shape, independent of its name. */
 export const managedModuleRow = (
   result: ManagedModuleEvidenceFacts,
 ): ManagedModuleRow | null =>

@@ -17,6 +17,7 @@ import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { ownArtifactSession } from "./artifactSession.js";
 import type { TestMcp } from "./mcpFixture.js";
 
+/** Inspect the same address with an 8,000-byte Evidence store and caller-sized facets. */
 export const inspectCapacityContext = async (
   mcp: TestMcp,
   onTestFinished: (handler: OnTestFinishedHandler) => void,

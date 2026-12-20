@@ -447,7 +447,8 @@ describe("CdpBrowserProvider: malformed approved payloads", () => {
       eventsBeforeReply: ["Network.enable"],
       commandResult: ({ method }) =>
         method === "Network.getResponseBody"
-          ? { body: "e%%3%0%=", base64Encoded: true }
+          ? // Permissive base64 decoding skips the invalid characters and yields JSON.
+            { body: "e%%3%0%=", base64Encoded: true }
           : undefined,
       binaryWebSocketEvent: true,
       invalidBinaryWebSocketEvent: true,
@@ -468,6 +469,7 @@ describe("CdpBrowserProvider: malformed approved payloads", () => {
     expect(result.value.network.requests[0]?.body_shapes).toMatchObject({
       status: "partial",
       request: expect.any(Object),
+      // The security-relevant claim: malformed base64 never yields a shape.
       response: null,
     });
     expect(

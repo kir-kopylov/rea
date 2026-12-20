@@ -1,3 +1,4 @@
+/** Parse Node's info:true codec result, absent from the pinned @types/node overloads. */
 export const nodeCodecResult = (
   value: unknown,
 ): {

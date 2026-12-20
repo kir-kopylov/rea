@@ -3,7 +3,9 @@ import type {
   DebuggerCleanupIncompleteCode,
 } from "../domain/debuggerSessionErrors.js";
 
+/** Closing all sessions could not confirm that these debuggers stopped. */
 export class OwnedDebuggerCleanupError extends AggregateError {
+  /** Process IDs when cleanup gave up. Observations, not lasting proof of identity. */
   readonly retainedProcessIds: readonly number[];
 
   constructor(
@@ -16,6 +18,7 @@ export class OwnedDebuggerCleanupError extends AggregateError {
   }
 }
 
+/** One owned debugger whose stop could not be confirmed, naming why. */
 export class OwnedDebuggerStopFailure extends Error {
   readonly code: DebuggerCleanupIncompleteCode;
   constructor(stop: DebuggerCleanupIncomplete) {
@@ -25,6 +28,7 @@ export class OwnedDebuggerStopFailure extends Error {
   }
 }
 
+/** Visit every error in a composed cleanup failure once. */
 const visitCleanupFailure = (
   cause: unknown,
   onError: (error: Error) => void,
@@ -41,6 +45,7 @@ const visitCleanupFailure = (
   visit(cause);
 };
 
+/** Retained debugger process IDs anywhere in a composed cleanup failure. */
 export const retainedDebuggerProcessIds = (
   cause: unknown,
 ): readonly number[] => {
@@ -52,6 +57,7 @@ export const retainedDebuggerProcessIds = (
   return [...found];
 };
 
+/** Why each unconfirmed debugger stop in a composed cleanup failure is incomplete. */
 export const debuggerCleanupCodes = (
   cause: unknown,
 ): readonly DebuggerCleanupIncompleteCode[] => {
@@ -62,6 +68,7 @@ export const debuggerCleanupCodes = (
   return [...found];
 };
 
+/** Log or diagnostic fields naming those processes; empty when none are known. */
 export const retainedDebuggerDiagnostics = (
   cause: unknown,
 ): {
@@ -76,5 +83,6 @@ export const retainedDebuggerDiagnostics = (
   };
 };
 
+/** What a caller must do once REA ends with these debuggers unconfirmed. */
 export const retainedDebuggerRemediation = (pids: readonly number[]): string =>
   `REA exits without confirming that the debugger stopped, and no later REA command can retry this cleanup. Check process ${pids.join(", ")} and its target, and stop them if they are still running.`;

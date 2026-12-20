@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { AnalysisParameterLimit } from "../analysisSettings.js";
 import { parameterBudgetLimitFor } from "../parameterBudget.js";
 
+/** Defaults for one execution-free managed inspection, not PE format limits. */
 export const DEFAULT_MANAGED_SNAPSHOT_BYTES = 128 * 1024 * 1024;
 export const DEFAULT_MANAGED_REPRESENTATION_BYTES = 64 * 1024 * 1024;
 
@@ -21,11 +22,16 @@ const managedByteLimit = parameterBudgetLimitFor({
   },
 });
 
+/**
+ * The per-call control that bounded accounted metadata representation, named
+ * by its contract field; each adapter names the option that sets it.
+ */
 export const managedRepresentationLimit = (
   maximumBytes: number,
 ): AnalysisParameterLimit =>
   managedByteLimit("max_metadata_representation_bytes", maximumBytes);
 
+/** The selected snapshot ceiling, as the managed tools report it. */
 export const managedSnapshotLimit = (
   effectiveValue: number,
 ): AnalysisParameterLimit =>

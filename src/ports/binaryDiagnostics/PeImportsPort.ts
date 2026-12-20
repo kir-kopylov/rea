@@ -9,6 +9,7 @@ import type {
 } from "../../domain/native/peImports.js";
 import type { Result } from "../../domain/result.js";
 
+/** Stable read and PE import-table decoding, independent of a disassembler session. */
 export interface PeImportsPort {
   readonly identity: ProviderIdentity;
   close?(): Promise<void>;

@@ -53,6 +53,11 @@ type DerivedSemanticAnalysis = Pick<
   | "timerOperations"
 >;
 
+/** Compose bounded semantic passes after lexical definitions are available. */
+/**
+ * Collect derived semantics with a yield between collectors. Each collector
+ * completes before the next starts, so results equal the synchronous form.
+ */
 export function* collectJavaScriptDerivedSemanticsSteps(
   program: t.Program,
   state: JavaScriptSemanticAnalysisState,
@@ -143,6 +148,7 @@ const isInfluenceExpression = (node: t.Node): boolean =>
   t.isConditionalExpression(node) ||
   t.isSequenceExpression(node);
 
+/** One cooperative pass retains only immediate value operands, not subtree ranges. */
 function* collectExpressionFlowsSteps(
   program: t.Program,
   state: JavaScriptSemanticAnalysisState,
@@ -269,6 +275,7 @@ function* collectExpressionFlowsSteps(
       const conditional =
         (t.isLogicalExpression(node) && index === 1) ||
         (t.isConditionalExpression(node) && index > 0);
+      // Earlier sequence expressions may change the final result via side effects.
       const unsupported =
         (t.isUnaryExpression(node) &&
           (node.operator === "void" || node.operator === "delete")) ||
@@ -310,6 +317,7 @@ function* collectExpressionFlowsSteps(
   return { expressions, initializers, literalReturns, truncated };
 }
 
+/** Keep assignment syntax in the IR so graph consumers never reparse source. */
 function* collectAssignmentFlowsSteps(
   program: t.Program,
   state: JavaScriptSemanticAnalysisState,
@@ -324,6 +332,7 @@ function* collectAssignmentFlowsSteps(
       stack.enter(node, parent);
       if (!t.isAssignmentExpression(node)) return;
       const target = unwrapJavaScriptExpression(node.left).node;
+      // Destructuring has its own property-selection owner.
       if (!t.isIdentifier(target) && !t.isMemberExpression(target)) return;
       const source = unwrapPureSemanticSequenceExpression(node.right, state);
       flows.push({

@@ -1,8 +1,10 @@
+/** Slots retained by a shallow copy after exclusions or an array prefix. */
 export interface JavaScriptSemanticPropertySelection {
   readonly excludedKeys: readonly string[];
   readonly startIndex?: number;
 }
 
+/** Internal mutation path, including selected children of a shallow copy. */
 export type JavaScriptSemanticPropertyPath = readonly (
   | string
   | number
@@ -10,6 +12,7 @@ export type JavaScriptSemanticPropertyPath = readonly (
   | JavaScriptSemanticPropertySelection
 )[];
 
+/** Join equal-depth may-effect projections without claiming an exact selector. */
 export function joinSemanticPropertyPaths(
   previous: readonly (string | null)[],
   incoming: readonly (string | null)[],
@@ -60,6 +63,7 @@ const joinPropertySelections = (
   };
 };
 
+/** Read only canonical JavaScript array indices, excluding named properties. */
 export const semanticArrayIndex = (key: string | number): number | null => {
   const index = Number(key);
   return Number.isInteger(index) &&
@@ -70,6 +74,7 @@ export const semanticArrayIndex = (key: string | number): number | null => {
     : null;
 };
 
+/** Test an exact key, wildcard, or copied-slot selection against an own key. */
 export const semanticPropertyPathKeyMatches = (
   key: JavaScriptSemanticPropertyPath[number],
   name: string,
@@ -101,9 +106,11 @@ const coverageNode = (): PropertyPathCoverageNode => ({
   selectors: new Map(),
 });
 
+/** Index exact effect prefixes without widening distinct member paths. */
 export class SemanticPropertyPathCoverage {
   readonly #root = coverageNode();
 
+  /** Match optional per-slot receiver identities along the covering prefix. */
   retain(
     path: JavaScriptSemanticPropertyPath,
     contexts?: readonly (string | undefined)[],
@@ -136,6 +143,7 @@ export class SemanticPropertyPathCoverage {
     return true;
   }
 
+  /** Query retained prefixes without changing the coverage index. */
   covers(
     path: JavaScriptSemanticPropertyPath,
     contexts?: readonly (string | undefined)[],
@@ -143,6 +151,7 @@ export class SemanticPropertyPathCoverage {
     return this.#reaches(path, contexts, false);
   }
 
+  /** Whether a retained prefix covers this path or any member below it. */
   touches(
     path: JavaScriptSemanticPropertyPath,
     contexts?: readonly (string | undefined)[],
@@ -162,6 +171,8 @@ export class SemanticPropertyPathCoverage {
       if (current.node.terminal) return true;
       const key = path[current.offset];
       if (key === undefined) {
+        // Retained prefixes only create nodes along their own path, so any
+        // child here belongs to a member below the queried path.
         if (
           below &&
           (current.node.exact.size > 0 || current.node.selectors.size > 0)

@@ -67,6 +67,7 @@ type ComparisonItemSemantic<
   ? Omit<Item, "item_id">
   : never;
 
+/** Classify matched, unmatched, and ambiguous nodes without inventing absence. */
 export const classifyJavaScriptApplicationVersions = (
   matching: ApplicationVersionMatchingProjection,
   context: ItemContextInput,
@@ -130,6 +131,8 @@ const matchedItem = (
   const observedChange =
     !ownEvidenceUncertain &&
     (dimensions.includes("content") || dimensions.includes("properties"));
+  // Coordinates remain comparison evidence; relocation alone is not a
+  // content, property, or relationship change.
   const completeChange =
     !ownEvidenceUncertain &&
     !sourceAnalysisUncertain &&
@@ -312,6 +315,7 @@ const ENDPOINT_ABSENCE_LIMITATION =
 const HANDLER_SOURCE_LIMITATION =
   "The IPC registration matches, but the handler function's source was not recorded on both sides, so its equality remains unknown.";
 
+/** Equal registrations do not establish equal handlers in an edited file. */
 const unresolvedHandlerSource = ({
   left,
   right,
@@ -324,6 +328,7 @@ const unresolvedHandlerSource = ({
 const IPC_RECEIVER_LIMITATION =
   "The window that owns this IPC registration is identified only by a source position, so whether both versions use the same window remains unknown.";
 
+/** Only an unedited file keeps a window receiver's source position meaningful. */
 const unresolvedIpcReceiver = ({
   left,
   right,
@@ -471,6 +476,12 @@ const UNCERTAIN_SOURCE_OMITTED_KEYS = new Set([
   "omitted_json_top_level_keys",
 ]);
 
+/**
+ * Source coordinates inside IPC facts are not property changes, and
+ * `contentIdentity` compares the handler source, which older graphs lack. A
+ * window receiver's position is its only identity; `unresolvedIpcReceiver`
+ * keeps those pairs unknown.
+ */
 const ipcPropertyValues = (
   values: ApplicationNode["observations"][number]["properties"],
 ) => ({
@@ -499,6 +510,10 @@ const comparisonPropertyValues = (
     comparable.file_occurrence,
   );
   if (!occurrence.success) return comparable;
+  // A containing artifact's digest locates this occurrence in one version;
+  // sibling changes do not establish a change to this file's own facts.
+  // Keep the occurrence's path and content digest comparable, and retain the
+  // complete provenance record on the original observation.
   return {
     ...comparable,
     file_occurrence: {
@@ -541,6 +556,7 @@ const indexComparisonGraph = (
   return { nodeById, adjacency, unresolvedEndpointKinds };
 };
 
+/** Positive topology differences and unresolved neighbor identity are independent facts. */
 interface RelationshipComparison {
   readonly different: boolean;
   readonly unresolved: boolean;
@@ -576,6 +592,7 @@ const exceedsPossibleCounterparts = (
   return comparable.some((key) => !consumeCount(available, key));
 };
 
+/** A candidate can explain a missing counterpart but cannot prove a change. */
 const unexplainedRelationshipDifference = (
   left: RelationshipBucket,
   right: RelationshipBucket,

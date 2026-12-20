@@ -53,6 +53,7 @@ const managedApplicationGraphReferenceShape = z.strictObject({
   managed_native_boundaries: evidenceInputSchema.optional(),
 });
 
+/** Inline or exact retained Evidence sources for managed application graph projection. */
 export const managedApplicationGraphReferenceInputSchema = z
   .union([
     managedApplicationGraphReferenceShape.extend({
@@ -76,6 +77,8 @@ export const managedApplicationGraphReferenceInputSchema = z
         code: "custom",
         message: "Provide at least one managed Evidence source",
       });
+    // The derived frame borrows unadmitted payloads. Their owner reports a
+    // malformed carrier rather than mistaking its missing ID for duplication.
     if (sources.some((source) => typeof source?.evidence_id !== "string"))
       return;
     const ids = sources.map((source) => source.evidence_id);
@@ -86,10 +89,12 @@ export const managedApplicationGraphReferenceInputSchema = z
       });
   });
 
+/** Borrow source payloads until the managed owner authenticates each role. */
 const managedGraphRequestSchema = getEvidenceInputContract(
   managedApplicationGraphReferenceInputSchema,
 ).frameSchema;
 
+/** Managed-code projection result containing a validated application graph. */
 export const managedApplicationGraphResultSchema = z
   .strictObject({
     projection_id: prefixedDigestSchema("magp"),
@@ -175,6 +180,7 @@ export interface ManagedGraphProjection {
   readonly artifact: { readonly sha256: string; readonly path: string };
 }
 
+/** Build from authenticated sources whose shared identity has been established. */
 export const projectManagedGraph = (
   request: ManagedGraphProjection,
 ): ManagedApplicationGraphResult => {
@@ -271,6 +277,7 @@ const summarizeManagedGraph = (graph: {
   };
 };
 
+/** Authenticate each source once, then establish the shared projection identity. */
 export const readManagedGraphProjection = (
   input: unknown,
 ): Result<
@@ -344,6 +351,7 @@ export const readManagedGraphProjection = (
 
 const OPERATION = "project_managed_application_graph";
 
+/** The first supplied source's artifact, or `undefined` when none was supplied. */
 const chooseArtifact = (
   parsed: ParsedManagedGraphInput,
 ): { readonly sha256: string; readonly path: string } | undefined => {
@@ -370,6 +378,7 @@ const artifactMismatch = (
   return null;
 };
 
+/** Reject contradictory known module identities while leaving null fields unknown. */
 const moduleIdentityMismatch = (
   parsed: ParsedManagedGraphInput,
 ): string | null => {

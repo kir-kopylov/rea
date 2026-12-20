@@ -30,6 +30,7 @@ export interface AndroidOtaPartitionFixture {
   readonly newHash?: Uint8Array;
   readonly oldSize?: number;
   readonly oldHash?: Uint8Array;
+  /** Exact occurrences of the singular message, for protobuf merge controls. */
   readonly oldInfoFragments?: readonly AndroidOtaPartitionInfoFixture[];
   readonly newInfoFragments?: readonly AndroidOtaPartitionInfoFixture[];
   readonly version?: string;
@@ -61,7 +62,6 @@ export interface AndroidOtaApexFixture {
 }
 
 export interface AndroidOtaPayloadFixture {
-  readonly rawBlob?: Uint8Array;
   readonly majorVersion?: number;
   readonly minorVersion?: number;
   readonly blockSize?: number;
@@ -126,6 +126,8 @@ const partitionImage = (
       const extents =
         operation.dstExtents ??
         (dataLength === 0 ? [] : [extentForData(dataLength, blockSize)]);
+      // Size the image so the operation data covers every destination byte;
+      // only the final block may be partial.
       let remaining = operation.type === 6 ? Infinity : dataLength;
       let end = 0;
       for (const extent of extents) {
@@ -358,6 +360,7 @@ const encodeSignatures = (
   return writer.finish();
 };
 
+/** One Signatures protobuf with a single unsigned blob. */
 export const androidOtaSignatureBlob = (
   payload = Buffer.from("sig"),
 ): Uint8Array => encodeSignatures(1, payload);
@@ -373,7 +376,7 @@ export const buildAndroidOtaPayload = (
     fixture.payloadSignature ??
     androidOtaSignatureBlob(Buffer.from("payload-sig"));
   encodeManifest(fixture, layout, 0, payloadSignature.length);
-  const data = fixture.rawBlob ?? Buffer.concat(layout.chunks);
+  const data = Buffer.concat(layout.chunks);
   const signaturesOffset =
     fixture.signaturesOffset === undefined
       ? data.length
@@ -408,7 +411,7 @@ export const buildAndroidOtaPayload = (
     header,
     Buffer.from(manifest),
     Buffer.from(metadataSignature),
-    Buffer.from(fixture.rawBlob ?? Buffer.concat(laidOut.chunks)),
+    Buffer.concat(laidOut.chunks),
     Buffer.from(payloadSignature),
   ]);
   return fixture.truncateTo === undefined

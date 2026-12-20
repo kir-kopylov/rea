@@ -8,13 +8,17 @@ type EvidenceInputDeclaration =
   | { readonly kind: "evidence" }
   | { readonly kind: "borrowed"; readonly owner: object };
 
+// Zod registries carry owner metadata through describe/meta clones. This is a
+// schema declaration registry, never a store of caller Evidence or references.
 const declarations = z.registry<EvidenceInputDeclaration>();
 const referenceAlternatives = z.registry<{ readonly retained: true }>();
 const borrowedDeclarations = new WeakMap<object, z.ZodType>();
 
+/** Inspect authored declarations, including described clones, for catalog checks. */
 export const isDeclaredEvidenceInput = (schema: z.ZodType): boolean =>
   declarations.get(schema) !== undefined;
 
+/** Distinguish one Evidence carrier from a borrowed container of carriers. */
 export const isDeclaredEvidenceRecord = (schema: z.core.$ZodType): boolean => {
   const declaration = declarations.get(schema);
   if (declaration?.kind === "evidence") return true;
@@ -23,6 +27,7 @@ export const isDeclaredEvidenceRecord = (schema: z.core.$ZodType): boolean => {
   return owner !== undefined && declarations.get(owner)?.kind === "evidence";
 };
 
+/** Mark the canonical logical Evidence input, independently of its JSON shape. */
 export const declareEvidenceInput = <Schema extends z.ZodType>(
   schema: Schema,
 ): Schema => {
@@ -30,9 +35,11 @@ export const declareEvidenceInput = <Schema extends z.ZodType>(
   return schema;
 };
 
+/** Whether `schema` was declared as an inline-or-retained-reference source. */
 export const isEvidenceReferenceAlternative = (schema: z.ZodType): boolean =>
   referenceAlternatives.get(schema) !== undefined;
 
+/** Mark a source union that accepts both inline Evidence and a retained reference. */
 export const declareEvidenceReferenceAlternative = <Schema extends z.ZodType>(
   schema: Schema,
 ): Schema => {
@@ -40,6 +47,7 @@ export const declareEvidenceReferenceAlternative = <Schema extends z.ZodType>(
   return schema;
 };
 
+/** Keep an SDK-borrowed selection associated with its owning declaration. */
 export const declareBorrowedEvidenceInput = <Schema extends z.ZodType>(
   schema: Schema,
   declaration: z.ZodType,
@@ -72,11 +80,13 @@ type ProjectEvidenceInput<Input, Carrier, Seen> = Input extends EvidenceInput
           }
         : Input;
 
+/** The application replaces only declared Evidence inputs, retaining ordinary fields. */
 export type ResolvedEvidenceRequestInput<
   Input,
   Seen = never,
 > = ProjectEvidenceInput<Input, Evidence, Seen>;
 
+/** Envelope facts are typed; each unadmitted Evidence carrier remains unknown. */
 export type EvidenceRequestFrameInput<
   Input,
   Seen = never,
@@ -88,10 +98,16 @@ type Visitor<Failure> = (
   path: EvidenceInputPath,
 ) => Result<unknown, Failure>;
 
+/** A borrowing envelope and the exact Evidence locations derived from one schema. */
 export interface EvidenceInputContract<Frame = unknown> {
   readonly frameSchema: z.ZodType<Frame>;
   readonly hasEvidence: boolean;
+  /** A declared field can replace inline Evidence with a retained reference. */
   readonly hasEvidenceReferenceAlternative: boolean;
+  /**
+   * Resolution depends on the union branch this contract's own frame parse
+   * selected, so the frame cannot be replaced by another parser.
+   */
   readonly selectsParsedBranch: boolean;
   resolve<Failure>(
     input: unknown,
@@ -112,6 +128,11 @@ const identity = (
   resolve: (input) => ok(input),
 });
 
+/**
+ * Compile author-owned object/array/union/wrapper declarations once. Inline
+ * Evidence is borrowed, not parsed or authenticated here. Unsupported ordinary
+ * value schemas stay with their owner; no arbitrary JSON is searched for IDs.
+ */
 export const getEvidenceInputContract = <Schema extends z.ZodType>(
   schema: Schema,
 ): EvidenceInputContract<EvidenceRequestFrameInput<z.output<Schema>>> => {
@@ -143,6 +164,8 @@ const compile = (schema: z.ZodType): EvidenceInputContract => {
     if (declaration === undefined)
       throw new TypeError("Borrowed Evidence schema has no owning declaration");
     const source = getEvidenceInputContract(declaration);
+    // The borrowing parser replaces the frame, so a source that resolves by
+    // the branch its own frame selected would never visit its Evidence.
     if (source.selectsParsedBranch)
       throw new TypeError(
         "Borrowed Evidence declarations cannot select union branches by parsing",
@@ -179,6 +202,7 @@ const compile = (schema: z.ZodType): EvidenceInputContract => {
   return identity(schema);
 };
 
+/** Zod's public clone retains the concrete wrapper and its existing checks. */
 const replaceWrappedSchema = (
   schema: z.ZodType,
   innerType: z.ZodType,
@@ -266,6 +290,8 @@ const unionContract = (schema: z.ZodUnion): EvidenceInputContract => {
   );
   if (!options.some((option) => option.hasEvidence))
     return identity(schema, hasEvidenceReferenceAlternative);
+  // Capture the successful branch while parsing; choosing it again later would
+  // repeat defaults, overwrites and refinements. Keys are only parser results.
   const branches = new WeakMap<object, EvidenceInputContract>();
   const frame = z.union(
     options.map((option) =>

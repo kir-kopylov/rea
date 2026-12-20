@@ -30,6 +30,7 @@ import { startFakeV8Inspector } from "../../fixtures/inspector/fakeV8Inspector.j
 import { phaseGate } from "../../support/lifecycleHarness.js";
 import { waitFor } from "../../support/testWait.js";
 
+// Keep real socket scheduling; expire only a timer whose owning phase is ready.
 beforeEach(() => {
   vi.spyOn(globalThis, "setTimeout");
   vi.spyOn(globalThis, "clearTimeout");
@@ -60,6 +61,7 @@ const expireTimer = (milliseconds: number): void => {
   try {
     timer.callback();
   } finally {
+    // The observation callback resolves naturally without cancelling its timer.
     clearTimeout(timer.timer);
   }
 };
@@ -474,10 +476,11 @@ it("stops a stalled blocked-service-worker check before discovery", async () => 
     } as unknown as ConstructorParameters<
       typeof PlaywrightScenarioServiceWorkers
     >[0],
-    browserObservationEndpointSchema.parse(browser.endpoint),
+    browser.endpoint,
     "allowed-page",
     commandTimeoutMs,
   );
+  // Keep the monotonic deadline and its explicitly expired timer in sync.
   const clock = vi.spyOn(performance, "now").mockReturnValue(1_000);
   const pending = workers.initialize();
   try {
@@ -529,7 +532,7 @@ it("keeps blocked service-worker attachment outside the discovery deadline", asy
     } as unknown as ConstructorParameters<
       typeof PlaywrightScenarioServiceWorkers
     >[0],
-    browserObservationEndpointSchema.parse(browser.endpoint),
+    browser.endpoint,
     "allowed-page",
     commandTimeoutMs,
   );

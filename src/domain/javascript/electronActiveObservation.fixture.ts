@@ -3,6 +3,7 @@ import {
   type ElectronActiveObservationResult,
 } from "./electronActiveObservation.js";
 
+/** Create an active-capture result for MCP contract tests. */
 export const createElectronActiveObservationFixtureResult = (
   applicationPath: string,
 ): ElectronActiveObservationResult => {

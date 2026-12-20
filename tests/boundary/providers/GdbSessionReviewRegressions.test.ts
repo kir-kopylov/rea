@@ -22,6 +22,8 @@ import { waitForTestPidFile } from "../../support/process/pidFile.js";
 import { waitForPosixProcessStopped } from "../../support/process/observePosixProcess.js";
 import { testWaitDeadline } from "../../support/testWait.js";
 
+// These tests launch controlled fake providers; Linux admission is injected so
+// lifecycle semantics remain testable on hosts that correctly reject GDB.
 const createGdbManagerForInjectedPlatform = (
   options: ConstructorParameters<typeof GdbSessionManager>[0] = {},
 ): GdbSessionManager =>
@@ -34,6 +36,7 @@ const createGdbManagerForInjectedPlatform = (
 let directory: string | undefined;
 const fixtureOwner = createGdbFixtureOwner();
 const managers: Array<{ closeAll(): Promise<void> }> = [];
+/** Where a scripted fake records commands it does not model; checked after each test. */
 const unmodeledPath = (): string => {
   if (directory === undefined) throw new Error("test directory is not set");
   return join(directory, "unmodeled");
@@ -410,6 +413,8 @@ process.stdin.on("data", (chunk) => {
     try {
       third = await manager.start();
     } finally {
+      // A failed assertion must not leave the second start gated, or the
+      // manager cleanup that drains starts waits for the test timeout.
       releaseSecondSpawn?.();
     }
     expect(third).toMatchObject({
@@ -592,6 +597,7 @@ process.stdin.on("data", (chunk) => {
       },
     });
     managers.push(manager);
+    // The 40 ms budget exercises the console timeout, not provider startup.
     const startup = new AnalysisSettings({});
     expect(
       startup.update({
@@ -625,6 +631,8 @@ process.stdin.on("data", (chunk) => {
       });
       expect(result.error.cleanupIncomplete).toBe(true);
     }
+    // Only the fixture knows this provider has no real inferior. Stop it after
+    // asserting the production cleanup uncertainty instead of racing an exit timer.
     await fixtureOwner.cleanup(managers, async () => {});
     const pid = await waitForTestPidFile(
       join(directory, "pid"),
@@ -1208,6 +1216,7 @@ setTimeout(() => process.exit(0), 250);
         await new Promise((resolveDelay) => setTimeout(resolveDelay, 30));
         controller.abort(reason);
       } else {
+        // The prior turn resolves first, then cancellation lands before the request subscribes.
         queueMicrotask(() => controller.abort(reason));
       }
 

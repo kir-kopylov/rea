@@ -1,3 +1,4 @@
+/* Freestanding, source-owned static-analysis fixture. Never executed by REA. */
 volatile unsigned int rea_ppc_global = 7;
 const char rea_ppc_marker[] = "rea-ppc-source-owned-fixture";
 struct ReaPpcBits { unsigned int first : 3; unsigned int second : 5; };

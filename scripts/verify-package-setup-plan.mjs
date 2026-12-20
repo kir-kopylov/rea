@@ -1,3 +1,4 @@
+/** Describe a failed package setup-plan check without masking its result shape. */
 export const setupPlanFailureMessage = ({
   planned,
   plannedExecution,

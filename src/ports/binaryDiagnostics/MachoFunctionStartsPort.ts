@@ -9,6 +9,7 @@ import type {
 } from "../../domain/native/machoFunctionStarts.js";
 import type { Result } from "../../domain/result.js";
 
+/** Stable read and Mach-O function-start decoding, independent of a disassembler session. */
 export interface MachoFunctionStartsPort {
   readonly identity: ProviderIdentity;
   close?(): Promise<void>;

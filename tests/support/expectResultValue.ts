@@ -1,5 +1,6 @@
 import type { Result } from "../../src/domain/result.js";
 
+/** Unwrap successful fixture operations while preserving the cause of a failed test. */
 export const expectResultValue = <Value, Failure>(
   result: Result<Value, Failure>,
 ): Value => {
@@ -8,6 +9,7 @@ export const expectResultValue = <Value, Failure>(
   return result.value;
 };
 
+/** Return the success envelope and report structured failure details. */
 export const expectOk = <
   T extends
     | { readonly ok: true; readonly value: { readonly result: unknown } }

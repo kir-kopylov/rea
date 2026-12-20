@@ -168,6 +168,7 @@ cliTest(
         resolution: "external",
         parse_state: "parsed",
       });
+      // __filename remains outside the supported createRequire base forms.
       expect(graph.relationships).toContainEqual({
         from_path,
         to: "./dep.cjs",

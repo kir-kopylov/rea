@@ -1,3 +1,9 @@
+/**
+ * Entry file of the shared provider toolkit. Production code outside
+ * src/resources imports the toolkit only from here; verify:module-boundaries
+ * counts any other import as an import past the entry file. Export a name
+ * here when a new outside use needs it.
+ */
 export {
   admitAsarHeader,
   asarHeaderAdmissionFailure,
@@ -156,11 +162,6 @@ export {
   withMachoTargetSource,
 } from "./MachoTargetSource.js";
 export type { MachoTargetSource } from "./MachoTargetSource.js";
-export {
-  assertPathIdentity,
-  readDirectoryIdentity,
-  type DirectoryIdentity,
-} from "./SafeOutputTreeIdentity.js";
 export { SafeOutputTree } from "./SafeOutputTree.js";
 export {
   SafeOutputTreeDestinationRefusal,

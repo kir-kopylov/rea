@@ -7,6 +7,7 @@ import {
   isTypeOnlyImport,
 } from "./javascriptModuleDeclaration.js";
 
+/** Whether this child and its descendants contribute no JavaScript value. */
 export const isErasedJavaScriptValueChild = (
   node: t.Node,
   parent: t.Node | null,
@@ -30,6 +31,8 @@ export const isErasedJavaScriptValueChild = (
     (t.isTSImportEqualsDeclaration(node) && node.importKind === "type")
   )
     return true;
+  // Undecorated declared or abstract fields erase their keys and annotations.
+  // Decorators and a decorated field's computed key may execute at definition.
   return (
     t.isClassProperty(parent) &&
     (parent.declare === true || parent.abstract === true) &&
@@ -42,11 +45,22 @@ export const isErasedJavaScriptValueChild = (
   );
 };
 
+/**
+ * Visit Babel AST nodes in deterministic source-tree order, excluding skipped subtrees.
+ *
+ * `readAncestors` returns a snapshot during `enter`, outermost-first and
+ * ending with the direct parent. Callers
+ * need it whenever meaning depends on where a node sits, not just what its
+ * immediate parent is — a binding inside `catch ({message})` or `({a} = o)`
+ * has an ObjectProperty parent, so the parent alone cannot say whether the
+ * identifier declares a binding or is assigned to.
+ */
 export const traverseJavaScriptAst = (
   root: t.Node,
   visitor: JavaScriptAstVisitor,
 ): void => completeSemanticSteps(traverseJavaScriptAstSteps(root, visitor));
 
+/** Visit only syntax retained as JavaScript values after TypeScript erasure. */
 export const traverseJavaScriptValueAst = (
   root: t.Node,
   erasedSyntaxNodes: WeakSet<t.Node>,
@@ -56,6 +70,7 @@ export const traverseJavaScriptValueAst = (
     traverseJavaScriptValueAstSteps(root, erasedSyntaxNodes, visitor),
   );
 
+/** Cooperative value-only view of the same deterministic AST traversal. */
 export function* traverseJavaScriptValueAstSteps(
   root: t.Node,
   erasedSyntaxNodes: WeakSet<t.Node>,
@@ -69,7 +84,9 @@ export function* traverseJavaScriptValueAstSteps(
   });
 }
 
+/** Callbacks for one deterministic AST traversal. */
 export interface JavaScriptAstVisitor {
+  /** Omit a child and its subtree without entering or exiting it. */
   readonly skip?: (node: t.Node) => boolean;
   readonly enter: (
     node: t.Node,
@@ -79,6 +96,11 @@ export interface JavaScriptAstVisitor {
   readonly exit?: (node: t.Node, parent: t.Node | null) => void;
 }
 
+/**
+ * {@link traverseJavaScriptAst} with a yield every 1,024 visited nodes, so a
+ * caller can serve control messages during one large traversal. Visit order
+ * and callbacks are identical.
+ */
 export function* traverseJavaScriptAstSteps(
   root: t.Node,
   visitor: JavaScriptAstVisitor,
@@ -109,6 +131,7 @@ export function* traverseJavaScriptAstSteps(
   }
 }
 
+/** Run cooperative analysis steps to completion without yielding control. */
 export const completeSemanticSteps = <Value>(
   steps: Iterator<void, Value>,
 ): Value => {
@@ -125,6 +148,11 @@ interface TraversalFrame {
   nextIndex: number;
 }
 
+/**
+ * Child Babel nodes in `VISITOR_KEYS` order. Single owner for AST child
+ * expansion; bespoke `Object.values` / duplicated `childNodes` walkers must
+ * not be reintroduced (they diverge on loc/comment fields and ordering).
+ */
 export const childNodes = (node: t.Node): t.Node[] => {
   const keys = javaScriptAstChildKeys(node);
   const children: t.Node[] = [];
@@ -142,9 +170,11 @@ export const childNodes = (node: t.Node): t.Node[] => {
   return children;
 };
 
+/** Child-bearing fields; shared by traversal and structural AST comparison. */
 export const javaScriptAstChildKeys = (node: t.Node): readonly string[] =>
   t.VISITOR_KEYS[node.type] ?? [];
 
+/** Babel's binding fields in breadth-first order, without argument-list expansion. */
 export const javaScriptBindingIdentifiers = (
   root: t.Node,
 ): ReadonlyMap<string, t.Identifier> => {

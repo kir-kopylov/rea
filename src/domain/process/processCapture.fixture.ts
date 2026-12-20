@@ -17,6 +17,7 @@ const finalizedScenario = {
 };
 const finalizedComparisonContract = { finalization_ms: 1_500 };
 
+/** Valid capture of a timeout that finalized: SIGTERM delivered, exit observed. */
 export const FINALIZED_PROCESS_CAPTURE_EXAMPLE = {
   ...EMPTY_PROCESS_CAPTURE_EXAMPLE,
   manifest: {
@@ -40,12 +41,15 @@ export const FINALIZED_PROCESS_CAPTURE_EXAMPLE = {
     },
   },
 } satisfies JsonValue;
+/** Parse a detached valid empty capture for tests that need trusted evidence. */
 export const emptyProcessCapture = () =>
   parseProcessCapture(EMPTY_PROCESS_CAPTURE_EXAMPLE);
 
+/** Parse a mutable unverified capture for boundary-validation tests. */
 export const emptyUnverifiedProcessCapture = (): UnverifiedProcessCapture =>
   processCaptureSchema.parse(EMPTY_PROCESS_CAPTURE_EXAMPLE);
 
+/** Account for every observation retained by a fully observed test fixture. */
 export const accountFullyObservedProcessCapture = (
   capture: UnverifiedProcessCapture,
 ): UnverifiedProcessCapture => {
@@ -118,6 +122,7 @@ export const accountFullyObservedProcessCapture = (
   };
 };
 
+/** Project validation failures without coupling tests to Zod internals. */
 export const processCaptureIssues = (
   capture: UnverifiedProcessCapture,
 ): readonly { readonly path: string; readonly message: string }[] => {
@@ -130,6 +135,7 @@ export const processCaptureIssues = (
       }));
 };
 
+/** Compare unverified fixture values through the production parser. */
 export const compareUnverifiedProcessCaptures = (
   left: UnverifiedProcessCapture,
   right: UnverifiedProcessCapture,
@@ -141,6 +147,7 @@ export const compareUnverifiedProcessCaptures = (
     options,
   );
 
+/** One journal and its matching declared trace, shared by domain and adapter checks. */
 export const processTraceCaptureFixture = () => {
   const capture = {
     ...EMPTY_PROCESS_CAPTURE_EXAMPLE,

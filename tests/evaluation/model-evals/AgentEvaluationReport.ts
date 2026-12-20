@@ -1,8 +1,12 @@
+/** Factual outcome for configured fixtures, independent of routing heuristics. */
 export type FixtureCorrectness = "passed" | "failed" | "not_assessed";
 
+/** Measurements consumed by the evaluation runner's release gate. */
 export interface AgentEvaluationGateResult {
+  /** Explicit null requires a target clarification with no REA calls. */
   readonly expectedFirstTool?: string | null;
   readonly targetClarificationPassed?: boolean;
+  /** A scenario-specific expected refusal or acquisition/cleanup outcome. */
   readonly scenarioOutcomePassed?: boolean;
   readonly exitCode: number;
   readonly naturalUse: boolean;
@@ -16,6 +20,7 @@ export interface AgentEvaluationGateResult {
   readonly factualCorrectness: FixtureCorrectness;
 }
 
+/** Require configured facts to pass while preserving workflow and execution gates. */
 export const agentEvaluationPassed = (
   result: AgentEvaluationGateResult,
 ): boolean =>
@@ -36,11 +41,15 @@ export const agentEvaluationPassed = (
         result.answerHeuristicsMet &&
         result.epistemicCuePresent));
 
+/** Fail the runner after publishing a report with any rejected scenario. */
 export const assertAgentEvaluationReportPassed = (
   results: readonly (AgentEvaluationGateResult & { readonly id: string })[],
 ): void => {
   const rejected = results.filter((result) => !agentEvaluationPassed(result));
   if (rejected.length === 0) return;
+  // A client that exits non-zero usually fails the transcript checks too, so
+  // its recorded code is named first instead of attributing the rejection to
+  // the agent's routing, workflow, or answer.
   const exited = rejected.filter(({ exitCode }) => exitCode !== 0);
   const checked = rejected.filter(({ exitCode }) => exitCode === 0);
   throw new Error(
@@ -59,6 +68,7 @@ export const assertAgentEvaluationReportPassed = (
   );
 };
 
+/** Summarize routing totals and configured fixture outcomes together. */
 export const summarizeAgentEvaluation = (
   results: readonly (AgentEvaluationGateResult & {
     readonly cachedInputTokens: number;

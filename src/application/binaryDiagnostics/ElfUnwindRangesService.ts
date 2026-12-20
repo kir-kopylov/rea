@@ -17,7 +17,6 @@ import {
 } from "../../domain/native/elfUnwindRanges.js";
 import { elfArchitecture } from "../../domain/elfFixedHeader.js";
 import type { Result } from "../../domain/result.js";
-import { callerAnalysisParameters } from "../AnalysisInput.js";
 import {
   executeArtifactInspection,
   reportAtPath,
@@ -33,7 +32,6 @@ export class ElfUnwindRangesService extends BinaryDiagnosticService<ElfUnwindRan
     rawInput: unknown,
     options?: ExecutionOptions,
   ): Promise<Result<Evidence, AnalysisError>> {
-    const selectedParameters = callerAnalysisParameters(rawInput);
     return executeArtifactInspection(
       {
         operation: OPERATION,
@@ -50,7 +48,7 @@ export class ElfUnwindRangesService extends BinaryDiagnosticService<ElfUnwindRan
             value,
             identity,
             OPERATION,
-            selectedParameters(parameters),
+            parameters,
             rangesOf(value).map(artifactRangeLocation),
             {
               format: "elf",

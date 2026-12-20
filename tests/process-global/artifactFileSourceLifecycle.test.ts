@@ -307,6 +307,7 @@ it.each([
         });
       await admissionClose.reached(operation, "admission cleanup");
       const handle = openedHandle();
+      // An earlier metadata failure stays primary when cancellation arrives in close.
       controller.abort(cancellation);
       await setImmediate();
       expect(settled).toBe(false);

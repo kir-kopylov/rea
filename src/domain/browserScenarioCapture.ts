@@ -10,6 +10,7 @@ import {
   browserScenarioStepSchema,
 } from "./browserScenarioCaptureValues.js";
 
+/** Retained observations also admit legacy omission of event-family selection. */
 export const retainedBrowserScenarioCaptureSchema = z
   .strictObject({
     browser: z.strictObject({
@@ -117,6 +118,7 @@ export type RetainedBrowserScenarioCapture = z.infer<
   typeof retainedBrowserScenarioCaptureSchema
 >;
 
+/** Current producers must record the caller's event-family selection. */
 export const browserScenarioCaptureSchema =
   retainedBrowserScenarioCaptureSchema.safeExtend({
     scenario: retainedBrowserScenarioCaptureSchema.shape.scenario.extend({
@@ -127,6 +129,7 @@ export type BrowserScenarioCapture = z.infer<
   typeof browserScenarioCaptureSchema
 >;
 
+/** Capture fields shared by complete results and retained partial observations. */
 export type BrowserScenarioCaptureData = Omit<
   BrowserScenarioCapture,
   "browser" | "steps" | "completeness" | "events"
@@ -138,6 +141,7 @@ export type BrowserScenarioCaptureData = Omit<
   };
 };
 
+/** Browser scenario data retained when an operation fails before a complete result. */
 export type BrowserScenarioPartialObservation = {
   readonly kind: "browser-scenario-observation";
   readonly capture: BrowserScenarioCaptureData;

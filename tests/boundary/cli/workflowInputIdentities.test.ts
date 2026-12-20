@@ -16,6 +16,7 @@ import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { cliTest, type TestCli } from "../../support/cli/cliFixture.js";
 import { createMcpSchemaValidation } from "../../fixtures/mcpSchemaValidation.js";
 
+// Compile SDK output validators for the tools a test calls, not the whole catalog.
 const schemaValidation = createMcpSchemaValidation();
 afterAll(() => schemaValidation.clear());
 
@@ -42,6 +43,8 @@ const runJson = async (
 ) => {
   const path = join(root, "request.json");
   await writeFile(path, JSON.stringify(input));
+  // These JSON commands share no provider state; reuse the fixture-owned CLI
+  // process so the matrix measures validation rather than repeated startup.
   const run = cli.run.bind(cli);
   return run({
     arguments: [
@@ -311,6 +314,7 @@ const checkMalformedEvidenceBeforeIdentities = async ({
     ["compare-application-versions", {}],
     ["compare-javascript-export-shapes", selectors],
   ] as const) {
+    // Lookup of both selected sources precedes graph authentication.
     for (const [left, right, evidenceId] of [
       [malformed, missingRight, missingRight.evidence_id],
       [missingLeft, missingRight, missingLeft.evidence_id],

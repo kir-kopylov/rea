@@ -9,6 +9,7 @@ import type {
 } from "../../domain/native/binaryLayout.js";
 import type { Result } from "../../domain/result.js";
 
+/** Replaceable offline binary-layout provider; owns its parser and process protocol. */
 export interface BinaryLayoutPort {
   readonly identity: ProviderIdentity;
   inspectAndClose(

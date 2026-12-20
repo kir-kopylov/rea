@@ -49,6 +49,7 @@ for (const jobs of [1, 2]) {
       return response.structuredContent;
     };
     await call("open_binary", { path: target });
+    // Assembly waits for the complete project, avoiding timing-based source selection.
     await call("procedure_assembly", { procedure: "main" });
     const batch = parseEvidence(
       await call("batch_decompile", {

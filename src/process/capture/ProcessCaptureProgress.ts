@@ -1,6 +1,10 @@
 import type { ProcessCaptureCleanupReport } from "../../domain/process/processCapture.js";
 import { monotonicProcessCaptureClock } from "./ProcessCaptureClock.js";
 
+/**
+ * Progress port accepted by process capture.
+ * Structurally matches the shared application `ProgressReporter`.
+ */
 export interface ProcessCaptureProgress {
   report(update: {
     readonly phase: string;
@@ -11,6 +15,7 @@ export interface ProcessCaptureProgress {
   }): Promise<void>;
 }
 
+/** Observed collection counts. These are not a percentage of an unknown total. */
 export interface ProcessCaptureProgressCounts {
   readonly frames: number;
   readonly samples: number;
@@ -56,6 +61,7 @@ const formatProgressMessage = (
   return `${status}${dispositionText}${cleanupText}`;
 };
 
+/** Serialize observed capture status through one rate-limited reporter. */
 export const createProcessCaptureProgressTracker = (
   progress: ProcessCaptureProgress | undefined,
 ) => {
@@ -72,6 +78,7 @@ export const createProcessCaptureProgressTracker = (
         try {
           await progress?.report(update);
         } catch {
+          // Progress delivery is observational; capture and cleanup still finish.
           continue;
         }
       }
@@ -93,6 +100,7 @@ export const createProcessCaptureProgressTracker = (
         update.counts.samples +
         update.counts.interactions;
       if (units > completed) completed = units;
+      // A slow observer needs the latest observation, not a queue of old states.
       next = {
         phase: update.phase,
         completed,

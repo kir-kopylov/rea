@@ -6,6 +6,7 @@ import {
 } from "../filesystem/RegularFile.js";
 import { ArtifactReaderFailure } from "./ArtifactReader.js";
 
+/** Project physical admission failures without taking the caller's descriptor ownership. */
 export const artifactFileAdmissionFailure = (
   path: string,
   diagnosticLabel: string,

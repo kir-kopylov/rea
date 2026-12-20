@@ -13,6 +13,7 @@ import { projectAnalysisError } from "../../../src/domain/analysisErrorProjectio
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 import { inspectKunaProviderOwned } from "./kuna/kunaResourceScope.js";
 
+// A controlled open target exercises only the final discovery projection.
 const openTargetInventory = (capabilities: readonly CapabilityDescriptor[]) =>
   new Map(
     buildCapabilityInventory(
@@ -65,6 +66,7 @@ it.skipIf(process.platform === "win32").each([
 ])(
   "keeps the Kuna configuration owner's repair for invalid $setting through discovery and doctor",
   async ({ setting, value }) => {
+    // Configuration validation refuses the setting before any command probe.
     const environment = {
       REA_KUNA_COMMAND: "/audit/not-invoked/kuna",
       [setting]: value,
@@ -88,6 +90,7 @@ it.skipIf(process.platform === "win32").each([
         remediation: owner.error.remediation,
       });
 
+    // The doctor path already reports the same owner repair.
     const doctor = await inspectKunaProviderOwned(environment);
     expect(doctor.checks[0]).toMatchObject({
       ok: false,

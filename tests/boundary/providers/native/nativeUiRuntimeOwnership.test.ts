@@ -93,6 +93,7 @@ it("keeps a mixed runtime aggregate incomplete until both exact owners release",
   await second.close();
   expect(failure.cleanupIncomplete).toBe(false);
   expect(failure.cleanupResources).toEqual([]);
+  // Repeated close remains a confirmed release.
   await first.close();
   expect(command).toHaveBeenCalledTimes(4);
 });

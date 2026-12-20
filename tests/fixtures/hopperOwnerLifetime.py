@@ -36,6 +36,7 @@ if len(sys.argv) > 3:
     def terminate_worker(*_):
         raise SystemExit(143)
 
+    # Failed assertions in the parent must still unwind run_launch's finally.
     signal.signal(signal.SIGTERM, terminate_worker)
 
     class X11:

@@ -904,6 +904,7 @@ it("uninstall progresses when a peer leaves a denied-close descriptor pending", 
     expect(
       await host.inspectClient({
         name: "other",
+        // Source-only peer actor models Cursor JSON registration.
         registrationProfile: supportedClientRegistrationProfile("cursor"),
         configPath: other,
         format: "json",

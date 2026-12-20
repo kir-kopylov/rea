@@ -1,5 +1,6 @@
 import { write16, write32 } from "../BinaryInteger.fixture.js";
 
+/** Write the ELF identification, type, machine and version of a synthetic fixture. */
 export const writeElfFixturePrefix = (
   bytes: Buffer,
   bits: 32 | 64,

@@ -3,8 +3,10 @@ import { z } from "zod";
 import { jsonValueSchema } from "../jsonValue.js";
 import { unknownRelationshipCoverageSchema } from "../relationshipCoverage.js";
 
+/** Hopper bridge page allowance for one procedure in a caller scan. */
 export const HOPPER_CALLER_PAGE_ALLOWANCE_BYTES = 512 * 1024;
 
+/** Encoded scan facts retained for one reconciliation. */
 export const HOPPER_CALLER_SCAN_RETENTION_BYTES = 4 * 1024 * 1024;
 
 const hopperCallerScanStopSchema = z.discriminatedUnion("code", [
@@ -28,6 +30,7 @@ const hopperCallerScanStopSchema = z.discriminatedUnion("code", [
   z.strictObject({ code: z.literal("invalid_progress") }),
 ]);
 
+/** Structured progress for one Hopper caller scan, separate from its wording. */
 export const hopperCallerScanFactsSchema = z.strictObject({
   examined_procedures: z.int().nonnegative(),
   procedure_total: z.int().nonnegative().nullable(),
@@ -40,11 +43,13 @@ export const hopperCallerScanFactsSchema = z.strictObject({
 export type HopperCallerScanFacts = z.infer<typeof hopperCallerScanFactsSchema>;
 export type HopperCallerScanStop = HopperCallerScanFacts["stop"];
 
+/** Counts collected before instruction and native-caller flags are known. */
 export type HopperCallerScanCounts = Omit<
   HopperCallerScanFacts,
   "instructions_complete" | "native_callers_complete"
 >;
 
+/** Native reply and forward scan facts retained when reconciliation stops. */
 export const hopperCallerReconciliationPartialSchema = z.strictObject({
   kind: z.literal("hopper-caller-reconciliation"),
   native_result: jsonValueSchema,
@@ -81,6 +86,7 @@ const stopDetail = (stop: HopperCallerScanStop): string => {
   }
 };
 
+/** Wording for scan facts. Tests compare this formatter and the facts separately. */
 export const formatHopperCallerScanReason = (
   facts: HopperCallerScanFacts,
 ): string => {

@@ -5,6 +5,7 @@ type FixtureEncoding = "rel" | "rela" | "relr";
 
 type FixtureWriter = ReturnType<typeof integerWriter>;
 
+/** Header declarations have one owner for both pointer widths. */
 const writeHeaders = (
   input: {
     bytes: Buffer;
@@ -67,6 +68,7 @@ const writeHeaders = (
   program(2, 2, 0xc00, dynamicBytes, 6);
 };
 
+/** Section and dynamic-symbol declarations refer to the fixture's fixed byte ranges. */
 const writeDirectory = (
   input: {
     bytes: Buffer;
@@ -202,6 +204,7 @@ const writeDirectory = (
   );
 };
 
+/** Hand-produced loader/section fixture, independent of the JNI parser. Never executed. */
 export const jniElfFixture = (
   options: {
     readonly bits?: 32 | 64;

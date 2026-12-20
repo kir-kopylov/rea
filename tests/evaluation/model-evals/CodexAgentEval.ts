@@ -8,6 +8,7 @@ import {
 import { canonicalJson } from "../../../src/domain/comparisonSemantics.js";
 import { TOOL_CONTRACTS } from "../../../src/contracts/toolContracts.js";
 
+/** One REA MCP invocation observed in a Codex JSONL transcript. */
 interface CodexMcpCall {
   readonly id: string | null;
   readonly server: string | null;
@@ -18,6 +19,7 @@ interface CodexMcpCall {
   readonly errorCode: string | null;
 }
 
+/** Transcript measurements, text heuristics, and optional closed fixture-claim assessment. */
 export interface CodexAgentMetrics {
   readonly naturalUse: boolean;
   readonly correctFirstTool: boolean;
@@ -31,10 +33,15 @@ export interface CodexAgentMetrics {
   readonly outputTokens: number;
   readonly finalMessage: string;
   readonly evidenceIds: readonly string[];
+  /** Whether the answer contains a produced Evidence ID; claim support is not checked. */
   readonly finalCitesEvidence: boolean;
+  /** Case-insensitive substring coverage, including terms in negated claims. */
   readonly answerTermCoverageMet: boolean;
+  /** Text length, term/cue coverage, and configured transcript checks only. */
   readonly answerHeuristicsMet: boolean;
+  /** Whether an epistemic keyword occurs; this does not establish honest authority use. */
   readonly epistemicCuePresent: boolean;
+  /** Limited to configured fixture claims; free-form factual correctness is not assessed. */
   readonly factualCorrectness: KnownAnswerAssessment["status"];
   readonly factualAssessment: KnownAnswerAssessment;
 }
@@ -126,6 +133,7 @@ const consumeEvent = (
   );
 };
 
+/** Measure agent routing, repetition, model usage, and explicitly limited answer heuristics. */
 export const evaluateCodexEvents = (
   events: readonly unknown[],
   expectedFirstTool: string | null,
@@ -156,6 +164,8 @@ export const evaluateCodexEvents = (
   const signatures = new Map<string, number>();
   let targetRevision = 0;
   for (const call of reaCalls) {
+    // A status read before and after a successful target lifecycle change is
+    // useful verification, not a duplicate analysis or unchanged failed retry.
     const context =
       call.tool === "binary_session" ? `${String(targetRevision)}:` : "";
     const signature = `${context}${call.tool}:${canonicalJson(call.arguments)}`;

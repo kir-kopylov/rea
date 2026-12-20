@@ -93,8 +93,9 @@ export const budgetedSummaryBytes = (input: {
   )
     return undefined;
   const remaining = Math.max(0, budget.bytes - (input.envelopeBytes ?? 0));
-  const completeBytes = jsonValueByteLength(evidence);
-  return completeBytes > remaining ? completeBytes : undefined;
+  return jsonValueByteLength(evidence, remaining) <= remaining
+    ? undefined
+    : jsonValueByteLength(evidence);
 };
 
 export const PARTIAL_OBSERVATION_DELIVERY = "partial_observation_delivery";

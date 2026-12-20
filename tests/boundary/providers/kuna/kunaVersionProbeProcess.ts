@@ -8,6 +8,7 @@ import type {
 } from "../../../../src/process/ProviderProcess.js";
 import { processGroupHasStopped } from "../../../support/process/observePosixProcess.js";
 
+/** Cleanup authority for the exact detached group created by this test launcher. */
 export const ownedGroupCleanup = async (
   pid: number,
 ): Promise<ProcessCleanupResult> => {

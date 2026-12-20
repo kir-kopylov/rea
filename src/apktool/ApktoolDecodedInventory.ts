@@ -1,4 +1,3 @@
-import { compareUtf16Strings } from "../domain/canonicalOrdering.js";
 import { ok, err, type Result } from "../domain/result.js";
 import {
   type ArtifactEntry,
@@ -59,7 +58,7 @@ export const countDecodedFiles = async (
       locales: locales.sort(),
       otherStringsTables: otherStringsTables.sort(),
       unreadableStringsTables: unreadableStringsTables.sort((a, b) =>
-        compareUtf16Strings(a.path, b.path),
+        a.path < b.path ? -1 : a.path > b.path ? 1 : 0,
       ),
     };
   };

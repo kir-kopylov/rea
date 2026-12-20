@@ -78,6 +78,7 @@ function alignUp(value: number, alignment: number): number {
   return remainder === 0 ? value : value + (alignment - remainder);
 }
 
+/** Build a synthetic Android DTBO image buffer with optional layout overrides for negative testing. */
 export function buildSyntheticAndroidDtbo(
   options: AndroidDtboFixtureOptions = {},
 ): Buffer {

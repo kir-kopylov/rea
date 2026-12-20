@@ -1,4 +1,3 @@
-import { isAborted } from "../domain/analysisErrorCore.js";
 import {
   assertArtifactReadActive,
   ArtifactReaderFailure,
@@ -419,7 +418,7 @@ export class MachOSliceArtifactReader implements ArtifactReader {
   }
 
   async #open(entry: ArtifactEntry, signal?: AbortSignal): Promise<Readable> {
-    if (isAborted(signal))
+    if (signal?.aborted === true)
       return Promise.reject(
         new ArtifactReaderFailure("cancelled", "Mach-O slice read cancelled", {
           cause: signal.reason,

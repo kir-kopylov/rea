@@ -175,6 +175,7 @@ const observe = (input) => {
       ),
     );
     for (const observation of evidence.raw_result.observations) {
+      // Hex-Rays reads select their lease by instance id through execute_python.
       const database =
         config.protocol === "hexrays"
           ? observation.arguments.instance_id
@@ -326,6 +327,11 @@ const mcp = async (cliDossier) => {
     assert.equal(dossier.pseudocode, cliDossier.pseudocode);
     assert.deepEqual(dossier.assembly, cliDossier.assembly);
     assert.equal(analyzed.operation, "analyze_function");
+    // Decompiling can update the live database: IDA 9.5 applies the inferred
+    // prototype and merges adjacent stack slots. Assembly read after the first
+    // pseudocode can therefore differ from the dossier above, so compare later
+    // assembly reads with a dossier taken in that same post-decompilation
+    // state. Later pseudocode reads are still compared with the first dossier.
     const settled = functionDossierSchema.parse(
       observe(
         await call("analyze_function", {
@@ -576,6 +582,8 @@ const cleanup = async () => {
       );
     } else {
       if (config.protocol === "hexrays") {
+        // Leases are per server process, so a fresh server proves release by
+        // listing no live database inside any REA private workspace.
         const inventory = await upstream.call("list_databases", {});
         assert.ok(
           inventory.instances.every(({ path }) =>
@@ -611,6 +619,7 @@ try {
   await mcp(await cli());
   await cleanup();
   assert.equal(await sha256File(target), before);
+  // Engines write databases beside their input; only the private copy may get one.
   assert.deepEqual((await readdir(dirname(target))).sort(), siblings);
   report.checks.push(
     "original target bytes and sibling directory entries unchanged",

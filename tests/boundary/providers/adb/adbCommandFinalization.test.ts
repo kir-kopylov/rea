@@ -52,6 +52,7 @@ beforeEach(() => {
 const resources = new ArtifactResourceScope();
 afterAll(() => resources.close());
 
+/** The selected adb, retaining unfinished command cleanup in this file's scope. */
 const host = async (environment: NodeJS.ProcessEnv) => ({
   ...(await resolveAdbBinary(environment, HOST_PLATFORM.platform)),
   resources,

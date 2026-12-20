@@ -8,6 +8,7 @@ import {
 } from "../filesystem/RegularFile.js";
 import type { KunaExportFiles } from "./KunaProjectExport.js";
 
+/** Verified local states accompany digests in memory, never in the persisted manifest. */
 export type KunaProjectFileStates = Readonly<
   Record<keyof KunaExportFiles, RegularFileState>
 >;

@@ -4,6 +4,7 @@ import { artifactExtractionResultSchema } from "../../../src/domain/artifactGrap
 import { parseEvidence } from "../../../src/domain/evidence.js";
 import type { CliResult } from "./cliResult.js";
 
+/** Read the validated extraction from a successful CLI response. */
 export const readArtifactExtraction = (response: CliResult) => {
   expect(response.exitCode, response.stdout + response.stderr).toBe(0);
   return artifactExtractionResultSchema.parse(

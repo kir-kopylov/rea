@@ -1,4 +1,3 @@
-import { isAborted } from "../../domain/analysisErrorCore.js";
 import type {
   BrowserNetworkBody,
   BrowserNetworkHeaders,
@@ -347,9 +346,10 @@ export class PlaywrightScenarioNetwork {
           kind: "request-unfinished",
           status: null,
           failure: null,
-          reason: isAborted(this.options.signal)
-            ? "cancelled"
-            : "capture-ended",
+          reason:
+            this.options.signal?.aborted === true
+              ? "cancelled"
+              : "capture-ended",
         });
         if (admission.status === "omitted") {
           this.options.omitNetwork(
@@ -362,9 +362,10 @@ export class PlaywrightScenarioNetwork {
         }
         this.responseContent(transaction, {
           state: "unavailable",
-          reason: isAborted(this.options.signal)
-            ? "cancelled"
-            : "response-unfinished",
+          reason:
+            this.options.signal?.aborted === true
+              ? "cancelled"
+              : "response-unfinished",
           message:
             "The response had not finished at the capture cutoff; no body read or refetch was attempted.",
         });

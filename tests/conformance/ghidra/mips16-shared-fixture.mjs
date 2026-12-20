@@ -14,6 +14,7 @@ const linkerScript = fileURLToPath(
 );
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
+/** BYO GNU cross-binutils; generated controls are never executed or byte-patched. */
 export async function buildMips16SharedFixture(
   directory,
   byteOrder,
@@ -85,7 +86,7 @@ export async function buildMips16SharedFixture(
   );
   assert.equal(u16(16), 3);
   assert.equal(u16(18), 8);
-  assert.equal(u32(36), 0x74001007);
+  assert.equal(u32(36), 0x74001007); // noreorder/PIC/CPIC plus o32/MIPS16/MIPS32r2.
   const headers = Array.from(
     { length: u16(44) },
     (_, i) => u32(28) + i * u16(42),

@@ -268,16 +268,12 @@ const retainYamlMapSource = (
     retainedSources,
     document,
   );
-  const positions =
-    hasSourceOnlyKeys || hasMerges
-      ? new Map(previous.items.map((pair, index) => [pair, index] as const))
-      : undefined;
   const matched = new Map<
     (typeof next.items)[number],
     (typeof previous.items)[number]
   >();
   for (const pair of next.items) {
-    if (positions?.has(pair)) continue;
+    if (previous.items.includes(pair)) continue;
     const key = isScalar(pair.key) ? pair.key.value : undefined;
     const prior = typeof key === "string" ? entries.get(key) : undefined;
     if (prior === undefined) continue;
@@ -300,7 +296,10 @@ const retainYamlMapSource = (
         document,
       );
   }
-  if (positions !== undefined) {
+  if (hasSourceOnlyKeys || hasMerges) {
+    const positions = new Map(
+      previous.items.map((pair, index) => [pair, index] as const),
+    );
     const position = (pair: (typeof next.items)[number]): number => {
       const key = isScalar(pair.key) ? pair.key.value : undefined;
       const original = positions.has(pair)

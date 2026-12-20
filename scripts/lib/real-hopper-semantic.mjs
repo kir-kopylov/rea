@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import { requireFunctionDossierOracle } from "./real-hopper-assertions.mjs";
 
+/** Require truthful tri-state permissions from real Hopper memory regions. */
 export const requireTruthfulMemoryRegions = (segments) => {
   if (!Array.isArray(segments) || segments.length === 0) {
     throw new Error("list_segments returned no real memory regions");
@@ -39,6 +40,7 @@ export const requireTruthfulMemoryRegions = (segments) => {
   }
 };
 
+/** Require correlated start and terminal progress from the real bridge. */
 export function requireBridgeProgress(updates) {
   const messages = updates.map(({ message }) => message);
   if (
@@ -58,6 +60,7 @@ export function requireBridgeProgress(updates) {
     );
 }
 
+/** Require one sanitized selector-miss diagnostic from the real bridge. */
 export function requireBridgeDiagnostic(chunks) {
   const diagnostics = chunks
     .join("")
@@ -77,6 +80,7 @@ export function requireBridgeDiagnostic(chunks) {
     throw new Error("The MCP runtime omitted the correlated Hopper diagnostic");
 }
 
+/** Verify named positive semantics from the source-owned C fixture. */
 export async function verifyRealHopperFixture({
   client,
   options,
@@ -216,6 +220,7 @@ export async function verifyRealHopperFixture({
   };
 }
 
+/** Reject malformed, unsafe, or unexpected failure diagnostics from MCP. */
 export function requireSafeDiagnostics(
   chunks,
   expectedErrorTools = ["procedure_info"],
@@ -250,6 +255,7 @@ export function requireSafeDiagnostics(
   return lines.length;
 }
 
+/** Bind mutations to the active document rather than list ordering. */
 export async function requireCurrentDocument(
   client,
   options,
@@ -308,6 +314,7 @@ export async function resolveFixtureProcedure(
   return { address: exactMatches[0].address, name: exactMatches[0].value };
 }
 
+/** Request the assembly evidence required by the fixture oracle. */
 const analyzeFixtureProcedure = async (
   client,
   options,
@@ -322,6 +329,9 @@ const analyzeFixtureProcedure = async (
     options,
   );
   const dossier = normalizedResult(reply, "analyze_function");
+  // Hopper declares caller/callee inventories as incomplete for every operation,
+  // so the fixture oracle must accept that declaration instead of demanding
+  // coverage the provider never claims.
   const coverage = reply.structuredContent.relationship_coverage;
   assert.equal(coverage?.status, "unknown");
   assert.deepEqual(coverage.limited_directions, ["callers", "callees"]);
@@ -338,6 +348,8 @@ const analyzeFixtureProcedure = async (
     "cfg",
   ])
     assert.deepEqual(dossier.facet_availability[facet], { available: true });
+  // A complete dossier inline exceeds the default MCP input element allowance,
+  // so compare the retained session record by reference on both sides.
   const evidenceId = reply.structuredContent.evidence_id;
   assert.match(
     evidenceId,
@@ -355,6 +367,9 @@ const analyzeFixtureProcedure = async (
     ),
     "compare_functions",
   );
+  // Unknown caller and callee discovery leaves the compared call sets as
+  // observations over an inventory whose completeness is unestablished, so the
+  // dimension reports that instead of claiming the calls are unchanged.
   assert.deepEqual(
     Object.fromEntries(
       comparison.dimensions.map(({ dimension, status }) => [dimension, status]),

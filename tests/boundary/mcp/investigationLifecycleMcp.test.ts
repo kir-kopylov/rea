@@ -31,6 +31,8 @@ import { parseMcpEvidenceBundle } from "../../fixtures/mcpEvidenceBundle.js";
 import { parseMcpToolError } from "../../fixtures/mcpToolError.js";
 import { createTestTempDirectory } from "../../fixtures/temporaryDirectory.js";
 
+// Native behavior is simulated here. The real SDK, session, ledger, source
+// parsers and atomic file owners provide the lifecycle boundaries under test.
 const fixture = async (
   options: {
     readonly execute?: AnalysisClient["execute"];
@@ -450,7 +452,7 @@ it("keeps history after a committed save fails final cleanup and permits its own
     .spyOn(OwnedStagedOutput.prototype, "close")
     .mockImplementation(async function (this: OwnedStagedOutput) {
       if (dirname(this.directory) === test.root && !cleanupAllowed) {
-        await access(path);
+        await access(path); // The actual atomic publication already completed.
         throw new Error("Controlled staged-output cleanup refusal");
       }
       await original.call(this);
@@ -528,6 +530,8 @@ it("preserves the investigation when SDK cancellation arrives during final save 
     });
     await test.client.ping();
     resetFinalCleanupEntry.release();
+    // A later admitted read joins server settlement even when SDK cancellation
+    // suppresses the reset reply. The published file and all records must survive.
     expect(await bundle(test.client)).toEqual(seeded.before);
     expect(
       parseEvidenceBundle(JSON.parse(await readFile(path, "utf8"))),
@@ -570,6 +574,8 @@ it("drains admitted work before retrying process cleanup and refuses reset while
     },
   );
   const originalRetry = ProcessCaptureResourceScope.prototype.retryCleanup;
+  // This seam models an already-retained process owner. It never launches or
+  // signals a target and does not establish real process-cleanup behavior.
   const retry = vi
     .spyOn(ProcessCaptureResourceScope.prototype, "retryCleanup")
     .mockImplementation(async function (this: ProcessCaptureResourceScope) {

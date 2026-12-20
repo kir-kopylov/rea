@@ -44,8 +44,6 @@ export interface ArtifactInventoryMemberAccess {
   >;
 }
 
-import type { JvmClassMetadata } from "../../domain/formatMetadata/jvmClassMetadata.js";
-
 export interface ArtifactInventoryOptions {
   readonly acquisitionLimits?:
     | {
@@ -57,7 +55,6 @@ export interface ArtifactInventoryOptions {
   readonly requestedReaderLimits?: ArtifactReaderLimitsInput | undefined;
   readonly resourceScope: ArtifactResourceScope;
   readonly expectedRootSha256?: string | undefined;
-  readonly admittedJvmClass?: JvmClassMetadata | undefined;
   readonly selectedPath?: string | undefined;
   readonly signal?: AbortSignal | undefined;
   readonly integrity?: ArtifactIntegrityPolicyName | undefined;

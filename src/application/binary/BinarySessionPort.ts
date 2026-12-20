@@ -1,5 +1,5 @@
 import type { Evidence } from "../../domain/evidence.js";
-import type { EvidenceRecordLookup } from "../../domain/evidenceRecordSummary.js";
+import type { EvidenceInspectionRecords } from "../../domain/evidenceRecordSummary.js";
 import type { InvestigationRecordPort } from "../investigation/InvestigationRecordPort.js";
 import type { RecoveryAdmission } from "../investigation/InvestigationRetention.js";
 import type { ResetInvestigationReceipt } from "../../domain/investigationLifecycle.js";
@@ -58,8 +58,10 @@ export type BinaryOpenResult =
     };
 
 export interface BinarySessionPort
-  extends AnalysisOperationPort, InvestigationRecordPort, EvidenceRecordLookup {
+  extends AnalysisOperationPort, InvestigationRecordPort {
+  retainedEvidenceCount(): number;
   recordsForAnalysis(): readonly Evidence[];
+  evidenceInspectionRecords(): EvidenceInspectionRecords;
   readonly admitRecoveryObservation: RecoveryAdmission;
   executeIfProviderReady(
     operation: AnalysisOperation,
@@ -127,9 +129,7 @@ export interface BinarySessionPort
     path: string,
     signal?: AbortSignal,
   ): Promise<Result<AnalysisSnapshot, AnalysisError>>;
-  exportAnalysisSnapshot(
-    ownership?: "immutable",
-  ): Result<AnalysisSnapshot, AnalysisError>;
+  exportAnalysisSnapshot(): Result<AnalysisSnapshot, AnalysisError>;
   importAnalysisSnapshot(
     snapshot: AnalysisSnapshot,
   ): Result<number, AnalysisError>;

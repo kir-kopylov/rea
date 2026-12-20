@@ -30,6 +30,7 @@ const pageSchema = z.object({
   coverage: z.object({ next_offset: z.number().nullable() }),
 });
 
+/** A two-document app; each nib is a real rooted UIKit outlet archive. */
 const fixtureApp = async (): Promise<string> => {
   const app = join(
     await createTestTempDirectory("rea-ib-summary-mcp-"),
@@ -98,6 +99,7 @@ mcpTest(
     const app = await fixtureApp();
     const client = await openArtifactTarget(mcp, onTestFinished, app);
 
+    // Summary first: its own retained parent must serve every later page.
     const summarized = await client.callTool({
       name: "decode_interface_builder",
       arguments: { detail: "summary" },
@@ -147,6 +149,7 @@ mcpTest(
     const edges = await readAll({ collection: "edges" });
     const mainNodes = await readAll({ collection: "nodes", document: main });
 
+    // Only then compare with a complete call made for reference.
     const complete = await client.callTool({
       name: "decode_interface_builder",
       arguments: {},
@@ -158,6 +161,7 @@ mcpTest(
     expect(full.parameters).not.toHaveProperty("detail");
     const report = full.normalized_result;
     expect(report.documents).toHaveLength(2);
+    // Delivery detail never reaches the decoder or the source Evidence ID.
     expect(summary.parent_evidence_id).toBe(full.evidence_id);
     expect(summary.summary.documents).toEqual(report.documents);
     expect(summary.summary.available_counts).toEqual({

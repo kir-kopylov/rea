@@ -17,6 +17,10 @@ import {
   semanticNativeArrayIteratorIntactAt,
 } from "./javascriptSemanticArrayLayout.js";
 
+/**
+ * Node's wrapper module inherits require. A copy cannot read that delegate
+ * unless an earlier own-slot write or opaque module escape may have exposed it.
+ */
 export const semanticCommonJsRequireOwnEnumerableAt = (
   capture: t.Node,
   state: JavaScriptSemanticAnalysisState,
@@ -36,6 +40,7 @@ interface ReferenceSource {
 
 const arrayIteratorReturnGlobalOwners = new Set(["Iterator", "Object"]);
 
+/** Select prototype effects from spread sources whose exact index is unknown. */
 export const semanticArrayIterationPrototypeEffectPath = (
   path: readonly (string | null)[],
   kind: "write" | "escape",
@@ -55,6 +60,7 @@ export const semanticArrayIterationPrototypeEffectPath = (
     : undefined;
 };
 
+/** Native array iteration preserves numeric slots only while its iterator is intact. */
 export const semanticKnownArrayIteration = (
   value: JavaScriptSemanticValue | undefined,
   state: JavaScriptSemanticAnalysisState,
@@ -76,6 +82,7 @@ const arrayIteratorReturnPaths = [
   ]),
 ] as const;
 
+/** Whether a native array iterator can observe a possible close hook here. */
 const semanticArrayIteratorMayHaveReturnAt = (
   pattern: t.ArrayPattern,
   state: JavaScriptSemanticAnalysisState,
@@ -96,6 +103,7 @@ export const isLexicalPatternDeclaration = (
   );
 };
 
+/** A proved lexical inner read can resume its outer iterator after a hook-free close. */
 export const semanticArrayPatternCanResumeAfterClose = (
   pattern: t.ArrayPattern,
   owner: t.Node | undefined,
@@ -104,6 +112,7 @@ export const semanticArrayPatternCanResumeAfterClose = (
   isLexicalPatternDeclaration(owner, state) &&
   !semanticArrayIteratorMayHaveReturnAt(pattern, state);
 
+/** References a possible native close hook can still obtain by advancing its iterator. */
 export const semanticArrayPatternCloseSelection = (
   pattern: t.ArrayPattern,
   owner: t.Node | undefined,
@@ -116,6 +125,8 @@ export const semanticArrayPatternCloseSelection = (
   let consumed = 0;
   if (isLexicalPatternDeclaration(owner, state)) {
     for (const [index, element] of pattern.elements.entries()) {
+      // A lexical rest drains the iterator only after earlier pattern work
+      // reaches it. A preceding default or nested binding can throw first.
       if (hasRest && element === last) return undefined;
       const slot = array.items[index];
       const ownSlot =
@@ -139,9 +150,12 @@ export const semanticArrayPatternCloseSelection = (
       else if (!hasRest) break;
     }
   }
+  // The literal suffix can be empty while the iterator still has references
+  // from stored writes. Resolve those separately at the close site.
   return { excludedKeys: [], startIndex: consumed };
 };
 
+/** Invocation spreads use the same native-iteration proof at their source read. */
 export const semanticKnownArrayIterationAt = (
   node: t.Node,
   state: JavaScriptSemanticAnalysisState,
@@ -152,6 +166,7 @@ export const semanticKnownArrayIterationAt = (
     node,
   );
 
+/** Numeric destructuring projections do not select slots of custom iterators. */
 export const semanticReferenceIterationUnknown = (
   source: { readonly iterationSources?: readonly ReferenceSource[] },
   state: JavaScriptSemanticAnalysisState,
@@ -170,6 +185,9 @@ const selectedReferenceIterationKnown = (
     const selected = new Set<JavaScriptSemanticValue>();
     for (const value of values) {
       if (key === null) {
+        // for-of projects any position of a native array. Its finite slot
+        // inventory can prove every possible nested iterable without treating
+        // a computed object property or custom iterator as an own-index read.
         if (
           !semanticKnownArrayIteration(value, state, source.node) ||
           value.unknownItems
@@ -192,6 +210,7 @@ const selectedReferenceIterationKnown = (
   );
 };
 
+/** Exclude references whose source slot or destructuring fallback is absent. */
 export const semanticReferenceSourcesInactive = (
   reference: {
     readonly iterationSources?: readonly ReferenceSource[];
@@ -207,6 +226,8 @@ export const semanticReferenceSourcesInactive = (
         "absent",
   ) === true ||
   reference.fallbackSources?.some((source) => {
+    // Selection precedes effects through the chosen reference. A later escape
+    // cannot make a fallback that was excluded at destructuring reachable.
     const slot = semanticSelectedReferenceSlot(source, state, source.node);
     return (
       !semanticReferenceIterationUnknown(source, state) &&
@@ -215,6 +236,7 @@ export const semanticReferenceSourcesInactive = (
     );
   }) === true;
 
+/** Select a retained source slot at its capture, before later effects. */
 export const semanticSelectedReferenceSlot = (
   source: ReferenceSource,
   state: JavaScriptSemanticAnalysisState,

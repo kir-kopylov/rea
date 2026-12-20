@@ -17,6 +17,7 @@ import { sha256Hex } from "../kernel/sha256Hex.js";
 
 type ExclusionReason = "unsupported_location";
 
+/** Empty durable-location exclusion counters. */
 export const createInspectorExclusionCounts = (): Record<
   ExclusionReason,
   number
@@ -24,6 +25,7 @@ export const createInspectorExclusionCounts = (): Record<
   unsupported_location: 0,
 });
 
+/** Stable safety and protocol limitations shared by target-list Evidence. */
 export const describeInspectorTargetLimitations = (
   attachmentStateUnknown = false,
 ): string[] => [
@@ -62,6 +64,7 @@ interface AuthorizedLocationGroup {
   readonly decision: Awaited<ReturnType<typeof authorizeRuntimeLocation>>;
 }
 
+/** Canonically authorize, deduplicate, and sort one bounded raw capture. */
 export const finalizeInspectorCapture = async ({
   discoveryLimitations = [],
   input,
@@ -229,6 +232,7 @@ export const finalizeInspectorCapture = async ({
   };
 };
 
+/** Report lifecycle events whose context identity could not be parsed. */
 const invalidContextUnknowns = (count: number): string[] =>
   count === 0
     ? []

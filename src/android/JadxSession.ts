@@ -1,4 +1,3 @@
-import { addAbortListener } from "node:events";
 import { throwIfJadxInterrupted } from "./JadxInterruption.js";
 import { OwnedMcpClient } from "../process/OwnedMcpClient.js";
 import { createAnalysisExecution } from "../ports/AnalysisProvider.js";
@@ -158,15 +157,12 @@ export class JadxSession {
     this.#serverName = null;
     this.#serverVersion = null;
     this.#engineVersion = null;
-    const toolController = new AbortController();
     const abort = () => {
-      toolController.abort(signal.reason);
       void this.transport.interrupt(signal.reason).catch(() => undefined);
     };
-    const subscription = signal.aborted
-      ? (abort(), undefined)
-      : addAbortListener(signal, abort);
+    signal.addEventListener("abort", abort, { once: true });
     try {
+      if (signal.aborted) abort();
       throwIfJadxInterrupted(signal);
       this.transport.beginOperation();
       if (!this.#connected) {
@@ -183,12 +179,7 @@ export class JadxSession {
           request.operation,
           `Expected ${expected.name} ${expected.version}; server reported ${server?.name ?? "unknown"} ${server?.version ?? "unknown"}.`,
         );
-      const tools = this.#tools(
-        request,
-        target,
-        toolController.signal,
-        timeoutMs,
-      );
+      const tools = this.#tools(request, target, signal, timeoutMs);
       const runtime =
         this.#runtime ??
         jadxRuntimeSchema.parse(await tools.json("rea_jvm_status", {}));
@@ -338,7 +329,7 @@ export class JadxSession {
           }
         : execution;
     } finally {
-      subscription?.[Symbol.dispose]();
+      signal.removeEventListener("abort", abort);
     }
   }
 

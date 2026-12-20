@@ -6,12 +6,15 @@ import type { TestProcesses } from "../process/processFixture.js";
 const LISTENING_MESSAGE = "MCP transport listening";
 const STARTUP_TIMEOUT_MS = 30_000;
 
+/** A compiled REA listener child and the URL it announced. */
 export interface McpHttpProcess {
   readonly child: ChildProcessWithoutNullStreams;
   readonly url: URL;
+  /** Everything the child has written to stderr so far. */
   readonly stderr: () => string;
 }
 
+/** Find the bound URL in the pino JSON lines the listener writes to stderr. */
 const listeningUrl = (stderr: string): URL | undefined => {
   for (const line of stderr.split("\n")) {
     let entry: unknown;
@@ -33,6 +36,7 @@ const listeningUrl = (stderr: string): URL | undefined => {
   return undefined;
 };
 
+/** Spawn `rea <arguments>` with stdin closed and resolve once it announces its MCP URL. */
 export const startListeningProcess = async (
   processes: TestProcesses,
   arguments_: readonly string[],
@@ -81,6 +85,7 @@ export const startListeningProcess = async (
   return { child, url, stderr: () => stderr };
 };
 
+/** Spawn `rea mcp --http --port 0` and resolve once it names its URL. */
 export const startMcpHttpProcess = (
   processes: TestProcesses,
   arguments_: readonly string[] = [],

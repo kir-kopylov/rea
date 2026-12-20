@@ -9,6 +9,7 @@ import type {
 } from "../../domain/gpu/gpuCodeObjects.js";
 import type { Result } from "../../domain/result.js";
 
+/** Read-only, local GPU declarations; no GPU runtime, target execution or downloads. */
 export interface GpuCodeObjectsPort {
   readonly identity: ProviderIdentity;
   inspect(

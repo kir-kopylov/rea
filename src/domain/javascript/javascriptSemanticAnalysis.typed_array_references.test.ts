@@ -285,6 +285,7 @@ describe("typed-array reference dependencies", () => {
       expect(
         bindings.find((binding) => binding.name === name)!.escapedPaths,
       ).toEqual([]);
+    // An unknown parameter need not be numeric: '+' may invoke conversion methods.
     const indexEscapes = bindings.find(
       (binding) => binding.name === "index",
     )!.escapedPaths;

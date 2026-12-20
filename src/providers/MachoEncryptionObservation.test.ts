@@ -5,6 +5,7 @@ import { waitFor } from "../../tests/support/testWait.js";
 import { AbortedWait } from "../process/AbortablePromise.js";
 import { MachoEncryptionObservation } from "./MachoEncryptionObservation.js";
 
+/** A read the test settles; each start records the signal it was given. */
 const controlledReads = () => {
   const starts: AbortSignal[] = [];
   const pending: {
@@ -119,6 +120,7 @@ describe("MachoEncryptionObservation", () => {
     const observation = new MachoEncryptionObservation(async (signal) => {
       starts.push(signal);
       if (starts.length > 1) return ["ciphertext"];
+      // The stopped read finishes its cleanup only when the test allows it.
       await new Promise<void>((resolve) => {
         signal.addEventListener("abort", () => {
           release = resolve;

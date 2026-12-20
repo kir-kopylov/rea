@@ -64,12 +64,17 @@ const JEB_CONNECTION_REMEDIATION = toolSetupRemediation(
 );
 
 export interface JebProviderOptions {
+  /** Caller environment carrying REA_JEB_MCP_URL. */
   readonly environment?: Readonly<Record<string, string | undefined>>;
+  /** Per-tools/call budget selected by REA_JEB_MCP_TIMEOUT_MS. */
   readonly requestTimeoutMs?: number;
+  /** Catalog discovery budget. Production uses the same REA_JEB_MCP_TIMEOUT_MS value. */
   readonly discoveryTimeoutMs?: number;
+  /** Injectable MCP boundary; defaults to the streamable HTTP client. */
   readonly connectionFactory?: JebMcpConnectionFactory;
 }
 
+/** Published JEB refusal facts; retain the original JSON alongside parsed facts. */
 const failure = z
   .object({
     success: z.literal(false),
@@ -121,6 +126,7 @@ const envelope = z.discriminatedUnion("success", [
   failure,
 ]);
 
+/** JEB runs in the user's own JVM; REA sets none of its memory limits. */
 const JEB_JVM: ExternalJvm = {
   program: "JEB's",
   role: "engine",
@@ -131,6 +137,10 @@ const JEB_JVM: ExternalJvm = {
   smaller: "select a smaller input",
 };
 
+/**
+ * JEB's JVM out-of-memory report in a refusal it returned, read with the
+ * shared JVM marker. JEB runs in the user's own JVM, so its heap is the limit.
+ */
 const refusalExhaustion = (
   operation: JebOperation,
   refusal: z.infer<typeof failure>,
@@ -148,6 +158,7 @@ const refusalExhaustion = (
     `JEB reported that its Java virtual machine ran out of memory${threads ? " (unable to create a native thread)" : ""}. This is the engine's report and does not prove the exact allocation failure.`,
     null,
     {
+      // JEB's JVM reported OutOfMemoryError; REA sets none of that JVM's limits.
       measuredExhaustion: true,
       diagnostics: { ...diagnostics, jvm_exhaustion_area: area ?? null },
       remediationAction: externalJvmExhaustionRecovery(area, JEB_JVM),
@@ -155,6 +166,7 @@ const refusalExhaustion = (
   );
 };
 
+/** Parse success/refusal once; operation-specific success data has its own owner. */
 const parseJebEnvelope = (
   payload: JsonValue,
   operation: JebOperation,
@@ -167,6 +179,8 @@ const parseJebEnvelope = (
     ...(input === undefined
       ? {}
       : {
+          // Typed optional request fields can carry undefined; JSON omission is
+          // established here before these selected inputs become diagnostics.
           input: Object.fromEntries(
             Object.entries(input).filter(
               (entry): entry is [string, JsonValue] => entry[1] !== undefined,
@@ -199,9 +213,11 @@ const parseJebEnvelope = (
   );
 };
 
+/** Serve REA's JEB operations from a running engine client over MCP. */
 export class JebProvider implements JebAnalysisPort {
   readonly #connection: JebMcpConnection;
   readonly #endpoint: URL;
+  /** Caller-selected spelling, retained only after endpoint admission succeeds. */
   readonly #selectedEndpoint: string;
   #clientInformation:
     | Pick<z.infer<typeof clientInformation>, "version" | "gui_client">
@@ -265,6 +281,7 @@ export class JebProvider implements JebAnalysisPort {
       if (cause instanceof AnalysisError) {
         if (cause.cleanupIncomplete)
           throw this.#attributed("inspect_jeb_client", cause);
+        // The failure's owner, such as the discovery deadline, also owns the repair.
         const projected = projectAnalysisError(cause);
         return {
           status: "unavailable",
@@ -519,6 +536,8 @@ export class JebProvider implements JebAnalysisPort {
       index,
       count,
       units,
+      // Only a short page that starts at the first unit holds every unit the
+      // selection matches; a later page omits the units before its index.
       coverage: index === 0 && units.length < count ? "complete" : "partial",
     });
     return ok(
@@ -594,6 +613,7 @@ export class JebProvider implements JebAnalysisPort {
     return parsed.value;
   }
 
+  /** How JEB's raw MCP failures are reported for one operation. */
   #dialect(operation: JebOperation): ProviderFailureDialect {
     const diagnostics = { endpoint: this.#selectedEndpoint };
     return {
@@ -619,6 +639,12 @@ export class JebProvider implements JebAnalysisPort {
     };
   }
 
+  /**
+   * Report a classified failure under the REA operation that observed it. A
+   * shared MCP phase, such as catalog discovery or a tools/call, reports its
+   * own interruption under that phase; the operation and endpoint are added
+   * here, keeping the phase's cleanup ownership.
+   */
   #attributed(operation: JebOperation, failure: AnalysisError): AnalysisError {
     if (failure instanceof JebMcpCleanupFailure)
       return analysisErrorWithCleanupDependencies(

@@ -25,6 +25,7 @@ const initialContactReads = (): readonly TimedCaptureRow[] => [
   ["GET", "/api/contacts/3", RUI],
 ];
 
+/** An initial trash-style list includes an entity already marked deleted. */
 export const INITIAL_TRASH_ROWS: readonly TimedCaptureRow[] = [
   [
     "GET",
@@ -36,6 +37,7 @@ export const INITIAL_TRASH_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/contacts/3", { ...RUI, deleted: true }],
 ];
 
+/** A contact deleted, then read by id as EspoCRM answers for soft-deleted records: still found, marked `deleted`. */
 export const SOFT_DELETED_ROWS: readonly TimedCaptureRow[] = [
   ...initialContactReads(),
   ["DELETE", "/api/contacts/2", true],
@@ -44,6 +46,7 @@ export const SOFT_DELETED_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/contacts/3", { ...RUI, deleted: true }],
 ];
 
+/** Contacts deleted by calls that answer with the record already marked deleted, read back so too. */
 export const SOFT_DELETED_ANSWER_ROWS: readonly TimedCaptureRow[] = [
   ...initialContactReads(),
   ["DELETE", "/api/contacts/2", { ...MINA, deleted: true }],
@@ -52,6 +55,7 @@ export const SOFT_DELETED_ANSWER_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/contacts/3", { ...RUI, deleted: true }],
 ];
 
+/** Contacts deleted by calls that answer with the record as it was, then read back marked deleted. */
 export const STALE_DELETE_ANSWER_ROWS: readonly TimedCaptureRow[] = [
   ...initialContactReads(),
   ["DELETE", "/api/contacts/2", MINA],
@@ -60,6 +64,7 @@ export const STALE_DELETE_ANSWER_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/contacts/3", { ...RUI, deleted: true }],
 ];
 
+/** Contacts removed by one bulk call that answers them as they were, then read back marked deleted. */
 export const STALE_BULK_DELETE_ROWS: readonly TimedCaptureRow[] = [
   ...initialContactReads(),
   ["DELETE", "/api/contacts", [MINA, RUI], 200, [{ id: 2 }, { id: 3 }]],
@@ -67,6 +72,7 @@ export const STALE_BULK_DELETE_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/contacts/3", { ...RUI, deleted: true }],
 ];
 
+/** Live contacts that omit `deleted`, one deleted and read back only with a query showing it marked, then a list without it. */
 export const OMITTED_FLAG_ROWS: readonly TimedCaptureRow[] = (() => {
   const live = (entity: Entity): Entity => {
     const { deleted: _deleted, ...rest } = entity;
@@ -84,6 +90,7 @@ export const OMITTED_FLAG_ROWS: readonly TimedCaptureRow[] = (() => {
   ];
 })();
 
+/** The same deletes read back only with a query, as a client that adds a cache-busting parameter does. */
 export const SOFT_DELETED_QUERY_ROWS: readonly TimedCaptureRow[] = [
   ...initialContactReads(),
   ["DELETE", "/api/contacts/2", true],
@@ -92,6 +99,7 @@ export const SOFT_DELETED_QUERY_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/contacts/3?_=1761520001", { ...RUI, deleted: true }],
 ];
 
+/** A held contact read back marked deleted though no delete of it was recorded, then a list without it after another delete. */
 export const GHOST_DELETED_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/contacts?maxSize=20&offset=0", page([ADA, MINA, RUI])],
   ["GET", "/api/contacts?maxSize=2&offset=0", page([ADA, MINA])],
@@ -103,6 +111,7 @@ export const GHOST_DELETED_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/contacts?maxSize=50&offset=0", page([ADA])],
 ];
 
+/** Contacts deleted, then listed with a page size named `maxSize` other than the initial list's. */
 export const MAX_SIZE_ROWS: readonly TimedCaptureRow[] = [
   ["GET", "/api/contacts?maxSize=20&offset=0", page([ADA, MINA, RUI])],
   ["GET", "/api/contacts?maxSize=2&offset=0", page([ADA, MINA])],
@@ -120,6 +129,7 @@ const task = (id: number, title: string, extra: Entity = {}): Entity => ({
   ...extra,
 });
 
+/** Only tasks created while recording include their creator's subscription. */
 const createdTask = (entity: Entity): Entity => {
   const id = Number(entity["id"]);
   return {
@@ -130,6 +140,10 @@ const createdTask = (entity: Entity): Entity => {
 
 const doneTask = (entity: Entity) => ({ ...createdTask(entity), done: true });
 
+/**
+ * Seeded tasks without a `subscription`, created tasks whose item reads show one, and updates of the created tasks,
+ * whose answers show it too.
+ */
 export const LATER_FIELD_ROWS: readonly TimedCaptureRow[] = (() => {
   const seed = task(1, "Trim the wicks");
   const first = task(2, "Order lamp oil");
@@ -155,6 +169,7 @@ export const LATER_FIELD_ROWS: readonly TimedCaptureRow[] = (() => {
   ];
 })();
 
+/** The same seeded and created tasks, then one bulk update marking both created tasks done, whose answer shows their subscriptions. */
 export const LATER_BULK_ROWS: readonly TimedCaptureRow[] = (() => {
   const seed = task(1, "Trim the wicks");
   const [first, second] = [
@@ -189,6 +204,7 @@ export const LATER_BULK_ROWS: readonly TimedCaptureRow[] = (() => {
   ];
 })();
 
+/** A recorded bulk update of a created task and a seeded one, whose answer shows the subscription on the created task only. */
 export const LATER_MIXED_BULK_ROWS: readonly TimedCaptureRow[] = (() => {
   const seed = task(1, "Trim the wicks");
   const first = task(2, "Order lamp oil");

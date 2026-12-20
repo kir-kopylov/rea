@@ -10,8 +10,8 @@ import { TOOL_CONTRACTS } from "../../dist/contracts/toolContracts.js";
 import { parseConfig } from "../../dist/config/parseConfig.js";
 import { createBinarySession } from "../../dist/composition/binary.js";
 
-const reversed = process.argv[2] === "reversed";
-if (reversed) {
+// Mutate only this child's presentation arrays, before importing registration.
+if (process.argv[2] === "reversed") {
   for (const contracts of [
     BROWSER_TOOL_CONTRACTS,
     BROWSER_SCENARIO_TOOL_CONTRACTS,
@@ -33,17 +33,14 @@ await withVerifierCleanup(async () => {
   await client.connect(clientTransport);
   const catalog = await client.listTools();
   const responses = [];
-  const handlerContracts = reversed
-    ? [
-        ...BROWSER_TOOL_CONTRACTS,
-        ...BROWSER_SCENARIO_TOOL_CONTRACTS,
-        ...ELECTRON_TOOL_CONTRACTS.filter(
-          ({ name }) => name !== "analyze_javascript_application",
-        ),
-        ...JAVASCRIPT_RUNTIME_OBSERVATION_TOOL_CONTRACTS,
-      ]
-    : [];
-  for (const contract of handlerContracts) {
+  for (const contract of [
+    ...BROWSER_TOOL_CONTRACTS,
+    ...BROWSER_SCENARIO_TOOL_CONTRACTS,
+    ...ELECTRON_TOOL_CONTRACTS.filter(
+      ({ name }) => name !== "analyze_javascript_application",
+    ),
+    ...JAVASCRIPT_RUNTIME_OBSERVATION_TOOL_CONTRACTS,
+  ]) {
     const example = contract.examples[0];
     if (example === undefined)
       throw new Error(`Missing example for ${contract.name}`);

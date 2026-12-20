@@ -165,6 +165,7 @@ cliTest(
       parseEvidence(JSON.parse(result.stdout)).normalized_result,
     );
     expect(inspection.subject.root_format).toBe("pyinstaller");
+    // The archive has no package reader; its ELF carrier keeps its readers.
     expectCarrierProbes(inspection.next_probes, "elf");
     const inventory = inspection.substeps[0]?.evidence.normalized_result;
     expect(inventory?.manifest.root_format).toBe("pyinstaller");
@@ -245,6 +246,7 @@ cliTest(
       scope: "container-entries",
       status: "complete",
     });
+    // The reconstructed header belongs to the file it describes.
     expect(
       extracted.artifacts.find(
         ({ relative_path }) => relative_path === "PYZ.pyz/app.pyc",

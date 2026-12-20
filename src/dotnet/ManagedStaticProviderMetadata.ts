@@ -5,6 +5,7 @@ import {
   type ManagedToolName,
 } from "../contracts/managed/managedToolContracts.js";
 
+/** Declare managed metadata coverage without opening or loading an assembly. */
 export const managedStaticCapabilities = (): readonly CapabilityDescriptor[] =>
   Object.freeze(
     MANAGED_TOOL_CONTRACTS.map((contract) =>

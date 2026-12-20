@@ -75,10 +75,18 @@ const chunkDetail = z.object({
   is_encrypted: z.boolean(),
   extraction_reports: z.array(jsonValueSchema),
 });
+/**
+ * The provider's structured missing-dependency report. Non-strict on purpose:
+ * unfamiliar extra fields stay in retained diagnostics, only the dependency
+ * names are derived here.
+ */
 const missingDependency = z.object({
   __typename__: z.literal("ExtractorDependencyNotFoundReport"),
   dependencies: z.array(z.string()),
 });
+// Unblob reports resolved extraction problems and warnings alongside errors.
+// The declared severity owns failure; a diagnostic's presence or class name
+// alone does not establish that extraction failed.
 const extractionError = z.object({ severity: z.literal("ERROR") });
 type ExtractionFailureKind =
   | "missing-extractor-dependency"
@@ -86,8 +94,10 @@ type ExtractionFailureKind =
 type DependencyFacts = { readonly names: Set<string>; unnamed: boolean };
 interface ExtractionProblemFacts {
   readonly failureKinds: ExtractionFailureKind[];
+  /** null means no dependency report; unnamed preserves unavailable identity. */
   readonly dependencies: DependencyFacts | null;
 }
+/** Parse each stage's direct problems once; nested diagnostic traversal is separate. */
 const extractionProblemFacts = (
   reports: readonly unknown[],
 ): ExtractionProblemFacts => {
@@ -116,6 +126,7 @@ const extractionProblemFacts = (
   return { failureKinds: [...kinds], dependencies };
 };
 
+/** Callers select the owner key; absence and an unnamed failure stay distinct. */
 const accumulateDependencies = (
   owners: Map<string, DependencyFacts>,
   key: string,
@@ -151,6 +162,7 @@ const known = new Set([
   "MultiFileReport",
 ]);
 
+/** Collect the named extractors from any dependency report nested in one value. */
 const diagnosticDependencyNames = (value: unknown): string[] => {
   // Producer-controlled name volume must not make deduplication quadratic;
   // a Set keeps collection linear and uniqueSorted restores canonical order.
@@ -163,15 +175,25 @@ const diagnosticDependencyNames = (value: unknown): string[] => {
     if (typeof node !== "object" || node === null) return;
     const failure = missingDependency.safeParse(node);
     if (failure.success) {
+      // Empty names carry unknown identity, not evidence against the known
+      // names in the same declaration. Ownership facts retain that unknown;
+      // diagnostics project only names and keep the complete source report.
       for (const dependency of failure.data.dependencies)
         if (dependency !== "") found.add(dependency);
     }
+    // A declaration may also carry nested producer diagnostics. Its own
+    // admission does not determine whether those independent reports exist.
     for (const child of Object.values(node)) visit(child);
   };
   visit(value);
   return [...found];
 };
 
+/**
+ * Name the missing extractors and the producing stage for one extraction
+ * problem so a caller can act without decoding the raw report. The original
+ * report stays retained alongside the normalized fields.
+ */
 const extractionDiagnostic = (
   inputPath: string,
   stage: string | null,
@@ -188,6 +210,7 @@ const extractionDiagnostic = (
   };
 };
 
+/** Interpret the pinned Binwalk report without inventing validated region lengths. */
 export const normalizeBinwalkReport = (
   raw: unknown,
   inputPath: string,
@@ -222,6 +245,7 @@ export const normalizeBinwalkReport = (
   });
 };
 
+/** Normalize Unblob's unordered task graph, retaining unknown and failed analyses. */
 export const normalizeUnblobReport = (
   raw: unknown,
   context: {
@@ -295,6 +319,7 @@ export const normalizeUnblobReport = (
   const seen = new Set<string>();
   const taskFailures = new Set<string>();
   const missingDependencies = new Map<string, DependencyFacts>();
+  /** Dependencies reported by one chunk's extraction, keyed with its chunk id. */
   const chunkMissingDependencies = new Map<
     string,
     {
@@ -400,6 +425,7 @@ export const normalizeUnblobReport = (
         const problems = extractionProblemFacts(
           detail?.extraction_reports ?? [],
         );
+        // Chunk-nested reports retain their owning chunk, not the whole task.
         if (problems.dependencies !== null) {
           const chunkKey = JSON.stringify([path, parsed.id]);
           const knownChunk = chunkMissingDependencies.get(chunkKey);
@@ -455,6 +481,8 @@ export const normalizeUnblobReport = (
               jsonValueSchema.parse(item),
             ),
           );
+          // The report owns its failure and dependencies. A produced subtask
+          // is a derivation, not a new owner for the parent's report.
           const problems = extractionProblemFacts(parsed.extraction_reports);
           const dependencies = problems.dependencies;
           const rows = [
@@ -532,6 +560,9 @@ export const normalizeUnblobReport = (
       "extract_firmware",
       "Report contains tasks disconnected from the selected input",
     );
+  // A producer can emit no UnknownChunkReport for an opaque file, including
+  // nested outputs. Each regular file owns its byte coverage; decompressed
+  // child offsets do not establish offsets in the original firmware.
   const unclassifiedRanges: {
     input_path: string;
     range: { offset: number; length: number };

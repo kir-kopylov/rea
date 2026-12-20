@@ -61,6 +61,7 @@ cliTest.for(["CLI", "stdio MCP"] as const)(
         };
       })
       .sort((left, right) => (left.line ?? 0) - (right.line ?? 0));
+    // Mutable and possibly uninitialized bindings keep their expressions.
     expect(preloads).toEqual([
       { line: 7, preload_path: "preload.js", resolved_path: "preload.js" },
       { line: 8, preload_path: null, resolved_path: null },

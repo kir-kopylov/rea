@@ -22,7 +22,6 @@ import {
   AnalysisResourceConstraintError,
   cancelledBy,
   carriedReason,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 import { err, ok, type Result } from "../domain/result.js";
 import {
@@ -50,6 +49,7 @@ interface ManagedSnapshotReadOptions extends RegularFileReadOptions {
   readonly maxBytes?: number;
 }
 
+/** Admit one observed source digest before any parser or cache consumes its bytes. */
 export const verifyManagedSourceIdentity = (
   target: { readonly path: string; readonly sha256: string },
   observed: Pick<ManagedSourceObservation, "sha256" | "byteLength">,
@@ -203,6 +203,7 @@ const readManagedFile = <Value extends ManagedSourceObservation>(
       );
     });
 
+/** Keep cleanup ownership and the original typed read failure at this boundary. */
 const normalizeManagedReadFailure = (
   cause: unknown,
   fallbackPath: string,
@@ -210,7 +211,8 @@ const normalizeManagedReadFailure = (
   signal?: AbortSignal,
   expectedSha256?: string,
 ): unknown => {
-  if (isAborted(signal) && cause === signal.reason)
+  // An exact caller reason is opaque, even if it resembles a cleanup record.
+  if (signal?.aborted === true && cause === signal.reason)
     return normalizeReadFailure(cause, fallbackPath, operation, signal);
   const cleanupError = managedCleanupError(
     cause,
@@ -223,6 +225,7 @@ const normalizeManagedReadFailure = (
   return normalizeReadFailure(cause, fallbackPath, operation, signal);
 };
 
+/** Project cleanup failures owned by managed file reads or their shared scope. */
 export const managedCleanupError = (
   cause: unknown,
   fallbackPath: string,
@@ -260,6 +263,8 @@ export const managedCleanupError = (
           : cancellation === undefined
             ? undefined
             : cancelledBy(operation, carriedReason(cancellation.reason));
+    // This boundary produces only these snapshot facts. The descriptor owner
+    // confirms completion independently of a failed final close.
     if (cause.outcome.kind === "completed") {
       const observed = cause.outcome.value as ManagedSourceObservation;
       const observation = {
@@ -309,7 +314,7 @@ const normalizeReadFailure = (
   operation: string,
   signal?: AbortSignal,
 ): unknown => {
-  if (isAborted(signal) && cause === signal.reason)
+  if (signal?.aborted === true && cause === signal.reason)
     return cancelledBy(operation, carriedReason(cause));
   if (cause instanceof RegularFileChangedError)
     return new AnalysisArtifactChangedError(operation, path, cause.message, {
@@ -318,6 +323,8 @@ const normalizeReadFailure = (
   if (cause instanceof AnalysisError) return cause;
   return (
     classifyBinaryTargetFilesystemFailure(path, cause) ??
-    (isAborted(signal) ? cancelledBy(operation, carriedReason(cause)) : cause)
+    (signal?.aborted === true
+      ? cancelledBy(operation, carriedReason(cause))
+      : cause)
   );
 };

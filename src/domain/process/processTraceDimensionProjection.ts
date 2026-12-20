@@ -3,6 +3,7 @@ import type { ProcessObservationSource } from "./processObservation.js";
 import type { ProcessComparisonDimension } from "./processComparison.js";
 import { processSourceTruncated } from "./processCaptureCoverage.js";
 
+/** Map declared trace sources to process-comparison dimensions. */
 export const dimensionsForTraceSources = (
   sources: ReadonlySet<ProcessObservationSource>,
 ): ReadonlySet<ProcessComparisonDimension> => {
@@ -17,6 +18,7 @@ export const dimensionsForTraceSources = (
   return dimensions;
 };
 
+/** Whether a trace specification covers every observed source in a dimension. */
 export const traceCoversObservedDimension = (
   dimension: ProcessComparisonDimension,
   sources: ReadonlySet<ProcessObservationSource>,

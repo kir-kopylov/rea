@@ -23,6 +23,7 @@ export interface ResolvedMachoSlice {
   readonly tableEnd: number;
 }
 
+/** Resolve a unique FAT declaration without replacing observed lipo facts. */
 export const resolveSelectedMachoSlice = async (
   source: MachoTargetSource,
   selected: LipoArchitecture,
@@ -116,6 +117,7 @@ export const resolveSelectedMachoSlice = async (
   };
 };
 
+/** Bind the selected FAT declaration to the admitted thin header. */
 export const assertSelectedMachoSlice = (
   source: MachoTargetSource,
   selected: ResolvedMachoSlice,

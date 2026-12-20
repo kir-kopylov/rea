@@ -1,6 +1,4 @@
 import { projectNativeByteReadView } from "./nativeByteReadView.js";
-import { projectArtifactComparisonView } from "./artifactComparisonView.js";
-import { projectBundleComparisonView } from "./bundleComparisonView.js";
 import { projectArtifactFamilyClusteringView } from "./artifactFamilyClusteringView.js";
 import { projectEvtxArchiveView } from "./evtxArchiveView.js";
 import { projectWebSourceLocationView } from "./webSourceLocationView.js";
@@ -8,7 +6,6 @@ import { projectNativeProcedureReferencesView } from "./nativeProcedureReference
 import { projectPlaywrightTraceView } from "./playwrightTraceView.js";
 import { projectWebPageView } from "./webPageView.js";
 import { projectWebExecutionView } from "./webExecutionView.js";
-import { projectJvmSourceView } from "./jvmSourceView.js";
 import { projectApktoolResourcesView } from "./apktoolResourcesView.js";
 import { projectAndroidReferencesView } from "./androidReferencesView.js";
 import { projectArtifactExtractionView } from "./artifactExtractionView.js";
@@ -20,7 +17,9 @@ import {
 import {
   eachOf,
   isRetainedViewOperation,
+  RETAINED_VIEW_OPERATIONS,
   type RetainedViewOperationName,
+  type RetainedViewParentEvidence,
 } from "./retainedViewOperations.js";
 import { projectNativeObservationView } from "./nativeObservationView.js";
 import { projectRecordedArrayView } from "./recordedArrayView.js";
@@ -72,13 +71,20 @@ import { projectRustBinaryView } from "./rustBinaryView.js";
 import { projectCycloneDxView } from "./cyclonedxView.js";
 import { projectNativeFunctionMatchingView } from "./nativeFunctionMatchingView.js";
 import { projectNativeInventoryView } from "./nativeInventoryView.js";
+import { ANALYSIS_EVIDENCE_PREDICATE } from "../evidence.js";
+import { NATIVE_FUNCTION_MATCHING_PREDICATE } from "../native/functionMatching.js";
 import { z } from "zod";
 import { projectBrowserScenarioView } from "./browserScenarioView.js";
 import { projectNativeLoadImageView } from "./nativeLoadImageView.js";
 import { projectDesktopApplicationView } from "./desktopApplicationView.js";
 
 import { AnalysisInputError } from "../analysisErrorCore.js";
-import { INSPECT_ANALYSIS_VIEW_OPERATION } from "./analysisViewErrors.js";
+import {
+  INSPECT_ANALYSIS_VIEW_OPERATION,
+  analysisViewInputError,
+} from "./analysisViewErrors.js";
+import { digestCanonicalValue } from "../canonicalDigest.js";
+import { prefixedDigestSchema } from "../digests.js";
 import { err, ok, type Result } from "../result.js";
 import type { AnalysisError } from "../analysisErrorBase.js";
 import { safeParseOwnedBinaryLayout } from "../native/binaryLayout.js";
@@ -106,6 +112,7 @@ import { projectWebNetworkCaptureView } from "./webNetworkCaptureView.js";
 import type { WebNetworkApiSurfaceAccumulator } from "./WebNetworkApiSurfaceAccumulator.js";
 import type { EnvironmentManifestAccumulator } from "./EnvironmentManifestAccumulator.js";
 import type { EnvironmentStateAccumulator } from "./EnvironmentStateAccumulator.js";
+import { admitAnalysisViewData } from "./analysisViewDataAdmission.js";
 import {
   createEnvironmentManifestAccumulator,
   projectEnvironmentManifestView,
@@ -131,13 +138,15 @@ import {
   type UnsignedAnalysisView,
 } from "./analysisViewResult.js";
 
-import {
-  createAnalysisViewProjection,
-  sealViewWith,
-  type AnalysisViewProjection,
-} from "./analysisViewProjection.js";
+export const sealAnalysisView = (
+  projection: UnsignedAnalysisView,
+): AnalysisViewResult =>
+  analysisViewResultSchema.parse({
+    ...projection,
+    view_digest: digestCanonicalValue(projection, "Analysis view"),
+  });
 
-export const sealAnalysisView = sealViewWith(analysisViewResultSchema);
+const parentEvidenceIdSchema = prefixedDigestSchema("ev");
 
 const safeParseJavaScriptParent = (
   input: unknown,
@@ -263,8 +272,6 @@ const retainedViewProjectors: {
   inspect_model_artifact: projectModelArtifactView,
   inspect_gpu_code_objects: projectGpuCodeObjectsView,
   match_native_functions: projectNativeFunctionMatchingView,
-  compare_artifacts: projectArtifactComparisonView,
-  compare_bundles: projectBundleComparisonView,
   cluster_artifacts: projectArtifactFamilyClusteringView,
   compare_source_to_bundle: projectSourceToBundleView,
   inspect_api_contract: projectApiContractView,
@@ -278,11 +285,16 @@ const retainedViewProjectors: {
   inspect_web_page: projectWebPageView,
   observe_web_execution: projectWebExecutionView,
   decode_android_resources: projectApktoolResourcesView,
-  decompile_jvm_artifact: projectJvmSourceView,
   trace_android_references: projectAndroidReferencesView,
   extract_artifact: projectArtifactExtractionView,
   trace_web_source_location: projectWebSourceLocationView,
 };
+
+const parentEvidencePredicates = {
+  analysis: ANALYSIS_EVIDENCE_PREDICATE,
+  "function-matching": NATIVE_FUNCTION_MATCHING_PREDICATE,
+  any: undefined,
+} as const satisfies Record<RetainedViewParentEvidence, string | undefined>;
 
 export interface AnalysisViewAccumulators {
   readonly apiSurface?: WebNetworkApiSurfaceAccumulator | undefined;
@@ -292,7 +304,13 @@ export interface AnalysisViewAccumulators {
 
 export const prepareAnalysisViewProjection = (
   view: AnalysisViewRequest,
-): AnalysisViewProjection => {
+): {
+  admitInlineEvidence(value: unknown): Result<void, AnalysisError>;
+  project(
+    parent: AnalysisViewParent,
+    evidenceJsonPageBytes: number,
+  ): Result<AnalysisViewResult, AnalysisError>;
+} => {
   const accumulators: AnalysisViewAccumulators = {
     apiSurface:
       view.kind === "api-surface"
@@ -307,23 +325,16 @@ export const prepareAnalysisViewProjection = (
         ? createEnvironmentStateAccumulator(view)
         : undefined,
   };
-  return prepareSelectedView(view, accumulators);
-};
-
-const prepareSelectedView = (
-  view: AnalysisViewRequest,
-  accumulators: AnalysisViewAccumulators,
-): AnalysisViewProjection => {
   const accumulator =
     accumulators.apiSurface ?? accumulators.manifest ?? accumulators.state;
-  return createAnalysisViewProjection(
-    (parent, bytes) =>
-      projectSelectedAnalysisView(parent, view, accumulators, bytes),
-    sealAnalysisView,
-    accumulator === undefined
-      ? undefined
-      : (value) => accumulator.admitInlineEvidence(value),
-  );
+  return {
+    admitInlineEvidence: (value) =>
+      accumulator === undefined
+        ? admitAnalysisViewData(value, true)
+        : accumulator.admitInlineEvidence(value),
+    project: (parent, evidenceJsonPageBytes) =>
+      projectAnalysisView(parent, view, accumulators, evidenceJsonPageBytes),
+  };
 };
 
 export const projectAnalysisView = (
@@ -332,9 +343,42 @@ export const projectAnalysisView = (
   accumulators: AnalysisViewAccumulators = {},
   evidenceJsonPageBytes = 1,
 ): Result<AnalysisViewResult, AnalysisError> => {
-  const prepared = prepareSelectedView(view, accumulators);
-  const projected = prepared.project(parent, evidenceJsonPageBytes);
-  return projected.ok ? ok(prepared.seal(projected.value)) : projected;
+  if (!parentEvidenceIdSchema.safeParse(parent.evidenceId).success)
+    return err(
+      analysisViewInputError([
+        {
+          path: ["source"],
+          reason: "invalid_format",
+          message: "Parent Evidence ID is not a digest-backed identifier.",
+        },
+      ]),
+    );
+  const expectedPredicate = isRetainedViewOperation(parent.operation)
+    ? parentEvidencePredicates[
+        RETAINED_VIEW_OPERATIONS[parent.operation].parentEvidence
+      ]
+    : undefined;
+  if (
+    expectedPredicate !== undefined &&
+    parent.predicateType !== expectedPredicate
+  )
+    return err(
+      analysisViewInputError([
+        {
+          path: ["source", "predicate_type"],
+          reason: "invalid_value",
+          expected: expectedPredicate,
+          message: `${parent.operation} requires ${expectedPredicate} Evidence; received ${parent.predicateType}.`,
+        },
+      ]),
+    );
+  const projected = projectSelectedAnalysisView(
+    parent,
+    view,
+    accumulators,
+    evidenceJsonPageBytes,
+  );
+  return projected.ok ? ok(sealAnalysisView(projected.value)) : projected;
 };
 
 const projectSelectedAnalysisView = (

@@ -8,6 +8,7 @@ const oracleSchema = z.object({
   decoded_sha256: z.string(),
 });
 
+/** Source bytes are constructed before compression by the independent producer. */
 export const lz4DistanceFixture = async () => {
   const oracle = oracleSchema.parse(
     JSON.parse(

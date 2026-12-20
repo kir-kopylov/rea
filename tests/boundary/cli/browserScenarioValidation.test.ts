@@ -28,6 +28,7 @@ const serveJson = async (
   return JSON.parse(stdout) as unknown;
 };
 
+/** Register only the scenario commands, with a provider that must never run. */
 const registerValidatingCli = () => {
   const cli = createCommandCli();
   const createProvider = vi.fn((): never => {
@@ -180,6 +181,8 @@ it("rejects an undeclared secret reference without exposing any secret value", a
       ],
     },
   });
+  // The declaration is reported by identity only; no environment variable name
+  // or resolved value belongs in a validation reply.
   expect(serialized).not.toContain("SESSION_TOKEN");
   expect(serialized).not.toContain("environment_variable");
 });

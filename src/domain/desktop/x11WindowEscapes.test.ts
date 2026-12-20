@@ -47,6 +47,7 @@ it.each([
   ).toBe("Café");
 });
 
+// Real xprop 1.2.8 writes different escaping in its default and 8s formats.
 it.each([
   {
     type: "STRING",
@@ -80,6 +81,7 @@ it.each([
   },
 );
 
+// Captured with native xprop; expected text was independently read through Xlib.
 const nativeSamples = [
   {
     case: "newline",

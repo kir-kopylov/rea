@@ -13,6 +13,7 @@ interface AppleIpsFixtureOptions {
   readonly terminationIndicator?: string;
   readonly terminationReasons?: readonly string[];
   readonly registerValue?: string;
+  /** Emit the older string `osVersion` form instead of the producer dictionary. */
   readonly osVersionText?: string;
   readonly extraBody?: string;
   readonly truncateBody?: boolean;
@@ -20,6 +21,7 @@ interface AppleIpsFixtureOptions {
 
 const defaultUuid = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 
+/** First-line metadata object as macOS ReportCrash writes it. */
 export const appleIpsMetadataLine = (
   options: Pick<AppleIpsFixtureOptions, "bugType" | "procName"> = {},
 ): string =>
@@ -40,6 +42,12 @@ export const appleIpsMetadataLine = (
     name: options.procName ?? "rea-crash-fixture",
   });
 
+/**
+ * Two-object Apple .ips crash report with a 309 metadata line, shaped like
+ * ReportCrash output: dictionary `osVersion`, `threadState.flavor`, register
+ * descriptions, a non-faulting thread with an inlined top frame, and unlisted
+ * producer keys.
+ */
 export const appleIpsReport = (
   options: AppleIpsFixtureOptions = {},
 ): string => {
@@ -159,6 +167,12 @@ export const appleIpsReport = (
 export const appleIpsBytes = (options: AppleIpsFixtureOptions = {}): Buffer =>
   Buffer.from(appleIpsReport(options), "utf8");
 
+/**
+ * Register excerpt from a public ReportCrash .ips log:
+ * https://github.com/Mortennn/Dozer/issues/189
+ * The metadata and surrounding body are authored test scaffolding. The
+ * malformed variant changes only tmp1 to exercise source-path reporting.
+ */
 export const appleIpsRosettaBytes = (tmp1: number | string = 532): Buffer =>
   Buffer.from(
     `${appleIpsMetadataLine()}\n{

@@ -11,14 +11,21 @@ import { decodeStrictUtf8, isStrictUtf8 } from "../domain/strictUtf8.js";
 import { byteToHex } from "../kernel/byteToHex.js";
 import { MODEL_FORMAT, ModelReportBudget } from "./ModelFormat.js";
 
+/**
+ * A static model of the values a pickle stream would build. Nothing here is
+ * imported, called or constructed: a `call` records that loading the stream
+ * would call its callable with these arguments.
+ */
 export type PickleNode =
-  | { readonly kind: "none" | "buffer" }
-  | { readonly kind: "float"; readonly value: number }
+  | { readonly kind: "none" | "float" | "buffer" }
   | { readonly kind: "bool"; readonly value: boolean }
+  /** `null` when the encoded integer is too long to retain exactly. */
   | { readonly kind: "int"; readonly value: bigint | null }
   | {
       readonly kind: "str";
+      /** Display text; Python surrogate code points may pair into one astral character here. */
       readonly value: string;
+      /** Exact Python key identity when display text alone loses string provenance. */
       readonly identity?: string;
     }
   | { readonly kind: "bytes"; readonly length: number }
@@ -33,10 +40,12 @@ export type PickleNode =
 export const exactInt = (node: PickleNode | undefined): bigint | undefined =>
   node?.kind === "int" && node.value !== null ? node.value : undefined;
 
+/** A REDUCE/NEWOBJ/OBJ/INST result; APPEND, SETITEM and BUILD record what loading would do to it. */
 export interface PickleCall {
   readonly kind: "call";
   readonly callable: PickleNode;
   readonly args: PickleNode;
+  /** A statically recognized OrderedDict constructor; entries include its initial pairs. */
   readonly mapping: boolean;
   readonly offset: number;
   readonly items: PickleNode[];
@@ -58,6 +67,7 @@ export interface PickleReference {
   readonly offset: number;
   readonly opcode: string;
   readonly name: string | null;
+  /** The copyreg extension code that states the callable instead of a name. */
   readonly extensionCode: number | null;
 }
 
@@ -66,11 +76,13 @@ export interface PickleBudgets {
   readonly max_pickle_memo_entries: number;
 }
 
+/** Where a stream lives: a file offset, or an offset inside a named archive record. */
 export interface PickleStreamSite {
   readonly fileOffset: number | null;
   readonly member: string | null;
 }
 
+/** Shared opcode and memo allowances across every stream of one inspection. */
 export class PickleWork {
   readonly opcodes: Budget;
   readonly memo: Budget;
@@ -154,20 +166,26 @@ const OPCODES: Readonly<Record<number, string>> = {
   0x98: "READONLY_BUFFER",
 };
 
+/** Integers longer than this are retained as unknown values rather than decoded. */
 const EXACT_LONG_BYTES = 64;
+/** Decimal digits of the largest exact binary long, 2^(8 * EXACT_LONG_BYTES). */
 const EXACT_DECIMAL_DIGITS =
   Math.ceil(EXACT_LONG_BYTES * 8 * Math.log10(2)) + 1;
 const NONE: PickleNode = { kind: "none" };
+const FLOAT: PickleNode = { kind: "float" };
 
-const decimalFloat = (text: string): number | undefined => {
+/**
+ * A protocol 0 FLOAT operand, checked in one pass: an optional sign, digits
+ * with at most one dot (or a leading dot with digits), an optional exponent,
+ * or the inf/nan spellings CPython emits. No backtracking, so a long digit
+ * run is rejected in linear time.
+ */
+const isDecimalFloat = (text: string): boolean => {
   const lower = text.toLowerCase();
   const unsigned =
     lower.startsWith("+") || lower.startsWith("-") ? lower.slice(1) : lower;
-  if (unsigned === "nan") return Number.NaN;
-  if (unsigned === "inf" || unsigned === "infinity")
-    return lower.startsWith("-")
-      ? Number.NEGATIVE_INFINITY
-      : Number.POSITIVE_INFINITY;
+  if (unsigned === "inf" || unsigned === "infinity" || unsigned === "nan")
+    return true;
   let index = 0;
   let digits = 0;
   let dot = false;
@@ -181,29 +199,36 @@ const decimalFloat = (text: string): number | undefined => {
       index++;
     } else break;
   }
-  if (digits === 0) return undefined;
-  if (index === unsigned.length) return Number(lower);
-  if (unsigned[index] !== "e") return undefined;
+  if (digits === 0) return false;
+  if (index === unsigned.length) return true;
+  if (unsigned[index] !== "e" && unsigned[index] !== "E") return false;
   index++;
   if (unsigned[index] === "+" || unsigned[index] === "-") index++;
   let exponentDigits = 0;
   while (index < unsigned.length) {
     const char = unsigned[index]!;
-    if (char < "0" || char > "9") return undefined;
+    if (char < "0" || char > "9") return false;
     exponentDigits++;
     index++;
   }
-  return exponentDigits > 0 ? Number(lower) : undefined;
+  return exponentDigits > 0;
 };
 
+/** Signals that the opcode at the current position needs bytes not yet supplied. */
 const NEED_MORE = Symbol("need-more-pickle-bytes");
 
+/**
+ * Walks one pickle stream (protocols 0–5) opcode by opcode without importing
+ * or calling anything. Feed it the stream's bytes from its start; it resumes
+ * at the last complete opcode when more bytes arrive.
+ */
 export class PickleWalker {
   position = 0;
   protocol: number | null = null;
   result: PickleNode | undefined;
   persistentIds = 0;
   trailingValues = 0;
+  /** Persistent-ID values in stream order; their meaning belongs to the reader. */
   readonly persistent: PickleNode[] = [];
   readonly opcodes = new Map<number, number>();
   readonly references: PickleReference[] = [];
@@ -211,7 +236,8 @@ export class PickleWalker {
   #stack: PickleNode[] = [];
   readonly #marks: number[] = [];
   readonly #memo = new Map<number, PickleNode>();
-  readonly #entryKeys = new WeakMap<object, Map<string | PickleNode, number>>();
+  /** Entry positions by key identity, for keys whose equality the stream states exactly. */
+  readonly #entryKeys = new WeakMap<object, Map<string, number>>();
   readonly #orderedPairs = new WeakMap<PickleNode, OrderedDictState>();
   readonly #pairOwners = new WeakMap<PickleNode, Set<OrderedDictState>>();
   #buffer: Buffer = Buffer.alloc(0);
@@ -233,6 +259,11 @@ export class PickleWalker {
     return this.result !== undefined;
   }
 
+  /**
+   * Walk as far as `bytes` allow. `final` states that no later bytes exist,
+   * so an incomplete opcode is a truncated stream.
+   * Returns true once STOP completed the stream.
+   */
   feed(bytes: Buffer, final: boolean): boolean {
     this.#buffer = bytes;
     this.#reader = new BinaryReader(bytes, true, MODEL_FORMAT);
@@ -322,6 +353,7 @@ export class PickleWalker {
     return Number(value);
   }
 
+  /** A protocol 0 argument line, without its newline. */
   #line(): Buffer {
     const newline = this.#buffer.indexOf(0x0a, this.position);
     if (newline < 0 || newline >= this.#end) throw NEED_MORE;
@@ -338,6 +370,7 @@ export class PickleWalker {
     }
   }
 
+  /** BINUNICODE strings: UTF-8 with Python's surrogatepass, so lone surrogates are valid. */
   #unicode(bytes: Buffer, what: string): PickleNode {
     if (isStrictUtf8(bytes))
       return { kind: "str", value: decodeStrictUtf8(bytes, "preserve") };
@@ -348,11 +381,13 @@ export class PickleWalker {
   }
 
   #legacyString(value: string): PickleNode {
+    // Python 2's default ASCII coercion does not equate non-ASCII bytes with Unicode.
     return /[^\x00-\x7f]/u.test(value)
       ? { kind: "str", value, identity: `b${value}` }
       : { kind: "str", value };
   }
 
+  /** Protocol 0 UNICODE: raw-unicode-escape, where only an odd backslash run before u or U escapes. */
   #rawUnicode(line: Buffer): PickleNode {
     const text = line.toString("latin1");
     let surrogates = false;
@@ -365,6 +400,7 @@ export class PickleWalker {
       },
       "",
     );
+    // Surrogate code points stay distinct in the identity, so equal-looking keys are not merged.
     return surrogates
       ? {
           kind: "str",
@@ -379,6 +415,10 @@ export class PickleWalker {
       : { kind: "str", value };
   }
 
+  /**
+   * One pass over raw-unicode-escape text: each backslash run is measured once,
+   * only an odd run before u or U escapes, and output joins in bounded chunks.
+   */
   #rawUnicodeText(
     text: string,
     literal: (slice: string) => string,
@@ -407,6 +447,7 @@ export class PickleWalker {
         throw this.malformed(
           `Pickle UNICODE escape \\U${hex} is beyond U+10FFFF`,
         );
+      // The escaping backslash is dropped; the even run before it stays literal.
       out.push(literal(text.slice(index, end - 1)));
       out.push(decoded(point));
       index = end + 1 + digits;
@@ -416,6 +457,10 @@ export class PickleWalker {
     return out.join();
   }
 
+  /**
+   * A protocol 0 decimal argument. Digits past the exact binary-long bound are
+   * validated but not converted, so one opcode cannot force an unbounded BigInt.
+   */
   #decimal(line: string, what: string): bigint | null {
     const text = line.trim();
     if (!/^[+-]?[0-9]+$/u.test(text))
@@ -424,6 +469,7 @@ export class PickleWalker {
     return digits > EXACT_DECIMAL_DIGITS ? null : BigInt(text);
   }
 
+  /** A protocol 0 GET or PUT memo key, which must be exact. */
   #decimalKey(what: string): bigint {
     const key = this.#decimal(this.#line().toString("latin1"), what);
     if (key === null)
@@ -491,6 +537,7 @@ export class PickleWalker {
     return Number(key);
   }
 
+  /** Record an import or call by how the stream states its callable, if it does. */
   #reference(opcode: string, callable: PickleNode | undefined): void {
     this.references.push({
       offset: this.#at(this.#opcodeStart),
@@ -530,6 +577,7 @@ export class PickleWalker {
       entries: [],
       states: [],
     };
+    // Capture constructor entries now, before later opcodes can mutate the argument lists.
     if (pairs !== undefined) {
       for (const pair of pairs) {
         this.#entries(call, pair, opcode, true);
@@ -576,6 +624,7 @@ export class PickleWalker {
       }
       state.checked++;
     }
+    // Previously checked mutable pairs invalidate their owners in #items.
     const pairs = node.items as (PickleNode & {
       readonly items: PickleNode[];
     })[];
@@ -587,6 +636,7 @@ export class PickleWalker {
   }
 
   #items(target: PickleNode, items: PickleNode[], opcode: string): void {
+    // A loop, not a spread: one APPENDS may carry more values than a call accepts.
     if (target.kind === "list" || target.kind === "call") {
       for (const item of items) target.items.push(item);
       if (items.length > 0) {
@@ -608,6 +658,7 @@ export class PickleWalker {
       throw this.malformed(`Pickle ${opcode} has an unpaired key`);
     if (target.kind !== "dict" && target.kind !== "call")
       throw this.malformed(`Pickle ${opcode} target is not a dict or object`);
+    // SETITEM replaces an equal key, so the model keeps only the value loading would leave.
     let keys = this.#entryKeys.get(target);
     if (keys === undefined) {
       keys = new Map();
@@ -620,6 +671,7 @@ export class PickleWalker {
       ];
       const identity = entryIdentity(entry[0]);
       const existing = identity === undefined ? undefined : keys.get(identity);
+      // Python keeps the first equal key and replaces only its value.
       if (existing !== undefined)
         target.entries[existing] = [target.entries[existing]![0], entry[1]];
       else {
@@ -645,6 +697,7 @@ export class PickleWalker {
     const name = OPCODES[code];
     if (name === undefined)
       throw this.malformed(`Unknown pickle opcode 0x${byteToHex(code)}`);
+    // Operands are read before any state changes, so a resumed opcode replays cleanly.
     switch (code) {
       case 0x80: {
         const protocol = this.#u8();
@@ -659,6 +712,7 @@ export class PickleWalker {
         return;
       }
       case 0x95: {
+        // An unpickler reads a whole frame before its opcodes; a short frame is truncated here.
         const length = this.#length64();
         if (this.position + length > this.#end) throw NEED_MORE;
         this.#count(code);
@@ -701,6 +755,7 @@ export class PickleWalker {
     this.result = value;
   }
 
+  /** Read the operands of one opcode and return its effect on the stack and memo. */
   #operation(code: number, name: string): () => void {
     const push = (node: PickleNode) => () => this.#push(node);
     switch (code) {
@@ -716,16 +771,14 @@ export class PickleWalker {
       case 0x32:
         return () => this.#push(this.#top());
       case 0x46: {
-        const value = decimalFloat(this.#line().toString("latin1").trim());
-        if (value === undefined)
+        const text = this.#line().toString("latin1").trim();
+        if (!isDecimalFloat(text))
           throw this.malformed("Pickle FLOAT argument is not a decimal float");
-        return push({ kind: "float", value });
+        return push(FLOAT);
       }
       case 0x47:
-        return push({
-          kind: "float",
-          value: new BinaryReader(this.#bytes(8), false, MODEL_FORMAT).f64(0),
-        });
+        this.#bytes(8);
+        return push(FLOAT);
       case 0x49: {
         const text = this.#line().toString("latin1");
         if (text === "00") return push({ kind: "bool", value: false });
@@ -896,6 +949,7 @@ export class PickleWalker {
       case 0x82:
       case 0x83:
       case 0x84: {
+        // Unpicklers read EXT4 as a signed integer and refuse a code <= 0.
         const extension =
           code === 0x82
             ? this.#u8()
@@ -966,6 +1020,7 @@ export class PickleWalker {
         return () => {
           const items = this.#popMark();
           const cls = this.#global(name, module, qualified);
+          // INST both imports and calls; the import is the reference above.
           this.#push({
             kind: "call",
             callable: cls,
@@ -995,6 +1050,7 @@ export class PickleWalker {
     }
   }
 
+  /** Protocol 0 STRING: a quoted Python 2 repr. */
   #quoted(line: Buffer): string {
     const text = line.toString("latin1");
     const quote = text[0];
@@ -1004,6 +1060,7 @@ export class PickleWalker {
       text.at(-1) !== quote
     )
       throw this.malformed("Pickle STRING argument is not quoted");
+    // Python's string-escape rules; an unknown escape keeps its backslash.
     return text
       .slice(1, -1)
       .replace(
@@ -1041,7 +1098,12 @@ const PYTHON_STRING_ESCAPES: Readonly<Record<string, string>> = {
 
 const entryIdentities = new WeakMap<PickleNode, string>();
 
-const entryIdentity = (key: PickleNode): string | PickleNode | undefined => {
+/**
+ * Python treats equal str, int and bool keys as one dict key; other keys stay
+ * distinct. A key node's identity is built once, so a memoized key reused in
+ * many writes is hashed once rather than rebuilt per write.
+ */
+const entryIdentity = (key: PickleNode): string | undefined => {
   switch (key.kind) {
     case "str": {
       let identity = entryIdentities.get(key);
@@ -1055,10 +1117,6 @@ const entryIdentity = (key: PickleNode): string | PickleNode | undefined => {
       return key.value === null ? undefined : `i${key.value.toString()}`;
     case "bool":
       return key.value ? "i1" : "i0";
-    case "float":
-      if (Number.isInteger(key.value))
-        return `i${BigInt(key.value).toString()}`;
-      return Number.isNaN(key.value) ? key : `f${key.value.toString()}`;
     case "none":
       return "n";
     default:
@@ -1066,6 +1124,7 @@ const entryIdentity = (key: PickleNode): string | PickleNode | undefined => {
   }
 };
 
+/** Joins text slices in bounded batches, so a long string never holds one array slot per slice. */
 class ChunkedText {
   readonly #chunks: string[] = [];
   readonly #batch: string[] = [];
@@ -1088,6 +1147,10 @@ class ChunkedText {
   }
 }
 
+/**
+ * Identity text for a str holding Python surrogate code points: backslashes are
+ * doubled and each surrogate is `\uXXXX`, so the code point sequence is exact.
+ */
 const identityText = (text: string): string => text.replaceAll("\\", "\\\\");
 
 const identityPoint = (point: number): string =>
@@ -1095,6 +1158,10 @@ const identityPoint = (point: number): string =>
     ? `\\u${point.toString(16).padStart(4, "0")}`
     : identityText(String.fromCodePoint(point));
 
+/**
+ * UTF-8 that also admits encoded surrogates (U+D800–U+DFFF), as Python's
+ * surrogatepass handler does. Undefined for any other invalid sequence.
+ */
 const decodeSurrogatePass = (
   bytes: Uint8Array,
 ): { value: string; identity: string } | undefined => {
@@ -1130,6 +1197,7 @@ const decodeSurrogatePass = (
     const minimum = [0, 0, 0x80, 0x800, 0x10000][width]!;
     if (point < minimum || point > 0x10ffff) return undefined;
     if (point >= 0xd800 && point <= 0xdfff) {
+      // The identity copies the strict text before this surrogate, then marks the surrogate.
       flush();
       identity.push(
         identityText(
@@ -1153,8 +1221,10 @@ const decodeSurrogatePass = (
   return { value: value.join(), identity: identity.join() };
 };
 
+/** The qualified name of a callable when the stream states it. */
 export const calleeName = (node: PickleNode): string | null =>
   node.kind === "global" ? node.name : null;
 
+/** Stable opcode name for a byte that the walker counted. */
 export const pickleOpcodeName = (code: number): string =>
   OPCODES[code] ?? `0x${code.toString(16)}`;

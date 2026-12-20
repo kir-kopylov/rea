@@ -1,3 +1,8 @@
+/**
+ * Synthetic Android boot and vendor_boot images.
+ * Field offsets follow the v0-v4 and vendor v3/v4 layouts directly.
+ */
+
 const BOOT_V3_PAGE = 4096;
 const LEGACY_V1 = 1648;
 const LEGACY_V2 = 1660;
@@ -5,6 +10,7 @@ const MODERN_V3 = 1580;
 const MODERN_V4 = 1584;
 const VENDOR_V3 = 2112;
 const VENDOR_V4 = 2128;
+/** `vendor_ramdisk_table_entry_v4`: 12-byte prefix, 32-byte name, 16 board ids. */
 const VENDOR_ENTRY = 108;
 const VENDOR_RAMDISK_NAME_SIZE = 32;
 const VENDOR_RAMDISK_BOARD_ID_OFFSET = 44;
@@ -17,6 +23,7 @@ export interface BootImageOptions {
   readonly ramdisk?: Buffer;
   readonly second?: Buffer;
   readonly recoveryDtbo?: Buffer;
+  /** File offset. Omit to place the DTBO on the sequential page cursor. */
   readonly recoveryDtboOffset?: number;
   readonly dtb?: Buffer;
   readonly signature?: Buffer;
@@ -50,8 +57,11 @@ export interface VendorBootImageOptions {
   readonly tagsAddr?: number;
   readonly dtbAddr?: number;
   readonly dtb?: Buffer;
+  /** Version 3 section bytes. Empty omits the vendor_ramdisk child. */
   readonly ramdisk?: Buffer;
+  /** Version 4 table entries. Their bytes are concatenated into the section. */
   readonly ramdisks?: readonly VendorRamdiskFixture[];
+  /** Section bytes with no table entries. Use to leave the section uncovered. */
   readonly section?: Buffer;
   readonly bootconfig?: Buffer;
   readonly entrySize?: number;
@@ -62,6 +72,7 @@ interface Placement {
   readonly bytes: Buffer;
 }
 
+/** Pack the boot header os_version word. `year` is the calendar year. */
 export const osVersionRaw = (
   major: number,
   minor: number,
@@ -188,6 +199,7 @@ const writeModernHeader = (
   if (version === 4) writeU32(image, MODERN_V3, sizes.signature);
 };
 
+/** Build a page-padded ANDROID! image. Zero-length components are omitted. */
 export const buildBootImage = (options: BootImageOptions): Buffer => {
   const version = options.version;
   const modern = version >= 3;
@@ -289,6 +301,7 @@ const writeVendorHeader = (
   writeU32(image, VENDOR_V3 + 12, facts.bootconfigSize);
 };
 
+/** Build a page-padded VNDRBOOT image. The v4 table is not a child. */
 export const buildVendorBootImage = (
   options: VendorBootImageOptions,
 ): Buffer => {
@@ -335,6 +348,7 @@ export const buildVendorBootImage = (
   return image;
 };
 
+/** Append an AVBf footer. Sizes are written; nothing is signed. */
 export const appendAvbFooter = (
   image: Buffer,
   options: {
@@ -366,12 +380,18 @@ export const appendAvbFooter = (
   return out;
 };
 
+/**
+ * Drop the final page padding and the last declared byte, so the image ends
+ * inside its last component. That component must end with a nonzero byte.
+ * The view is a copy, so the source image stays intact.
+ */
 export const truncateImage = (image: Buffer): Buffer => {
   let end = image.length;
   while (end > 0 && image[end - 1] === 0) end -= 1;
   return Buffer.from(image.subarray(0, Math.max(0, end - 1)));
 };
 
+/** Small byte-format refusals for the public artifact adapters. */
 export const androidBootImageRefusals = () => {
   const unsupportedBoot = buildBootImage({ version: 0 });
   unsupportedBoot.writeUInt32LE(5, 40);

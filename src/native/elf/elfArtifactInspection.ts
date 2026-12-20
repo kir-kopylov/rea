@@ -29,6 +29,7 @@ type ParseElfArtifact<Report> = (
 
 const HEADER_PREFIX_BYTES = 4096;
 
+/** Read one selected ELF on its already-admitted scope and retain only verified facts. */
 export const readElfArtifact = <Report>(
   resources: ArtifactResourceScope,
   input: SelectedElfArtifact,
@@ -58,6 +59,7 @@ export const readElfArtifact = <Report>(
       }),
   );
 
+/** Admit a single-file ELF inspection and project its own failure after finalization. */
 export const inspectElfArtifact = async <Report>(
   resources: ArtifactResourceScope,
   input: SelectedElfArtifact,

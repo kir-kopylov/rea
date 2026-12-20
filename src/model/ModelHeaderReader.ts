@@ -5,15 +5,14 @@ import {
   assertArtifactReadActive,
   ArtifactReaderFailure,
 } from "../resources/index.js";
-import { truncatedInput } from "../domain/parseFailure.js";
 import {
-  MODEL_FORMAT,
   modelCapacityFailure,
   MODEL_HEADER_BYTES,
   rejectModel,
 } from "./ModelFormat.js";
 import { invariantViolation } from "../domain/internalInvariant.js";
 
+/** Sequential prefix reader. Read-ahead is permitted only inside a parser-proven header extent. */
 export class ModelHeaderReader {
   position = 0;
   #end = 0;
@@ -30,6 +29,7 @@ export class ModelHeaderReader {
     readonly signal?: AbortSignal,
   ) {}
 
+  /** Safetensors declares JSON bytes separately from its fixed length prefix. */
   excludeSafetensorsLengthPrefix(): void {
     if (this.position !== 8)
       throw invariantViolation(
@@ -38,40 +38,23 @@ export class ModelHeaderReader {
     this.#headerPrefixBytes = 8;
   }
 
-  requireFileExtent(
-    offset: number,
-    length: bigint,
-    site?: { readonly offset: number; readonly field: string },
-  ): void {
-    if (!Number.isSafeInteger(offset) || offset < 0 || length < 0n)
+  /** Validate a raw file extent before host conversion or allocation admission. */
+  requireFileExtent(offset: number, length: bigint): void {
+    if (
+      !Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      length < 0n ||
+      BigInt(offset) + length > BigInt(this.size)
+    )
       rejectModel("Declared extent is outside the file");
-    const requiredEnd = BigInt(offset) + length;
-    if (requiredEnd <= BigInt(this.size)) return;
-    if (site === undefined || requiredEnd > BigInt(Number.MAX_SAFE_INTEGER))
-      rejectModel("Declared extent is outside the file");
-    throw truncatedInput(
-      MODEL_FORMAT,
-      `${site.field} needs ${String(requiredEnd)} bytes; the file holds ${String(this.size)}`,
-      {
-        offset: site.offset,
-        field: site.field,
-        extent: {
-          availableBytes: Math.max(0, this.size - site.offset),
-          requiredBytes: Number(requiredEnd) - site.offset,
-        },
-      },
-    );
   }
 
-  guarantee(bytes: number | bigint, field?: string): void {
+  /** Minimum header bytes; physical validity precedes the independent header budget. */
+  guarantee(bytes: number | bigint): void {
     if (typeof bytes === "number" && !Number.isSafeInteger(bytes))
       rejectModel("Invalid header field length");
     const length = BigInt(bytes);
-    this.requireFileExtent(
-      this.position,
-      length,
-      field === undefined ? undefined : { offset: this.position, field },
-    );
+    this.requireFileExtent(this.position, length);
     const end = this.position + Number(length);
     this.#validateEnd(end);
     this.#guaranteedEnd = Math.max(this.#guaranteedEnd, end);
@@ -87,6 +70,7 @@ export class ModelHeaderReader {
       );
   }
 
+  /** Cached BinaryReader over the current read-ahead buffer (reset on refill). */
   binaryReader(little: boolean): BinaryReader {
     if (little) {
       this.#littleReader ??= new BinaryReader(this.#buffer, true, "model");
@@ -129,6 +113,7 @@ export class ModelHeaderReader {
     this.#bigReader = undefined;
   }
 
+  /** Fast synchronous advance when `length` bytes are already in `#buffer`. */
   takeOffsetSync(length: number): number | undefined {
     assertArtifactReadActive(this.signal);
     const end = this.position + length;
@@ -141,6 +126,7 @@ export class ModelHeaderReader {
     return offset;
   }
 
+  /** Advance `length` bytes and return their offset within the current `#buffer`. */
   async takeOffset(length: number): Promise<number> {
     const cached = this.takeOffsetSync(length);
     if (cached !== undefined) return cached;
@@ -151,6 +137,7 @@ export class ModelHeaderReader {
     return offset;
   }
 
+  /** Fast synchronous slice when `length` bytes are already in `#buffer`. */
   takeSync(length: number): Buffer | undefined {
     const offset = this.takeOffsetSync(length);
     if (offset === undefined) return undefined;
@@ -170,6 +157,7 @@ export class ModelHeaderReader {
     }
   }
 
+  /** Complete the exact prefix commitment, optionally streaming weights without retaining them. */
   async finish(full: boolean): Promise<{
     header_sha256: string;
     sha256: string | null;

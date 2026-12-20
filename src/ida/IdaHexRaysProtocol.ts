@@ -7,6 +7,7 @@ import { ownedJsonValueSchema, type JsonValue } from "../domain/jsonValue.js";
 import { IdaToolRejection, type IdaMcpConnection } from "./IdaMcpConnection.js";
 import type { IdaRawObservation } from "./IdaOperationRunner.js";
 
+/** The official Hex-Rays IDA MCP catalog this profile requires. */
 export const hexRaysTools = [
   "open_database",
   "list_databases",
@@ -14,6 +15,7 @@ export const hexRaysTools = [
   "execute_python",
 ];
 
+/** Database-supervisor reads that REA's fixed query bridge answers. */
 const hexRaysQueries: ReadonlySet<string> = new Set([
   "server_health",
   "list_funcs",
@@ -46,6 +48,11 @@ export const hexRaysOpenSchema = z
   })
   .passthrough();
 
+/**
+ * Inventory rows. `instance_id` is null when this server holds no lease.
+ * The row is still a live database owner; null does not mean it has stopped.
+ * `idat` is a headless owner, distinct from a GUI database.
+ */
 export const hexRaysListSchema = z
   .object({
     instances: z.array(
@@ -92,6 +99,7 @@ const queryBridge = () => {
   return querySource;
 };
 
+/** Leases on a connection whose Python globals already have `queryBridge()` loaded. */
 const bootstrappedLeases = new WeakMap<IdaMcpConnection, Set<string>>();
 
 const isMissingBridgeError = (error: unknown): boolean => {
@@ -103,6 +111,12 @@ const isMissingBridgeError = (error: unknown): boolean => {
   );
 };
 
+/**
+ * Answer one database-supervisor read through `execute_python` with REA's
+ * fixed, read-only query bridge. Only the query name and its JSON arguments
+ * vary; caller text never becomes Python source. The observation records the
+ * actual upstream tool and the bridge digest instead of the bridge body.
+ */
 export const runHexRaysQuery = async (
   connection: IdaMcpConnection,
   instanceId: string,
@@ -115,9 +129,11 @@ export const runHexRaysQuery = async (
     throw new AnalysisProtocolError(
       `The Hex-Rays IDA MCP profile does not implement ${query}.`,
     );
+  // The lease is selected by instance_id; the supervisor `database` argument has no bridge meaning.
   const { database: _database, ...queryArguments } = args;
   const bridge = queryBridge();
   const timeoutSeconds = timeoutMs / 1000;
+  // A JSON string literal is also a valid Python string literal.
   const callLine = `_rea_query(${JSON.stringify(query)}, ${JSON.stringify(JSON.stringify(queryArguments))})`;
   const callOptions = {
     timeoutMs,

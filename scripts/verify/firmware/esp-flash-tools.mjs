@@ -10,12 +10,14 @@ import {
   tool,
 } from "./esp-image-tools.mjs";
 
+// Optional verification tools only; the runtime reader starts no tool.
 const idf = process.env.REA_ESP_IDF_PATH;
 const python = process.env.REA_ESPTOOL_PYTHON ?? "python3";
 const generator = () =>
   join(idf, "components", "partition_table", "gen_esp32part.py");
 const environment = () => ({ ...process.env, IDF_PATH: idf });
 
+/** Check the ESP-IDF checkout before any work and report its version. */
 export const checkEspIdf = async () => {
   if (idf === undefined)
     throw new Error(
@@ -39,6 +41,7 @@ export const checkEspIdf = async () => {
   }
 };
 
+/** Build a binary table from CSV with ESP-IDF's generator. */
 export const buildTable = (csv, output, flags = []) =>
   execute(python, ["-I", generator(), "--quiet", ...flags, csv, output], {
     ...options,
@@ -52,6 +55,7 @@ const bytesOf = (text) => {
   return Number(value);
 };
 
+/** ESP-IDF's own reading of a binary table, as the CSV it prints. */
 export const decodeTable = async (binary) => {
   const { stdout } = await execute(python, ["-I", generator(), binary], {
     ...options,
@@ -76,6 +80,7 @@ export const decodeTable = async (binary) => {
     });
 };
 
+/** Run otatool against a dump file through the conformance shim. */
 export const otatool = async (image, flashOffset, args) => {
   const run = await execute(
     python,
@@ -95,6 +100,7 @@ export const otatool = async (image, flashOffset, args) => {
   return run;
 };
 
+/** The two records otatool read_otadata prints. */
 export const readOtadata = async (image, flashOffset, tableOffset) => {
   const text = await otatool(image, flashOffset, [
     "--partition-table-offset",
@@ -112,6 +118,7 @@ export const readOtadata = async (image, flashOffset, tableOffset) => {
   ];
 };
 
+/** Assemble a flash image with esptool merge-bin. */
 export const mergeBin = (chip, output, parts, flags = []) =>
   tool("esptool", [
     "--chip",

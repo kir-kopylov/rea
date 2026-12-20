@@ -25,6 +25,7 @@ const eocd = (cdSize: number, cdOffset: number): number[] => [
   ...u16(0),
 ];
 
+/** 1.5 MiB of deterministic "entry" bytes, so the first section spans two chunks. */
 const ENTRIES = Uint8Array.from(
   { length: 1024 * 1024 + 512 * 1024 },
   (_, i) => (i * 31 + 7) & 0xff,
@@ -110,9 +111,11 @@ describe("computeApkContentDigest", () => {
   });
 
   it("matches for a Node Buffer at a non-zero byteOffset and never mutates its input", async () => {
+    // Regression: readStableArtifact yields a Buffer; Buffer#slice is a view, so
+    // rewriting the EOCD through it corrupted byte 16 and skipped the rewrite.
     const plain = withBlock();
     const pooled = Buffer.alloc(plain.length + 64);
-    const view = pooled.subarray(64);
+    const view = pooled.subarray(64); // non-zero byteOffset over a shared ArrayBuffer
     view.set(plain);
     const before = Buffer.from(view);
     expect(await digestOf(view, ENTRIES.length)).toEqual(
@@ -125,7 +128,7 @@ describe("computeApkContentDigest", () => {
     const bytes = withBlock();
     const tail = await parseZipTailFromReader(bufferByteSource(bytes, 4));
     if (!tail.ok) throw new Error("bad fixture");
-    const gapped = { ...tail.value.tail, centralDirectorySize: 3 };
+    const gapped = { ...tail.value.tail, centralDirectorySize: 3 }; // CD no longer abuts EOCD
     expect(
       computeApkContentDigest(
         bytes,

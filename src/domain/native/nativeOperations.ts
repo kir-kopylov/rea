@@ -1,3 +1,8 @@
+/**
+ * Operation names of the native observation and inventory families. This
+ * module has no imports so that operation registries, including the analysis
+ * settings, can name these families without loading their result schemas.
+ */
 export const NATIVE_PRIMITIVE_OBSERVATION_OPERATIONS = [
   "procedure_address",
   "procedure_callees",
@@ -12,6 +17,7 @@ export const NATIVE_OBSERVATION_OPERATIONS = [
 export type NativeObservationOperation =
   (typeof NATIVE_OBSERVATION_OPERATIONS)[number];
 
+/** One operation family shared by view projection and response-budget recovery. */
 export const isNativeObservationOperation = (
   operation: string,
 ): operation is NativeObservationOperation =>

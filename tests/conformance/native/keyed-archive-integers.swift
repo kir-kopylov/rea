@@ -1,6 +1,7 @@
 import Foundation
 import CryptoKit
 
+// Foundation writes the archive. XMLParser only observes inert plist element types.
 final class PlistElements: NSObject, XMLParserDelegate {
   struct Frame {
     let kind: String
@@ -56,6 +57,7 @@ func elements(_ bytes: Data) throws -> [String: Any] {
 }
 func rows(_ value: Any, path: [Any] = []) -> [[String: Any]] {
   if let fields = value as? [String: Any] {
+    // Reference markers identify objects; their UID is not an archived numeric value.
     if fields.count == 1 && fields["CF$UID"] != nil { return [] }
     if let kind = fields["numberKind"] as? String, let literal = fields["literal"] as? String {
       return [["path": path, "kind": kind, "literal": literal]]

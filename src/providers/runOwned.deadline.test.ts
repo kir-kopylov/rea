@@ -34,6 +34,11 @@ const failure = <Value>(finalized: Finalized<Value>): AnalysisError => {
   return result.error;
 };
 
+/**
+ * Work that runs until its signal aborts, then reports that cancellation with
+ * any `diagnostics` it observed. A signal that aborted before the work started
+ * is reported at once.
+ */
 const untilAborted = (
   signal: AbortSignal | undefined,
   diagnostics?: Readonly<Record<string, JsonValue>>,
@@ -78,6 +83,7 @@ it("reports an elapsed work budget as a timeout, not a cancellation", async () =
   expect(error).toBeInstanceOf(AnalysisTimeoutError);
   expect(error).toMatchObject({ operation, timeoutMs: 20 });
   expect(error.cause).toBeInstanceOf(AnalysisCancelledError);
+  // The work's partial observation survives the replacement.
   expect(error.partialObservation).toEqual(project({ count: 1 }));
   expect(error.cleanupIncomplete).toBe(false);
   expect(closes).toBe(1);
@@ -193,6 +199,7 @@ it("keeps the timeout recovery on the primary when close also outlasts the final
   });
   if (completed.kind !== "completed-cleanup-retained")
     throw new Error(`expected retained cleanup, got ${completed.kind}`);
+  // Cleanup expiry is not a work timeout, so it does not carry that recovery.
   expect(completed.error).not.toBeInstanceOf(AnalysisTimeoutError);
   expect(completed.error.userMessage).not.toBe(timeoutRecovery.userMessage);
 });
@@ -204,6 +211,7 @@ it("keeps a caller abort a cancellation even when the work budget also elapsed",
     async (signal) => {
       caller.abort(callerReason);
       const result = await untilAborted(signal);
+      // Let the work budget elapse before the outcome is classified.
       await new Promise((resolve) => setTimeout(resolve, 20));
       return result;
     },
@@ -267,6 +275,7 @@ it("leaves cleanup incomplete with its leases retained when close outlasts the f
   expect(finalized.error.cleanupIncomplete).toBe(true);
   expect(finalized.error.cleanupResources).toEqual(["/owned/root"]);
   expect(released).toBe(false);
+  // The close still running confirms the lease; that resolves the failure.
   finishClose();
   await lease.release();
   expect(released).toBe(true);
@@ -374,7 +383,9 @@ it("follows a late close rejection's own retry owner when no leases were supplie
   rejectClose(producerCleanup);
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(finalized.error.cleanupIncomplete).toBe(true);
+  // The late owner names the resources still held.
   expect(finalized.error.cleanupResources).toEqual(["/owned/root"]);
+  // The producer's own retry confirms release; the late failure follows it.
   releaseOwnedCleanup(producerCleanup);
   expect(finalized.error.cleanupIncomplete).toBe(false);
 });
@@ -414,6 +425,7 @@ it("keeps the caller's reason when the caller aborts after the budget but before
   const finalized = await runOwned(
     async (signal) => {
       const result = await untilAborted(signal);
+      // The budget aborted first; the caller aborts during work's teardown.
       caller.abort(callerReason);
       return result;
     },
@@ -466,6 +478,7 @@ it("keeps the work's retained cleanup when a budget cancellation becomes a timeo
   );
   const error = failure(finalized);
   expect(primaryAnalysisError(error)).toBeInstanceOf(AnalysisTimeoutError);
+  // The close failure resolved; the child's lease has not released yet.
   expect(error.cleanupIncomplete).toBe(true);
   expect(error.cleanupResources).toContain("/owned/child");
   await childRelease.release();
@@ -532,6 +545,8 @@ it("keeps a thrown caller abort reason an adapter failure, with the caller's can
       partial: project,
     },
   );
+  // The caller's reason is opaque: equality with a thrown value does not
+  // make that value a cancellation.
   expect(finalized.kind).toBe("failed");
   const error = failure(finalized);
   expect(error._tag).toBe("ProviderAdapterError");
@@ -582,10 +597,13 @@ it("follows a late close rejection whose owner already released before it arrive
   });
   if (finalized.kind !== "completed-cleanup-retained")
     throw new Error(`expected retained cleanup, got ${finalized.kind}`);
+  // A concurrent retry released the producer's resources before the original
+  // close rejected with that producer's error.
   releaseOwnedCleanup(producerCleanup);
   rejectClose(producerCleanup);
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(finalized.error.cleanupIncomplete).toBe(false);
+  // Attribution follows the exact owner, not the close's fallback.
   expect(finalized.error.cleanupResources).toEqual(["/owned/root"]);
 });
 

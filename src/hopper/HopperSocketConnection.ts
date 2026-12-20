@@ -8,6 +8,7 @@ import {
 } from "./HopperErrors.js";
 import { err, type Result } from "../domain/result.js";
 
+/** Open one abort-aware Hopper Unix-socket connection attempt. */
 export const connectHopperSocketOnce = async (
   socketPath: string,
   signal: AbortSignal,

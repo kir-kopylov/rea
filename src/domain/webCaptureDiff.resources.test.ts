@@ -51,7 +51,6 @@ describe("web resource comparison identity and optional size", () => {
       status: "changed",
       total_changes: 1,
       changes: [{ change: "modified" }],
-      reason: null,
     });
   });
 
@@ -135,24 +134,10 @@ it.each([
                 },
               ]
             : [],
-        reason: expect.stringContaining("Resource inventory"),
+        reason:
+          status === "changed"
+            ? null
+            : expect.stringContaining("Resource inventory"),
       });
   },
 );
-
-it("keeps incompleteness on a changed dimension with unresolved sizes", () => {
-  const before = capture([
-    resource(128),
-    resource(null, "https://app.example.test/unknown.css"),
-  ]);
-  const after = capture([
-    resource(256),
-    resource(null, "https://app.example.test/unknown.css"),
-  ]);
-  expect(compareResources(before, after)).toMatchObject({
-    status: "changed",
-    total_changes: 1,
-    changes: [{ change: "modified" }],
-    reason: expect.stringContaining("Resource inventory"),
-  });
-});

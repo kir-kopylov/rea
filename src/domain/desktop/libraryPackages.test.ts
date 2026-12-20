@@ -22,6 +22,7 @@ const expectedLibrary = (soname: string, path: string) => ({
   resolvedPath: path,
 });
 
+/** `ldconfig -p` lines from Ubuntu 24.04 arm64, plus an amd64 libc as a multiarch host lists it. */
 const LINKER_CACHE = [
   "427 libs found in cache `/etc/ld.so.cache'",
   "\tlibnss3.so (libc6,AArch64) => /lib/aarch64-linux-gnu/libnss3.so",
@@ -51,6 +52,7 @@ const app = (dependencies: ElfDependencies) => ({
   dependencies,
 });
 
+/** Typora's start: libffmpeg.so from its own folder through RPATH $ORIGIN, the rest from the cache. */
 const host = (
   images: Readonly<
     Record<

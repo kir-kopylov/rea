@@ -1,3 +1,4 @@
+/** Independent export-and-filter baseline, without importing the view projector. */
 export const selectExportedJavaScriptFacts = (parent, query) => {
   const rows = [];
   let total = 0;

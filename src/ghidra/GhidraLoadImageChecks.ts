@@ -4,6 +4,7 @@ import type {
   NativeLoadImageObservation,
 } from "../domain/native/nativeLoadImage.js";
 
+/** Record one attestation's checks, preserving compared values and source locations. */
 export const createLoadImageChecks = () => {
   const checks: NativeLoadImageCheck[] = [];
   const check = (

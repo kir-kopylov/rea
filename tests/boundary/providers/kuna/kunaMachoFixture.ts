@@ -1,5 +1,6 @@
 import type { FakeKunaFunction, FakeKunaInventoryEntry } from "./fakeKuna.js";
 
+/** One `section_64` record: `[segment, section, address, size, flags]`. */
 type SectionRow = readonly [string, string, bigint, bigint, number];
 
 interface SegmentRow {
@@ -17,6 +18,11 @@ const S_SYMBOL_STUBS_CODE = 0x80000408;
 const S_NON_LAZY_SYMBOL_POINTERS = 0x6;
 const S_ZEROFILL = 0x1;
 
+/**
+ * The layout ld64 gives the reproduction in #8168: code and stubs in
+ * `__TEXT`, a GOT slot in `__DATA_CONST`, globals in `__DATA`, and the
+ * Mach-O header at the start of the executable `__TEXT` segment.
+ */
 const SEGMENTS: readonly SegmentRow[] = [
   {
     name: "__PAGEZERO",
@@ -78,6 +84,7 @@ const writeName = (bytes: Buffer, offset: number, name: string) => {
   bytes.write(name, offset, 16, "latin1");
 };
 
+/** A thin arm64 `MH_EXECUTE` image with that segment and section table. */
 export const machoInventoryImage = (): Buffer => {
   const commands = SEGMENTS.map((segment) => {
     const command = Buffer.alloc(72 + segment.sections.length * 80);
@@ -122,11 +129,17 @@ export const machoInventoryImage = (): Buffer => {
   return image;
 };
 
+/** Functions the fake export decompiles, at addresses inside `__TEXT,__text`. */
 export const MACHO_FUNCTIONS: readonly FakeKunaFunction[] = [
   { name: "main", addr: "0x100000400" },
   { name: "helper", addr: "0x100000440" },
 ];
 
+/**
+ * Rows Kuna lists without bodies: a `puts` stub and its GOT slot, exported
+ * data in four non-instruction regions, and one address outside every
+ * section and the header.
+ */
 export const MACHO_INVENTORY_ENTRIES: readonly FakeKunaInventoryEntry[] = [
   { name: "puts", addr: "0x100000480", size: 0 },
   { name: "puts", addr: "0x100004000", size: 0 },

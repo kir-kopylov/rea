@@ -17,7 +17,6 @@ import {
   resourceTimeSpan,
   resourceUInt64,
 } from "../../../tests/fixtures/dotnetResources.js";
-import { recognizeArtifactFormat } from "../artifactFormatRecognition.js";
 import { BinaryReader } from "../binaryContainer.js";
 import { ParseFailureError } from "../parseFailure.js";
 import {
@@ -68,6 +67,7 @@ const value = (
 
 describe("dotnetResourceNameHash", () => {
   it("matches the hashes ResourceWriter stored in a .NET Framework resource set", () => {
+    // Read from the hash table of a set written by .NET Framework 4.8.
     expect(dotnetResourceNameHash("greeting")).toBe(-2143672700);
     expect(dotnetResourceNameHash("views/searchitemlist.baml")).toBe(
       -929394271,
@@ -87,6 +87,7 @@ describe("readInt7", () => {
       ok: true,
       value: { value: 128, size: 2 },
     });
+    // -1 is how version 1 sets mark a null value.
     expect(readInt7(Buffer.of(0xff, 0xff, 0xff, 0xff, 0x0f), 0)).toEqual({
       ok: true,
       value: { value: -1, size: 5 },
@@ -103,51 +104,20 @@ describe("readInt7", () => {
 });
 
 describe("hasDotnetResourcesHeader", () => {
-  it("claims the magic and checks ResourceManager fields when they are present", () => {
+  it("claims the magic with a usable ResourceManager header only", () => {
     const set = dotnetResourcesFile({ a: resourceString("x") });
-    const claims = (bytes: Buffer, fileSize = bytes.length) =>
-      hasDotnetResourcesHeader(bytes, fileSize);
-    expect(claims(set)).toBe(true);
-    expect(claims(set.subarray(0, 4))).toBe(true);
-    expect(claims(set.subarray(0, 8))).toBe(true);
-    expect(claims(set.subarray(0, 11))).toBe(true);
-    expect(claims(set.subarray(0, 3))).toBe(true);
-    expect(claims(set.subarray(0, 2))).toBe(true);
-    expect(claims(set.subarray(0, 1))).toBe(false);
-    expect(claims(Buffer.of(0xce, 0xfa))).toBe(false);
-    expect(claims(set.subarray(0, 3), 64)).toBe(false);
-    expect(claims(set.subarray(0, 2), 64)).toBe(false);
-    expect(claims(set.subarray(0, 2), 3)).toBe(false);
+    expect(hasDotnetResourcesHeader(set)).toBe(true);
+    expect(hasDotnetResourcesHeader(set.subarray(0, 11))).toBe(false);
     const zeroVersion = Buffer.from(set);
     zeroVersion.writeInt32LE(0, 4);
-    expect(claims(zeroVersion)).toBe(false);
+    expect(hasDotnetResourcesHeader(zeroVersion)).toBe(false);
     const otherMagic = Buffer.from(set);
     otherMagic[0] = 0;
-    expect(claims(otherMagic)).toBe(false);
+    expect(hasDotnetResourcesHeader(otherMagic)).toBe(false);
   });
 });
 
-describe("dotnet-resources recognition of a cut magic", () => {
-  const magic = Buffer.of(0xce, 0xca, 0xef, 0xbe);
-  const recognized = (length: number, fileSize: number) =>
-    recognizeArtifactFormat({
-      prefix: magic.subarray(0, length),
-      fileSize,
-      espFlashLayout: false,
-    })?.format;
-
-  it.each([2, 3])("claims a %i-byte file that is a cut magic", (length) => {
-    expect(recognized(length, length)).toBe("dotnet-resources");
-  });
-
-  it.each([2, 3])(
-    "does not claim a %i-byte magic prefix of a 64-byte file",
-    (length) => {
-      expect(recognized(length, 64)).not.toBe("dotnet-resources");
-    },
-  );
-});
-
+/** The ParseFailureError a header parse throws, as its failure facts. */
 const headerFailure = (
   bytes: Buffer,
   limits = LIMITS,
@@ -180,6 +150,7 @@ describe("readDotnetResourceSetHeader", () => {
       resourceCount: 2,
       typeNames: ["Contoso.Point, Contoso"],
     });
+    // The hash table is 8-byte aligned after the type names.
     expect((parsed.nameSectionOffset - 4 - 2 * 8) % 8).toBe(0);
     const nameSection = littleEndian(
       bytes.subarray(parsed.nameSectionOffset, parsed.dataSectionOffset),
@@ -391,10 +362,12 @@ describe("readDotnetResourceValue", () => {
         dateTimeKind: "unspecified",
       },
     });
+    // ToBinary stores a Local value as its UTC instant.
     expect(value(resourceDateTime(ticks, 2))).toMatchObject({
       ok: true,
       value: { value: "2026-12-05T13:14:15.0001234Z", dateTimeKind: "local" },
     });
+    // Past DateTime.MaxValue.
     expect(
       value(resourceDateTime(3_155_378_976_000_000_000n, 0)),
     ).toMatchObject({ ok: true, value: { value: null } });

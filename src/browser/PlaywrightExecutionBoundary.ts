@@ -4,7 +4,6 @@ import {
   AnalysisTimeoutError,
   cancelledBy,
   carriedReason,
-  isAborted,
 } from "../domain/analysisErrorCore.js";
 
 export const PLAYWRIGHT_NETWORK_READ_TIMEOUT_MS = 5_000;
@@ -22,7 +21,8 @@ export const withPlaywrightExecutionBoundary = <Value>(
 ): Promise<Value> => {
   if (timeoutMs !== undefined && timeoutMs <= 0)
     return Promise.reject(timeoutError());
-  if (isAborted(signal)) return Promise.reject(cancelledBy(OPERATION, signal));
+  if (signal?.aborted === true)
+    return Promise.reject(cancelledBy(OPERATION, signal));
 
   return new Promise<Value>((resolve, reject) => {
     let settled = false;
@@ -70,7 +70,7 @@ export const withPlaywrightExecutionBoundary = <Value>(
     if (settled) return;
     listener =
       signal === undefined ? undefined : addAbortListener(signal, onAbort);
-    if (isAborted(signal)) {
+    if (signal?.aborted === true) {
       onAbort();
       return;
     }

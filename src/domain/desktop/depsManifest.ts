@@ -4,6 +4,7 @@ import {
   DepsJsonScanner,
   limitFailure,
   malformedJson,
+  remainingBudgetForDepth,
   type DotnetDepsParseError,
 } from "./depsJsonScanner.js";
 import {
@@ -51,11 +52,11 @@ const parseRuntimeTargetValue = (
   scanner: DepsJsonScanner,
   state: ParseState,
 ): DotnetDepsParseError | undefined => {
-  const prevBytes =
-    state.runtimeTarget === null ? 0 : 2 * state.runtimeTarget.length;
   if (scanner.peek() !== 0x7b) {
-    state.retainedBytes -= prevBytes;
-    state.runtimeTarget = null;
+    if (state.runtimeTarget !== null) {
+      state.retainedBytes -= 2 * state.runtimeTarget.length;
+      state.runtimeTarget = null;
+    }
     return scanner.skipValue(1);
   }
   let nameValue: string | null = null;
@@ -69,12 +70,20 @@ const parseRuntimeTargetValue = (
       nameValue = null;
       return scanner.skipValue(2);
     }
-    const valRes = scanner.readString(2, prevBytes);
+    const prevBytes =
+      state.runtimeTarget === null ? 0 : 2 * state.runtimeTarget.length;
+    const rem = remainingBudgetForDepth(state, 2);
+    const valRes = scanner.readString(
+      2,
+      rem === undefined ? undefined : rem + prevBytes,
+    );
     if (!valRes.ok) return valRes.error;
     nameValue = valRes.value;
     return undefined;
   });
   if (errObj !== undefined) return errObj;
+  const prevBytes =
+    state.runtimeTarget === null ? 0 : 2 * state.runtimeTarget.length;
   state.retainedBytes -= prevBytes;
   if (nameValue !== null) {
     const nextStr: string = nameValue;
@@ -242,7 +251,7 @@ const parseSectionObject = (
   const sectionBucket = sectionOrErr;
 
   return scanner.readObjectEntries(5, () => {
-    const keyRes = scanner.readString(5);
+    const keyRes = scanner.readString(5, remainingBudgetForDepth(state, 5));
     if (!keyRes.ok) return keyRes.error;
     const colErr = scanner.expectColon();
     if (colErr !== undefined) return colErr;
@@ -309,7 +318,7 @@ const parseTargetLibrariesObject = (
   targetBucket: TargetBucket,
 ): DotnetDepsParseError | undefined =>
   scanner.readObjectEntries(3, () => {
-    const keyRes = scanner.readString(3);
+    const keyRes = scanner.readString(3, remainingBudgetForDepth(state, 3));
     if (!keyRes.ok) return keyRes.error;
     const libraryKey = keyRes.value;
     const colErr = scanner.expectColon();
@@ -341,7 +350,7 @@ const parseTargetsObject = (
   state: ParseState,
 ): DotnetDepsParseError | undefined =>
   scanner.readObjectEntries(2, () => {
-    const keyRes = scanner.readString(2);
+    const keyRes = scanner.readString(2, remainingBudgetForDepth(state, 2));
     if (!keyRes.ok) return keyRes.error;
     const targetName = keyRes.value;
     refundTarget(state, targetName);

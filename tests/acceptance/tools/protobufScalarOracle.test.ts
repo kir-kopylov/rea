@@ -73,6 +73,7 @@ cliTest(
         "base64",
       );
       await writeFile(descriptorPath, descriptorBytes);
+      // One CLI and one SDK MCP request cover all four schema/wire combinations.
       let output: unknown;
       if (descriptor.encoding === "packed") {
         const result = await cli.run({
@@ -135,6 +136,7 @@ cliTest(
             actual,
             `${descriptor.encoding} schema / ${sample.encoding} wire / ${expected.schema_name}`,
           ).toMatchObject(expected);
+          // Packed fields have no single raw integer; a schema must not invent one.
           expect(actual?.value).toBe(expected.value);
         }
       }

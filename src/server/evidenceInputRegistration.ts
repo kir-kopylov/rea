@@ -1,3 +1,4 @@
+/** Internal registration facts derived from canonical Evidence input contracts. */
 const evidenceInputs = new WeakSet<object>();
 
 export const markEvidenceInput = <T extends object>(schema: T): T => {

@@ -56,6 +56,8 @@ const isCommandHandler = (node, command) => {
   )
     return false;
   const call = property.parent.parent;
+  // Commands register through src/cli/commandRegistry.ts:
+  // registerCliCommand(cli, CLI_COMMANDS.<command>, { run: ... }).
   if (
     !ts.isCallExpression(call) ||
     !ts.isIdentifier(call.expression) ||
@@ -134,6 +136,7 @@ const matches = (node, selector, source) => {
   }
 };
 
+/** Parse a source once and resolve one owned region for every requested selector. */
 export const mutationRanges = (path, selectors) => {
   if (!Array.isArray(selectors) || selectors.length === 0)
     throw new Error(`Mutation selectors must be nonempty: ${path}`);

@@ -13,6 +13,7 @@ import type {
 } from "../../../../src/hopper/BridgeLauncher.js";
 import { HopperClient } from "../../../../src/hopper/HopperClient.js";
 
+/** A launcher process that exits 3 on its own, before any bridge readiness. */
 class ObservedExitLauncher implements BridgeLauncher {
   #notified = false;
 

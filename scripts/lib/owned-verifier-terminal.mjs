@@ -1,5 +1,6 @@
 let implementation;
 
+/** Load the development terminal owner and canonical process helpers together. */
 export async function runOwnedVerifierTerminal(options, dependencies) {
   implementation ??= importVerifierSource(
     new URL("./verifier-terminal-owner.mts", import.meta.url).href,

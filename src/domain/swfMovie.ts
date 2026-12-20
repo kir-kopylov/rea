@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { inflateSync } from "node:zlib";
 import { nodeCodecResult } from "../kernel/nodeCodecResult.js";
-import { systemCodeFromError } from "../kernel/reportedSystemCode.js";
 
 import type {
   SwfBinaryDataMetadata,
@@ -22,7 +21,7 @@ import type {
 } from "./artifactReaderLimits.js";
 import { err, ok, type Result } from "./result.js";
 import { appendToMapList } from "./appendToMapList.js";
-import { swfSignature, truncatedSwfSignature } from "./swfSignature.js";
+import { swfSignature } from "./swfSignature.js";
 
 const HEADER_BYTES = 8;
 const BINARY_DATA_HEADER_BYTES = 6;
@@ -123,31 +122,25 @@ const decodeBody = (
       { effective: expandedBytes, required: expected },
       "memory",
     );
-  let decoded: { readonly buffer: Buffer; readonly consumedBytes: number };
   try {
-    decoded = nodeCodecResult(
+    const { buffer, consumedBytes } = nodeCodecResult(
       inflateSync(input, { info: true, maxOutputLength: expected }),
     );
-  } catch (cause) {
-    if (systemCodeFromError(cause) === "Z_BUF_ERROR")
-      return err({
-        kind: "truncated",
-        message: "CWS zlib stream is truncated.",
-      } as const);
+    if (consumedBytes !== input.length)
+      return malformed("CWS has bytes after its zlib stream.");
+    if (buffer.length !== expected)
+      return malformed(
+        "CWS decoded body does not match the declared file length.",
+      );
+    return ok(buffer);
+  } catch {
     return malformed(
       "CWS zlib stream is invalid or expands past the declared file length.",
     );
   }
-  const { buffer, consumedBytes } = decoded;
-  if (consumedBytes !== input.length)
-    return malformed("CWS has bytes after its zlib stream.");
-  if (buffer.length !== expected)
-    return malformed(
-      "CWS decoded body does not match the declared file length.",
-    );
-  return ok(buffer);
 };
 
+/** RECT packs four signed, most-significant-bit-first coordinates after its bit width. */
 const readStage = (body: Buffer, width: number): SwfMetadata["stage_twips"] => {
   let bit = 5;
   const coordinate = (): number => {
@@ -324,7 +317,7 @@ const parseMovie = (
   limits: SwfReaderLimits,
   expandedBytes: number,
 ): SwfResult<SwfMovie> => {
-  const signature = swfSignature(source) ?? truncatedSwfSignature(source);
+  const signature = swfSignature(source);
   if (signature === undefined) return malformed("SWF signature is missing.");
   if (source.length < HEADER_BYTES)
     return truncated(

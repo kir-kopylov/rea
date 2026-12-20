@@ -1,3 +1,4 @@
+/** Model the lazily read procfs descriptor used by process ownership tests. */
 export const openProcDescriptorFixture = async (
   path: unknown,
   readBytes: () => Promise<string | Buffer>,

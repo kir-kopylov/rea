@@ -25,6 +25,7 @@ const { BROWSER_DEVTOOLS_STARTUP_TIMEOUT_MS, waitForBrowserDevtoolsPort } =
     import.meta.url,
   );
 
+/** Launch the verifier browser and await CDP in its own verified process group. */
 export async function startRuntimeFixtureBrowser(executable, initialUrl) {
   await requireOrdinaryWindowsVerifierCaller();
   const profile = await mkdtemp(join(tmpdir(), "rea-real-web-runtime-"));
@@ -69,6 +70,7 @@ export async function startRuntimeFixtureBrowser(executable, initialUrl) {
         initialUrl,
       ],
       runId: randomUUID(),
+      // Installed Chrome launch scripts exec another binary; do not require an argv prefix.
       expectedCommand: null,
     });
     supervisor = new ProviderProcessSupervisor(
@@ -94,6 +96,8 @@ export async function startRuntimeFixtureBrowser(executable, initialUrl) {
       executable,
       activePortPath: join(profile, "DevToolsActivePort"),
       stderr: () => supervisor.snapshot().stderr.text,
+      // Match the broader real-browser verifier's allowance for cold Chrome
+      // startup on shared runners; early process failures still reject at once.
       timeoutMs: Math.max(1, deadline - performance.now()),
     });
     await waitForRuntimeFixturePage({
@@ -153,6 +157,8 @@ async function waitForRuntimeFixturePage({ child, port, origin, deadline }) {
           return;
       } catch (cause) {
         controller.signal.throwIfAborted();
+        // Only transient startup failures are retryable. Invalid protocol
+        // responses and payload-limit failures must remain visible immediately.
         if (
           !(cause instanceof BrowserObservationError) ||
           !["timeout", "endpoint_unreachable"].includes(cause.reason)
@@ -169,6 +175,7 @@ async function waitForRuntimeFixturePage({ child, port, origin, deadline }) {
   }
 }
 
+/** Wait for both external scripts in the owned fixture document. */
 export async function waitForRuntimeFixtureSources(
   connection,
   timeoutMs = 10_000,
@@ -236,7 +243,10 @@ function createOwnedBrowserStop(supervisor, profile) {
             },
           );
           await connection.send("Browser.close", {}, undefined, signal);
-        } catch {}
+        } catch {
+          // CDP may be unavailable or already closing. The supervisor still owns
+          // verified process-tree termination, including descendants and retries.
+        }
       }
     } finally {
       await withVerifierCleanup(async () => {

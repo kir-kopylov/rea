@@ -13,6 +13,7 @@ const entries = (path) =>
     throw cause;
   });
 
+/** Independent native oracle; uses source hex fields rather than JS numeric addresses. */
 export const nativeKunaStrings = async ({
   executable,
   cacheRoot,
@@ -81,6 +82,7 @@ export const nativeKunaStrings = async ({
     });
 };
 
+/** Verify focused/complete string operations before any procedure analysis starts. */
 export const verifyKunaStrings = async ({
   call,
   cacheRoot,

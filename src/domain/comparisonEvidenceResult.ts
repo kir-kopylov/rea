@@ -28,6 +28,7 @@ type ComparisonResults = {
   readonly compare_web_screenshots: WebScreenshotDiff;
 };
 
+/** One admitted comparison's envelope and its operation-specific parsed facts. */
 export type ParsedComparisonEvidence<
   Operation extends ComparisonEvidenceOperation = ComparisonEvidenceOperation,
 > = {
@@ -38,6 +39,7 @@ export type ParsedComparisonEvidence<
   };
 }[Operation];
 
+/** Decode an admitted comparison's payload and validate nested finding citations. */
 export function readComparisonResult<
   Operation extends ComparisonEvidenceOperation,
 >(

@@ -1,4 +1,4 @@
-let t = (message, { count }) => message.replace("{count}", () => count);
+import { t } from "./i18n.js";
 
 const search = document.querySelector("[data-contributors-search]");
 const input = document.getElementById("contributor-search");
@@ -19,26 +19,13 @@ if (search && input && status && empty) {
       if (matches) count += 1;
     }
     status.textContent = t("Contributors: {count}", {
-      count: count.toLocaleString(document.documentElement.lang || undefined),
+      count: new Intl.NumberFormat(document.documentElement.lang).format(count),
     });
     empty.hidden = count !== 0;
   }
 
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && event.isComposing) event.preventDefault();
-  });
   input.addEventListener("input", filterContributors);
   input.addEventListener("search", filterContributors);
-  window.addEventListener("pageshow", filterContributors);
   filterContributors();
   search.hidden = false;
-  import("./i18n.js").then(
-    ({ t: translateLabel }) => {
-      t = translateLabel;
-      filterContributors();
-    },
-    (cause) => {
-      console.error("Contributor label translation failed", cause);
-    },
-  );
 }

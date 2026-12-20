@@ -11,6 +11,10 @@ import {
   mcpHttpPortSchema,
 } from "../config/mcpHttpEndpoint.js";
 
+/**
+ * Canonical `rea mcp --http` options. The help renderer lists exactly this
+ * schema and the parser accepts exactly these flags plus the `-h` alias.
+ */
 const MCP_HTTP_OPTIONS = z.object({
   http: z
     .boolean()
@@ -37,6 +41,7 @@ const MCP_HTTP_COMMAND = "rea mcp --http";
 const MCP_HTTP_DESCRIPTION =
   "Serve the MCP server over streamable HTTP for one local client";
 
+/** Render help for the dispatcher entry, which accepts no global options. */
 export const renderMcpHttpHelp = (): string =>
   formatCommandHelp(MCP_HTTP_COMMAND, {
     description: MCP_HTTP_DESCRIPTION,
@@ -45,6 +50,7 @@ export const renderMcpHttpHelp = (): string =>
     hint: "This entry accepts only the options above. The bound URL is logged as one JSON line on stderr.",
   });
 
+/** Parsed `rea mcp --http` arguments; omitted values defer to the environment. */
 export type McpHttpArguments =
   | {
       readonly ok: true;
@@ -61,6 +67,7 @@ const invalid = (message: string): McpHttpArguments => ({
   message,
 });
 
+/** Validate the transport options selected by the executable dispatcher. */
 export const validateMcpHttpCommand = (
   command: McpHttpCommand,
 ): McpHttpArguments => {

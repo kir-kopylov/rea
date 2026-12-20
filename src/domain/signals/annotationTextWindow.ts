@@ -1,3 +1,4 @@
+/** Page literal LF-separated display lines without interpreting annotation semantics. */
 export const windowAnnotationText = (
   text: string,
   offset: number,
@@ -19,6 +20,8 @@ export const windowAnnotationText = (
     from = next;
   }
   return {
+    // Copy partial windows so retained Evidence does not retain the full producer
+    // string. UTF-16 preserves every source code unit, including lone surrogates.
     annotations_text:
       start === 0 && end === text.length
         ? text

@@ -1,3 +1,4 @@
+/** Require a sealed identifier and Apple Developer ID signing team together. */
 export const macDeveloperIdRequirement = (
   identifier: string,
   teamIdentifier: string,

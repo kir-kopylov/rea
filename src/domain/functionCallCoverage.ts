@@ -10,6 +10,7 @@ import { uniqueSorted } from "./canonicalOrdering.js";
 const callerCoveragePrefix = "Callers: ";
 const calleeCoveragePrefix = "Callees: ";
 
+/** Combine caller and callee read outcomes without losing either explanation. */
 export const combineFunctionRelationshipCoverage = (
   callers: EvidenceRelationshipCoverage | undefined,
   callees: EvidenceRelationshipCoverage | undefined,
@@ -72,6 +73,10 @@ export const combineFunctionRelationshipCoverage = (
   return { status: "complete", ...details };
 };
 
+/**
+ * Forward searches depend on callee coverage. Historical format-2 records that
+ * omitted `limited_directions` fail closed (never treated as caller-only).
+ */
 export const isCallerOnlyIncompleteCoverage = (
   coverage: EvidenceRelationshipCoverage,
 ): boolean => {
@@ -83,13 +88,19 @@ export const isCallerOnlyIncompleteCoverage = (
 };
 
 export interface FunctionCallCoverageAssessment {
+  /** Reasons the observed call sets cannot establish equality. */
   readonly blockers: readonly string[];
+  /** Explicit unresolved outgoing calls, kept separate for forward searches. */
   readonly unresolvedCallCaveats: readonly string[];
+  /** Provider caveats that remain relevant even with complete coverage. */
   readonly diagnostics: readonly string[];
+  /** Discovery limits do not invalidate comparisons of the observed sets. */
   readonly discoveryLimitations: readonly string[];
+  /** Whether all requested call discovery directions are established. */
   readonly discoveryStatus: RelationshipDiscoveryStatus;
 }
 
+/** Keep observed-set blockers separate from descriptive provider caveats. */
 export const assessFunctionCallCoverage = (
   coverage: EvidenceRelationshipCoverage | null,
   dossier: Pick<FunctionDossier, "unresolved_calls">,

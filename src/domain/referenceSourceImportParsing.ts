@@ -44,7 +44,9 @@ interface ReferenceSourceImportRelationship extends Readonly<
     "from_path" | "to" | "kind" | "resolution" | "parse_state"
   >
 > {
+  /** Distinguishes call-form CommonJS require from TS import-equals `requires`. */
   readonly resolutionStrategy?: "runtime-require";
+  /** Internal lookup origin for a proven createRequire URL base. */
   readonly resolutionBasePath?: string;
 }
 
@@ -131,6 +133,7 @@ const appendImportEquals = (
   });
 };
 
+/** One AST owner retains historical declarations, types and runtime requests. */
 const extractImports = (
   ast: File,
   from_path: string,
@@ -182,6 +185,9 @@ const extractImports = (
       ) {
         const requireCall = requireCalls.get(node);
         if (requireCall === undefined) return;
+        // Undefined arguments are an opaque normalized list, such as
+        // `require.apply(null, args)`. An empty list is an explicit call
+        // with no target.
         if (requireCall.arguments === undefined) {
           unresolvedRequireTarget = true;
           return;
@@ -267,6 +273,11 @@ const parseWithBabel = (
   }
 };
 
+/**
+ * CommonJS require calls need the member-mutation index to prove the loader.
+ * When that phase is refused, the file keeps its declaration-level imports and
+ * records which requests were not examined instead of failing the import.
+ */
 const requireCallsOrRefusal = (
   ast: File,
   path: string,
@@ -284,6 +295,7 @@ const requireCallsOrRefusal = (
   }
 };
 
+/** Parse ESM/CommonJS imports and dynamic imports from source bytes. */
 export const parseReferenceSourceImports = (
   path: string,
   bytes: Uint8Array,
@@ -294,6 +306,7 @@ export const parseReferenceSourceImports = (
   if (language !== null && !PARSEABLE_REFERENCE_SOURCE_LANGUAGES.has(language))
     return { relationships: [], parse_failures: [], limitations: [] };
 
+  // The shared parser owns loader-specific BOM/hashbang preprocessing.
   const source = decodeUtf8PreservingBomOrNull(bytes);
   if (source === null) {
     return {

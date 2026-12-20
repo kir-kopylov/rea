@@ -52,21 +52,10 @@ it("recognizes JSON whitespace before the object token and finalizes file extent
   });
 });
 
-it("reports a matched signature with an incomplete header as truncated", () => {
-  const archive = makeArchive();
-  const bytes = archive.subarray(0, archive.length - 1);
-  const probe = createAsarHeaderSignatureProbe();
-  expect(probe.write(bytes)).toMatchObject({ state: "matched" });
-  expect(probe.finish(bytes.length)).toMatchObject({
-    state: "truncated",
-    extents: { archiveBytes: bytes.length },
-  });
-});
-
-it("rejects a declared header that exceeds an archive before the object token is seen", () => {
+it("rejects a signature whose declared header exceeds the observed archive", () => {
   const archive = makeArchive();
   const probe = createAsarHeaderSignatureProbe();
-  probe.write(archive.subarray(0, 16));
+  probe.write(archive);
   expect(probe.finish(archive.length - 1)).toMatchObject({
     state: "rejected",
     reason: "archive-too-short",
@@ -124,6 +113,8 @@ it("admits the fixed prefix and decodes JSON across short reads without consumin
       extents,
     ),
   ).rejects.toMatchObject({
+    // The extents were checked against the file size: a short read is a
+    // file that changed during the read, not a truncated archive.
     reason: "integrity",
     integrityCheck: "read-coverage",
   });

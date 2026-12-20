@@ -311,6 +311,7 @@ it("only attributes bootstrap entries to the recovered loader binding", () => {
   ]);
 });
 
+// Startup entries need a dispatch on the recovered loader.
 const queuedWebpackEntry =
   'var __webpack_exports__ = __webpack_require__.O(undefined, ["vendors"], () => (__webpack_require__(17)));';
 const drainedWebpackEntry = `${queuedWebpackEntry}
@@ -335,6 +336,7 @@ it.each([
     var __webpack_exports__ = __webpack_require__.x();`,
     true,
   ],
+  // Webpack's startup chunk dependencies module wraps the startup function.
   ...[
     "return next();",
     "return __webpack_require__.e(96).then(next);",

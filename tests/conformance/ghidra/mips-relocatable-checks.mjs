@@ -14,6 +14,7 @@ const RELOCATION_TYPES = new Map([
 const hex = (value) => `0x${value.toString(16)}`;
 const signed16 = (value) => ((value & 0xffff) ^ 0x8000) - 0x8000;
 
+/** Parse GNU `readelf -S -s -r -W` sections, symbols and REL entries. */
 export function parseMipsRelocatableReadelf(text) {
   const sections = new Map();
   for (const match of text.matchAll(
@@ -88,6 +89,7 @@ export function parseMipsRelocatableReadelf(text) {
   return { sections, symbols, relocations };
 }
 
+/** Independent reader is a bounded test prerequisite, never an REA provider. */
 export async function inspectMipsRelocatableReadelf(
   path,
   byteOrder,
@@ -124,6 +126,15 @@ export async function inspectMipsRelocatableReadelf(
   };
 }
 
+/**
+ * Recompute every allocated-section relocation from the original file bytes
+ * (REL addends are in place) and Ghidra's own section placement, then require
+ * Ghidra's loaded words to encode exactly S + A. HI16/LO16 are checked as the
+ * effective address each LO16 forms with its HI16, so a missing carry fails.
+ * Placement comes from list_segments (uninitialized blocks included); file
+ * mappings must agree with each file-backed section's offset and size. A
+ * symbol in an empty section has no placement and is counted as unplaced.
+ */
 export function assertMipsRelocations({
   facts,
   fileBytes,
@@ -198,6 +209,7 @@ export function assertMipsRelocations({
     return section;
   };
   const checked = facts.relocations.filter((item) => site(item).allocated);
+  // Non-allocated sections (.pdr, debug) live in Ghidra overlay spaces.
   const loaded = ghidraRelocations.filter((item) =>
     /^0x[\da-f]+$/u.test(item.address),
   );
@@ -222,6 +234,8 @@ export function assertMipsRelocations({
     external_data: false,
     unplaced: 0,
   };
+  // HI16 entries wait for the next LO16 of their symbol, which resolves all of
+  // them; later LO16s of that symbol reuse the HI16s it resolved.
   let outstanding = [];
   let resolved = new Map();
   let currentSection;
@@ -255,6 +269,7 @@ export function assertMipsRelocations({
     assert.ok(name, `Unexpected relocation type ${relocation.type}`);
     coverage.types[name] = (coverage.types[name] ?? 0) + 1;
     if (target === null) {
+      // Empty-section symbols have no address to recompute against.
       coverage.unplaced += 1;
       continue;
     }
@@ -308,6 +323,7 @@ export function assertMipsRelocations({
         if (matched.length > 1) coverage.multiple_hi16 = true;
       }
       const highs = resolved.get(relocation.symbolIndex) ?? [];
+      // The value each o32 lui/addiu (or load/store) pair actually forms.
       for (const high of highs) {
         const effective =
           (BigInt(high.memoryHigh << 16) + BigInt(loaded)) & 0xffffffffn;

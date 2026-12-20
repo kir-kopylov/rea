@@ -55,6 +55,7 @@ const makeTarget = async (
 const segCountDiagnostic =
   "chained fixups, seg_count does not match number of segments";
 
+// seg_count does not count the __DWARF segment after __LINKEDIT.
 const trailingDwarfChainedImage = (): readonly Uint8Array[] => {
   const text = segmentCommand({
     name: "__TEXT",
@@ -141,6 +142,7 @@ class UuidlessDyldRunner implements NativeCommandRunner {
   }
 }
 
+// Xcode 26 dyld_info exits 1 after a refusal; Xcode 16 exits 0.
 it.each(
   [
     { fileType: 4, diagnostic: "unknown mh.filetype 4" },
@@ -217,6 +219,7 @@ it.each([
   },
 );
 
+// Xcode 26 dyld_info exits 1 after the diagnostic; Xcode 16 exits 0.
 it.for([1, 0])(
   "returns readable Mach-O Evidence when dyld_info identifies a missing UUID with exit %i",
   async (exitCode) => {

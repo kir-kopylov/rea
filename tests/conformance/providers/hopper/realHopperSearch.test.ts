@@ -5,6 +5,7 @@ import {
   verifyHopperStringObjects,
 } from "../../../../scripts/lib/real-hopper-search.mjs";
 
+/** The strict-assert failure for one observed value and its expectation. */
 const mismatch = (actual: unknown, expected: unknown) =>
   expect.objectContaining({ actual, expected });
 

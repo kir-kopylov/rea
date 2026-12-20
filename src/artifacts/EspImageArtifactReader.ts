@@ -25,7 +25,6 @@ import {
   ArtifactReaderFailure,
   readArtifactFileChunks,
   malformedArtifactFor,
-  truncatedArtifactFor,
 } from "../resources/index.js";
 import { readEspFlashRange } from "./EspFlashRegionReads.js";
 import {
@@ -186,13 +185,7 @@ const flashDumpLimitation = (
 export const espImageReaderFailure = (
   failure: EspImageFailure,
   format: EspImageReaderFormat,
-): ArtifactReaderFailure => {
-  if (failure.kind === "unsupported")
-    return new ArtifactReaderFailure("unavailable", failure.message);
-  if (failure.kind === "truncated")
-    return truncatedArtifactFor(format, espImageLabel(format))(
-      failure.message,
-      { offset: 0, field: "header", ...failure.extent },
-    );
-  return malformedArtifactFor(format, espImageLabel(format))(failure.message);
-};
+): ArtifactReaderFailure =>
+  failure.kind === "unsupported"
+    ? new ArtifactReaderFailure("unavailable", failure.message)
+    : malformedArtifactFor(format, espImageLabel(format))(failure.message);

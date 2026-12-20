@@ -38,6 +38,8 @@ const ready = async () => {
   const { cacheRoot, open } = await session("rea-kuna-reader-cancel-");
   const client = open();
   try {
+    // Export warm-up is independent of the cancellation deadline below and
+    // may take longer when the complete test process family has a CPU quota.
     await expect
       .poll(
         async () =>

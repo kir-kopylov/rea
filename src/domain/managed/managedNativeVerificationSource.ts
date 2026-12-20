@@ -36,14 +36,15 @@ export interface ManagedNativeVerificationSource {
   readonly nativeObservations: readonly ManagedNativeObservationFacts[];
 }
 
-export const MANAGED_NATIVE_PLATFORMS = ["pe", "elf", "mach-o", null] as const;
-export type ManagedNativePlatform = (typeof MANAGED_NATIVE_PLATFORMS)[number];
+/** Module lookup semantics proved by the native subject's format. */
+export type ManagedNativePlatform = "pe" | "elf" | "mach-o" | null;
 
 export interface ManagedNativeObservationFacts {
   readonly evidence: Evidence;
   readonly symbols: readonly NativeSymbol[];
   readonly supported: boolean;
   readonly platform: ManagedNativePlatform;
+  /** Coverage of an export inventory; function observations are targeted. */
   readonly exportCoverage?: {
     readonly exhaustive: boolean;
     readonly limitations: readonly string[];
@@ -148,6 +149,9 @@ const readNativeObservation = (
       module_path,
       source: "native-export" as const,
     };
+    // An ordinal-only PE export has no name to match a P/Invoke declaration against.
+    // An ELF name that is not UTF-8 is a Latin-1 display of other bytes, so it
+    // cannot be matched by string equality either (nativeExportsView does the same).
     const symbols: NativeSymbol[] =
       report.format === "pe"
         ? report.exports.flatMap((row) =>
@@ -188,6 +192,7 @@ const readNativeObservation = (
   });
 };
 
+/** Authenticate and parse source Evidence once, retaining it for session recording. */
 export const readManagedNativeVerificationSource = (
   rawInput: unknown,
 ): Result<ManagedNativeVerificationSource, AnalysisError> => {

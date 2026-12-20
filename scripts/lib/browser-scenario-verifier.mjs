@@ -3,13 +3,17 @@ import {
   browserVerifierMcpTransport,
 } from "./browser-verifier-mcp.mjs";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 
 import { browserScenarioSchema } from "../../dist/domain/browserScenario.js";
 import { requireMcpToolError } from "./mcp-verifier-results.mjs";
 import { completeEvidenceCliArguments } from "./complete-evidence.mjs";
+
+const execute = promisify(execFile);
 
 const duplicateOriginStorage = (origin) => ({
   local_storage: [
@@ -44,8 +48,9 @@ const duplicateOriginStorage = (origin) => ({
   ],
 });
 
-export function browserScenarioInput(browser, origin) {
-  return {
+/** Build the source-owned full-capture browser scenario. */
+export function browserScenario(browser, origin) {
+  return browserScenarioSchema.parse({
     browser,
     start_url: {
       url: `${origin}/app`,
@@ -123,15 +128,12 @@ export function browserScenarioInput(browser, origin) {
         "downloads",
       ],
     },
-  };
+  });
 }
 
-export function browserScenario(browser, origin) {
-  return browserScenarioSchema.parse(browserScenarioInput(browser, origin));
-}
-
-export async function runScenarioCli(scenario, commands) {
-  const { stdout } = await commands.exec(
+/** Run scenario capture through the public one-shot CLI. */
+export async function runScenarioCli(scenario) {
+  const { stdout } = await execute(
     process.execPath,
     [
       "scripts/rea.mjs",
@@ -150,11 +152,8 @@ export async function runScenarioCli(scenario, commands) {
   return JSON.parse(stdout);
 }
 
-export async function verifyScenarioFailureEvidence(
-  executable,
-  origin,
-  commands,
-) {
+/** Verify failed real navigation retains observations through both public adapters. */
+export async function verifyScenarioFailureEvidence(executable, origin) {
   const scenario = browserScenarioSchema.parse({
     browser: { mode: "launch", executable_path: executable },
     start_url: { url: `${origin}/failed-navigation` },
@@ -166,11 +165,11 @@ export async function verifyScenarioFailureEvidence(
   const profilesBefore = await scenarioProfiles();
   let cliFailure;
   try {
-    await runScenarioCli(scenario, commands);
+    await runScenarioCli(scenario);
     assert.fail("The fixture must fail before initial navigation completes");
   } catch (cause) {
-    if (cause?.name !== "VerifierCommandExitError") throw cause;
-    cliFailure = JSON.parse(cause.snapshot.stdout.text);
+    assert.equal(typeof cause.stdout, "string");
+    cliFailure = JSON.parse(cause.stdout);
   }
   assertFailedNavigation(cliFailure, scenario.start_url.url);
   const transport = browserVerifierMcpTransport(
@@ -215,6 +214,7 @@ const assertFailedNavigation = (error, requestedUrl) => {
   );
 };
 
+/** Snapshot provider-owned profile names for cleanup comparison. */
 export async function scenarioProfiles() {
   return new Set(
     (await readdir(tmpdir())).filter((entry) =>
@@ -223,6 +223,7 @@ export async function scenarioProfiles() {
   );
 }
 
+/** Assert full real-browser scenario evidence and cleanup prerequisites. */
 export function assertScenarioCapture(capture) {
   if (
     capture.steps.length !== 3 ||
@@ -286,6 +287,8 @@ export function assertScenarioCapture(capture) {
   const unfinished = capture.events.items.filter(
     ({ kind }) => kind === "request-unfinished",
   );
+  // This fixture polls continuously. A request crossing the capture cutoff
+  // makes later activity unknown even when no response body was selected.
   const expectedMissing = [
     ...(unfinished.length === 0 ? [] : ["events"]),
     "screenshot",
